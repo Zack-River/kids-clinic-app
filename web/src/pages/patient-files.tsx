@@ -3,7 +3,7 @@ import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
 import { Button, Card, Loaded, Table } from '../ui/basics.tsx';
 import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
-import { useChild } from './child.tsx';
+import { usePatient } from './patient.tsx';
 
 interface Document {
   id: number;
@@ -14,13 +14,13 @@ interface Document {
   uploadedBy: { name: string };
 }
 
-export function ChildFiles() {
+export function PatientFiles() {
   const { t, code, day, number } = useText();
-  const { id } = useChild();
+  const { id } = usePatient();
   const send = useSend();
   const options = useOptions();
   const kinds = useCan()('file.medical') ? ['LAB', 'SCAN', 'REFERRAL', 'CONSENT', 'OTHER'] : ['CONSENT'];
-  const files = useRead<Document[]>(`/children/${id}/files`);
+  const files = useRead<Document[]>(`/patients/${id}/files`);
   const add = (
     <DialogButton title={t('file.add')} look="main">
       {(close) => (
@@ -28,7 +28,7 @@ export function ChildFiles() {
           hasFile
           action={t('save')}
           submit={async (body) => {
-            await send.mutateAsync({ path: `/children/${id}/files`, body });
+            await send.mutateAsync({ path: `/patients/${id}/files`, body });
             close();
           }}
         >

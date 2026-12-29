@@ -1,6 +1,6 @@
 /**
  * Phase 9: builds the production images, starts a real clinic from nothing on its own volumes,
- * tries the backup, and measures it with 100,000 children. Everything it starts is removed again.
+ * tries the backup, and measures it with 100,000 patients. Everything it starts is removed again.
  *   node scripts/production.mjs
  */
 import { execFileSync } from 'node:child_process';
@@ -134,7 +134,7 @@ try {
     refused(() => compose('exec', '-T', 'api', 'touch', '/app/x'));
   });
   await test('P9-01 the screens, their safety headers and the API answer', async () => {
-    const page = await fetch(`${site}/children/12`);
+    const page = await fetch(`${site}/patients/12`);
     must(page.status === 200 && (await page.text()).includes('id="root"'), 'the page is missing');
     must(page.headers.get('content-security-policy').includes("default-src 'self'"), 'no content policy');
     must(!page.headers.has('server'), 'names its server');
@@ -143,7 +143,7 @@ try {
 
   await test('P9-06 a real clinic starts empty, with one owner made by hand', async () => {
     const count = (name) => Number(table(sql(`SELECT COUNT(*) AS n FROM ${name}`))[0].n);
-    for (const name of ['users', 'children', 'visits', 'medicines', 'vaccines', 'dose_rules', 'payments']) {
+    for (const name of ['users', 'patients', 'visits', 'medicines', 'vaccines', 'dose_rules', 'payments']) {
       must(count(name) === 0, `${name} is not empty`);
     }
     must(count('growth_references') === 1048, 'the growth tables are missing');
@@ -156,14 +156,14 @@ try {
     const fill = () => compose('exec', '-T', '-e', 'DUMMY_PASSWORD=never let in here', 'api', 'node', 'dist/dummy/load.js');
     must(refused(fill).includes('already holds data'), 'the dummy data replaced a real clinic');
     await owner.ok('POST', '/auth/sign-in', { username: 'owner', password });
-    must((await owner.send('GET', '/children')).body.code === 'password_change_needed', 'the first password may stay');
+    must((await owner.send('GET', '/patients')).body.code === 'password_change_needed', 'the first password may stay');
     await owner.ok('POST', '/auth/password', { current: password, next: secret(10) });
     for (const [username, role] of [['manager', 'MANAGER'], ['doctor', 'DOCTOR'], ['nurse', 'NURSE'], ['desk', 'RECEPTION']]) {
       await owner.ok('POST', '/staff', { username, role, name: username, isPractitioner: role === 'DOCTOR' });
     }
   });
 
-  await test('P9-04 fills the clinic with 100,000 children', () => {
+  await test('P9-04 fills the clinic with 100,000 patients', () => {
     sql(readFileSync(join(root, 'scripts/volume.sql'), 'utf8'));
   });
 
@@ -180,26 +180,26 @@ try {
     await owner.ok('PUT', '/doctors/3/hours', { hours });
     const names = ['ياسين', 'مريم أحمد', 'ليان محمود منصور', 'هدى', 'فريدة', 'سيف حس', '0100000012', '01000054321', '77123', 'نور'];
     const words = Array.from({ length: 300 }, (_, index) => names[index % names.length]);
-    await owner.ok('GET', '/children?q=a');
-    await measure('Search for a child', 300, 10, words.map((q) => async () => {
-      must((await owner.ok('GET', `/children?q=${encodeURIComponent(q)}`)).length > 0, `nothing for ${q}`);
+    await owner.ok('GET', '/patients?q=a');
+    await measure('Search for a patient', 300, 10, words.map((q) => async () => {
+      must((await owner.ok('GET', `/patients?q=${encodeURIComponent(q)}`)).length > 0, `nothing for ${q}`);
     }));
 
     const day = (after) => new Date(Date.now() + after * 86_400_000).toISOString().slice(0, 10);
     const free = (await Promise.all([3, 4, 5].map((after) => owner.ok('GET', `/doctors/3/free-times?day=${day(after)}`)))).flat();
     must(free.length >= 200, `only ${free.length} free times`);
     await measure('Book a visit', 500, 5, free.slice(0, 200).map((startsAt, index) => () =>
-      owner.ok('POST', '/visits', { childId: 500 + index, doctorId: 3, type: 'ROUTINE', startsAt }),
+      owner.ok('POST', '/visits', { patientId: 500 + index, doctorId: 3, type: 'ROUTINE', startsAt }),
     ));
     const repeat = (path, count = 30) => Array.from({ length: count }, (_, index) => () => owner.ok('GET', path.replace('#', String(1000 + index))));
-    await measure('Open a child’s file', 300, 5, repeat('/children/#', 100));
+    await measure('Open a patient’s file', 300, 5, repeat('/patients/#', 100));
     await measure('A day of 600 visits', 700, 3, repeat('/visits?day=2026-03-02'));
     await measure('The owner’s dashboard', 1500, 2, repeat('/reports/dashboard?from=2026-03-01&to=2026-03-31', 20));
     await measure('Late vaccines', 3000, 1, repeat('/vaccines/late', 5));
     await measure('The turns of today', 700, 2, repeat('/day', 20));
-    await measure('The best times for one more child', 1500, 1, repeat(`/day/fits?doctorId=3&day=${day(4)}`, 5));
+    await measure('The best times for one more patient', 1500, 1, repeat(`/day/fits?doctorId=3&day=${day(4)}`, 5));
     await measure('A better plan for the day', 1500, 1, repeat('/day/plans', 5));
-    await measure('A catch-up plan', 500, 2, repeat('/children/#/vaccines/plan'));
+    await measure('A catch-up plan', 500, 2, repeat('/patients/#/vaccines/plan'));
     await measure('How good the predictions were', 5000, 1, repeat('/day/quality', 3));
     await measure('Warnings about growth', 3000, 1, repeat('/warnings/growth', 5));
     await measure('Warnings about illness', 1000, 1, repeat('/warnings/illness', 5));
@@ -233,7 +233,7 @@ try {
     form.set('kind', 'OTHER');
     form.set('title', 'test');
     form.set('file', new Blob([browserFile], { type: 'application/pdf' }), 'test.pdf');
-    await owner.ok('POST', '/children/1/files', form);
+    await owner.ok('POST', '/patients/1/files', form);
     const start = performance.now();
     stamp = /Backup (\S+):/.exec(compose('exec', '-T', 'backup', '/backup/backup.sh'))[1];
     speeds.push({ name: 'Backup of everything', seconds: seconds(start) });
@@ -300,11 +300,11 @@ try {
 const requests = speeds.filter((one) => one.count);
 writeFileSync(
   join(root, 'docs/SPEED.md'),
-  `# Speed with 100,000 children
+  `# Speed with 100,000 patients
 
 Written by \`scripts/production.mjs\`. Do not edit.
 
-The clinic held 100,000 children, 330,000 visits, 294,000 vaccine doses and 300,000 log lines.
+The clinic held 100,000 patients, 330,000 visits, 294,000 vaccine doses and 300,000 log lines.
 It ran from the production images, on one ordinary computer that also sent the requests.
 Requests go through the web server, sign-in checks included.
 

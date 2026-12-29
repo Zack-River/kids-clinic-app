@@ -2,22 +2,22 @@ import { useState } from 'react';
 import { search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
-import type { ChildLine, Person, Visit } from '../lib/types.ts';
+import type { PatientLine, Person, Visit } from '../lib/types.ts';
 import { Button } from '../ui/basics.tsx';
 import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 
-/** Finds one child by name, phone or file number. */
-export function ChildPicker({ onPick }: { onPick: (child: ChildLine) => void }) {
+/** Finds one patient by name, phone or file number. */
+export function PatientPicker({ onPick }: { onPick: (patient: PatientLine) => void }) {
   const { t, age } = useText();
   const [text, setText] = useState('');
-  const { data } = useRead<ChildLine[]>(
-    text.trim().length > 1 ? `/children${search({ q: text.trim(), size: 6 })}` : null,
+  const { data } = useRead<PatientLine[]>(
+    text.trim().length > 1 ? `/patients${search({ q: text.trim(), size: 6 })}` : null,
   );
   return (
     <div className="picker">
-      <label htmlFor="pick-child">{t('child.find')}</label>
+      <label htmlFor="pick-patient">{t('patient.find')}</label>
       <input
-        id="pick-child"
+        id="pick-patient"
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -25,12 +25,12 @@ export function ChildPicker({ onPick }: { onPick: (child: ChildLine) => void }) 
         autoComplete="off"
       />
       <ul>
-        {data?.map((child) => (
-          <li key={child.id}>
-            <button type="button" onClick={() => onPick(child)}>
-              <strong>{child.fullName}</strong>{' '}
+        {data?.map((patient) => (
+          <li key={patient.id}>
+            <button type="button" onClick={() => onPick(patient)}>
+              <strong>{patient.fullName}</strong>{' '}
               <span className="muted">
-                {age(child.birthDate)} · {child.primaryGuardian?.guardian.phone}
+                {age(patient.birthDate)} · {patient.primaryGuardian?.guardian.phone}
               </span>
             </button>
           </li>
@@ -51,7 +51,7 @@ export function TimeFields({
   doctorId?: number;
   from?: '/doctors' | '/portal/doctors';
   max?: string;
-  /** Shows staff the times that suit everyone best, and lets them add a child beside a taken one. */
+  /** Shows staff the times that suit everyone best, and lets them add a patient beside a taken one. */
   advises?: boolean;
 }) {
   const { t, time, number, today } = useText();
@@ -124,7 +124,7 @@ export function TimeFields({
 interface Fit {
   startsAt: string;
   isTaken: boolean;
-  /** Minutes the new child waits, and minutes all the others wait longer together. */
+  /** Minutes the new patient waits, and minutes all the others wait longer together. */
   ownWait: number;
   addedWait: number;
 }
@@ -133,7 +133,7 @@ interface Advice {
   now: Fit | null;
 }
 
-/** The doctor for a child at the desk, with the wait to tell the family. */
+/** The doctor for a patient at the desk, with the wait to tell the family. */
 function DoctorNow({ doctors }: { doctors: Person[] }) {
   const { t, number, today } = useText();
   const [doctor, setDoctor] = useState('');
@@ -154,24 +154,24 @@ function DoctorNow({ doctors }: { doctors: Person[] }) {
 
 const types = ['ROUTINE', 'FOLLOW_UP', 'EMERGENCY', 'VACCINATION'];
 
-/** Books a time, or takes a child who is already at the desk. */
-export function BookButton({ child: known, walkIn }: { child?: ChildLine; walkIn?: boolean }) {
+/** Books a time, or takes a patient who is already at the desk. */
+export function BookButton({ patient: known, walkIn }: { patient?: PatientLine; walkIn?: boolean }) {
   const { t } = useText();
   const options = useOptions();
   const send = useSend();
   const { data: doctors = [] } = useRead<Person[]>('/staff/doctors');
-  const [picked, setPicked] = useState<ChildLine | null>(null);
-  const child = known ?? picked;
+  const [picked, setPicked] = useState<PatientLine | null>(null);
+  const patient = known ?? picked;
   return (
     <DialogButton title={t(walkIn ? 'walk-in' : 'book')} look={walkIn ? 'plain' : 'main'}>
       {(close) =>
-        child ? (
+        patient ? (
           <Form<object>
             action={t(walkIn ? 'walk-in' : 'book')}
             submit={async (values) => {
               await send.mutateAsync({
                 path: walkIn ? '/visits/walk-in' : '/visits',
-                body: { ...values, childId: child.id },
+                body: { ...values, patientId: patient.id },
               });
               setPicked(null);
               close();
@@ -179,20 +179,20 @@ export function BookButton({ child: known, walkIn }: { child?: ChildLine; walkIn
             more={
               !known && (
                 <Button look="quiet" onClick={() => setPicked(null)}>
-                  {t('child.other')}
+                  {t('patient.other')}
                 </Button>
               )
             }
           >
             <p className="wide">
-              <strong>{child.fullName}</strong>
+              <strong>{patient.fullName}</strong>
             </p>
             {walkIn ? <DoctorNow doctors={doctors} /> : <TimeFields advises />}
             <Pick label={t('visit.type')} name="type" options={options('type', types)} />
             <Field label={t('note')} name="note" wide />
           </Form>
         ) : (
-          <ChildPicker onPick={setPicked} />
+          <PatientPicker onPick={setPicked} />
         )
       }
     </DialogButton>

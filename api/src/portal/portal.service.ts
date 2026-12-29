@@ -15,7 +15,7 @@ import type { VisitRequest } from './portal.controller.js';
 
 const openRequests = 3;
 
-/** What a parent sees and does. Every method starts from the children linked to that parent. */
+/** What a parent sees and does. Every method starts from the patients linked to that parent. */
 @Injectable()
 export class PortalService {
   constructor(
@@ -30,30 +30,30 @@ export class PortalService {
   ) {}
 
   async me(me: GuardianActor) {
-    const children = await this.database.child.findMany({
+    const patients = await this.database.patient.findMany({
       where: { archivedAt: null, guardians: { some: { guardianId: me.id } } },
       select: { id: true, fullName: true, birthDate: true, sex: true },
       orderBy: { birthDate: 'desc' },
     });
-    return { name: me.name, children };
+    return { name: me.name, patients };
   }
 
-  /** Their own children only, and nothing about anyone else in the queue. */
+  /** Their own patients only, and nothing about anyone else in the queue. */
   async today(me: GuardianActor) {
     const [links, doctors] = await Promise.all([
-      this.database.childGuardian.findMany({
-        where: { guardianId: me.id, child: { archivedAt: null } },
-        select: { childId: true },
+      this.database.patientGuardian.findMany({
+        where: { guardianId: me.id, patient: { archivedAt: null } },
+        select: { patientId: true },
       }),
       this.days.today(),
     ]);
-    const own = new Set(links.map(({ childId }) => childId));
+    const own = new Set(links.map(({ patientId }) => patientId));
     return doctors.flatMap(({ doctor, people }) =>
       people
-        .filter(({ child }) => own.has(child.id))
-        .map(({ visitId, child, queueNumber, status, startsAt, turn }) => ({
+        .filter(({ patient }) => own.has(patient.id))
+        .map(({ visitId, patient, queueNumber, status, startsAt, turn }) => ({
           visitId,
-          child: child.fullName,
+          patient: patient.fullName,
           doctor: [doctor.title, doctor.name].filter(Boolean).join(' '),
           queueNumber,
           status,
@@ -64,27 +64,27 @@ export class PortalService {
   }
 
   /** Dates only. What was said in the visit stays with the doctor. */
-  async child(me: GuardianActor, childId: number) {
-    const link = await this.link(me, childId);
-    const [child, visits, { given, due }, consent] = await Promise.all([
-      this.database.child.findUniqueOrThrow({
-        where: { id: childId },
+  async patient(me: GuardianActor, patientId: number) {
+    const link = await this.link(me, patientId);
+    const [patient, visits, { given, due }, consent] = await Promise.all([
+      this.database.patient.findUniqueOrThrow({
+        where: { id: patientId },
         select: { id: true, fullName: true, birthDate: true, sex: true },
       }),
       this.database.visit.findMany({
-        where: { childId },
+        where: { patientId },
         select: { id: true, startsAt: true, type: true, status: true, doctor: { select: { name: true, title: true } } },
         orderBy: { startsAt: 'desc' },
         take: 30,
       }),
-      this.vaccinations.card(childId),
+      this.vaccinations.card(patientId),
       this.database.consent.findFirst({
-        where: { childId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
+        where: { patientId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
         select: { id: true, givenAt: true },
       }),
     ]);
     return {
-      ...child,
+      ...patient,
       visits,
       vaccines: {
         given: given
@@ -117,7 +117,7 @@ export class PortalService {
 
   /** Holds the time until reception answers. */
   async request(me: GuardianActor, input: VisitRequest) {
-    await this.link(me, input.childId);
+    await this.link(me, input.patientId);
     if (!(await this.settings.read()).online_booking) throw new Problem('booking_closed', 409);
     if (localDay(input.startsAt, this.config.timezone) > (await this.lastDay())) {
       throw new Problem('check_fields', 422, { startsAt: 'too_far' });
@@ -130,29 +130,29 @@ export class PortalService {
   }
 
   async cancel(me: GuardianActor, visitId: number): Promise<void> {
-    const visit = await this.database.visit.findUnique({ where: { id: visitId }, select: { childId: true } });
+    const visit = await this.database.visit.findUnique({ where: { id: visitId }, select: { patientId: true } });
     if (!visit) throw notFound();
-    await this.link(me, visit.childId);
+    await this.link(me, visit.patientId);
     await this.visits.cancelByParent(me, visitId);
   }
 
-  async allowReminders(me: GuardianActor, childId: number) {
-    await this.link(me, childId);
-    return this.consents.give(me, childId, { guardianId: me.id, purpose: 'REMINDERS' });
+  async allowReminders(me: GuardianActor, patientId: number) {
+    await this.link(me, patientId);
+    return this.consents.give(me, patientId, { guardianId: me.id, purpose: 'REMINDERS' });
   }
 
-  async stopReminders(me: GuardianActor, childId: number): Promise<void> {
-    await this.link(me, childId);
+  async stopReminders(me: GuardianActor, patientId: number): Promise<void> {
+    await this.link(me, patientId);
     const consent = await this.database.consent.findFirst({
-      where: { childId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
+      where: { patientId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
     });
     if (consent) await this.consents.withdraw(me, consent.id);
   }
 
-  /** Another family's child looks the same as no child. */
-  private async link(me: GuardianActor, childId: number) {
-    const link = await this.database.childGuardian.findFirst({
-      where: { childId, guardianId: me.id, child: { archivedAt: null } },
+  /** Another family's patient looks the same as no patient. */
+  private async link(me: GuardianActor, patientId: number) {
+    const link = await this.database.patientGuardian.findFirst({
+      where: { patientId, guardianId: me.id, patient: { archivedAt: null } },
     });
     if (!link) throw notFound();
     return link;

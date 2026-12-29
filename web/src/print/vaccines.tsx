@@ -1,17 +1,17 @@
 import { useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
-import type { Child, DueDose, GivenDose } from '../lib/types.ts';
+import type { Patient, DueDose, GivenDose } from '../lib/types.ts';
 import { Loaded, Table } from '../ui/basics.tsx';
 import { Sheet } from './sheet.tsx';
 
 export function PrintVaccines() {
   const { t, day } = useText();
   const { id } = useParams();
-  const child = useRead<Child>(`/children/${id}`);
-  const card = useRead<{ given: GivenDose[]; due: DueDose[] }>(`/children/${id}/vaccines`);
+  const patient = useRead<Patient>(`/patients/${id}`);
+  const card = useRead<{ given: GivenDose[]; due: DueDose[] }>(`/patients/${id}/vaccines`);
   return (
-    <Loaded from={child}>
+    <Loaded from={patient}>
       {({ fullName, birthDate }) => (
         <Loaded from={card}>
           {({ given, due }) => (

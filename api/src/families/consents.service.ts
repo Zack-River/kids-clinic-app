@@ -14,9 +14,9 @@ export class ConsentsService {
     private readonly audit: AuditService,
   ) {}
 
-  list(childId: number) {
+  list(patientId: number) {
     return this.database.consent.findMany({
-      where: { childId },
+      where: { patientId },
       select: {
         id: true,
         guardianId: true,
@@ -32,20 +32,20 @@ export class ConsentsService {
   }
 
   /** Recorded by staff from a signed paper, or given by the guardian in the portal. */
-  give(actor: Actor, childId: number, input: ConsentInput) {
+  give(actor: Actor, patientId: number, input: ConsentInput) {
     return this.database.write(async (tx) => {
       const { guardianId, purpose, attachmentId } = input;
-      const link = await tx.childGuardian.findUnique({ where: { childId_guardianId: { childId, guardianId } } });
+      const link = await tx.patientGuardian.findUnique({ where: { patientId_guardianId: { patientId, guardianId } } });
       if (!link) throw notFound();
       if (!link.canConsent) throw new Problem('cannot_consent');
-      if (await tx.consent.count({ where: { childId, guardianId, purpose, withdrawnAt: null } })) {
+      if (await tx.consent.count({ where: { patientId, guardianId, purpose, withdrawnAt: null } })) {
         throw new Problem('already_given', 409);
       }
-      if (attachmentId && !(await tx.attachment.count({ where: { id: attachmentId, childId, kind: 'CONSENT' } }))) {
+      if (attachmentId && !(await tx.attachment.count({ where: { id: attachmentId, patientId, kind: 'CONSENT' } }))) {
         throw new Problem('check_fields', 422, { attachmentId: 'not_a_consent' });
       }
       const data = {
-        childId,
+        patientId,
         guardianId,
         purpose,
         attachmentId,
@@ -57,8 +57,8 @@ export class ConsentsService {
       });
       await this.audit.record(tx, actor, {
         action: 'consent_given',
-        type: 'Child',
-        id: childId,
+        type: 'Patient',
+        id: patientId,
         after: { guardianId, purpose },
       });
       return { id: consent.id };
@@ -74,17 +74,17 @@ export class ConsentsService {
       if (consent.withdrawnAt) return;
       await tx.consent.update({ where: { id }, data: { withdrawnAt: new Date() } });
       await tx.message.updateMany({ where: { consentId: id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
-      const { childId, guardianId, purpose } = consent;
+      const { patientId, guardianId, purpose } = consent;
       await this.audit.record(tx, actor, {
         action: 'consent_withdrawn',
-        type: 'Child',
-        id: childId,
+        type: 'Patient',
+        id: patientId,
         after: { guardianId, purpose },
       });
     });
   }
 
-  async has(childId: number, purpose: ConsentPurpose): Promise<boolean> {
-    return (await this.database.consent.count({ where: { childId, purpose, withdrawnAt: null } })) > 0;
+  async has(patientId: number, purpose: ConsentPurpose): Promise<boolean> {
+    return (await this.database.consent.count({ where: { patientId, purpose, withdrawnAt: null } })) > 0;
   }
 }

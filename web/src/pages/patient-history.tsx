@@ -4,11 +4,11 @@ import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
 import type { Consultation } from '../lib/types.ts';
 import { Badge, Card, Loaded } from '../ui/basics.tsx';
-import { useChild } from './child.tsx';
+import { usePatient } from './patient.tsx';
 
-export function ChildHistory() {
+export function PatientHistory() {
   const { t, day } = useText();
-  const notes = useRead<Consultation[]>(`/children/${useChild().id}/history`);
+  const notes = useRead<Consultation[]>(`/patients/${usePatient().id}/history`);
   return (
     <Loaded from={notes}>
       {(rows) =>

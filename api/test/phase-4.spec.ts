@@ -24,12 +24,12 @@ describe('phase 4: medical notes and prescribing', () => {
   });
   afterAll(() => clinic.close());
 
-  /** A child of 12 kg with the doctor, and an open note. */
+  /** A patient of 12 kg with the doctor, and an open note. */
   async function seen({ weightKg = 12 as number | null, reviewed = true, birthDate = '2024-01-15' } = {}) {
     await make.emptyRoom();
     const waiting = await make.waiting({ birthDate });
     if (weightKg) await nurse.put(`/visits/${waiting.visitId}/measurement`, { weightKg });
-    if (reviewed) await nurse.post(`/children/${waiting.childId}/allergies/reviewed`);
+    if (reviewed) await nurse.post(`/patients/${waiting.patientId}/allergies/reviewed`);
     await make.step(doctor, waiting.visitId, 'WITH_DOCTOR');
     const note = await doctor.put(`/visits/${waiting.visitId}/consultation`, {
       symptoms: 'Fever',
@@ -70,7 +70,7 @@ describe('phase 4: medical notes and prescribing', () => {
     expect(body).toMatchObject({ symptoms: 'Fever, cough', addenda: [{ note: 'Called the family, better now' }] });
   });
 
-  it('P4-01 needs the child to be with the doctor, and a diagnosis to sign', async () => {
+  it('P4-01 needs the patient to be with the doctor, and a diagnosis to sign', async () => {
     const { visitId } = await make.waiting();
     expect((await doctor.put(`/visits/${visitId}/consultation`, { symptoms: 'x' })).body.code).toBe('not_with_doctor');
     const open = await seen();
@@ -79,13 +79,13 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-02 keeps notes and prescriptions to practitioners', async () => {
-    const { visitId, childId, noteId } = await seen();
+    const { visitId, patientId, noteId } = await seen();
     const { id } = (await prescribe(noteId, [usual()])).body;
     for (const role of ['RECEPTION', 'NURSE', 'MANAGER'] as const) {
       const client = await clinic.as(role);
       for (const path of [
         `/visits/${visitId}/consultation`,
-        `/children/${childId}/history`,
+        `/patients/${patientId}/history`,
         `/prescriptions/${id}`,
         `/consultations/${noteId}/prescriptions`,
       ]) {
@@ -102,10 +102,10 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-03 keeps several diagnoses in order, the first one main', async () => {
-    const { visitId, childId } = await seen();
+    const { visitId, patientId } = await seen();
     const diagnoses = [{ label: 'Otitis media', icdCode: 'H66' }, { label: 'Common cold' }];
     await doctor.put(`/visits/${visitId}/consultation`, { diagnoses, version: 0 });
-    const [latest] = (await doctor.get(`/children/${childId}/history`)).body;
+    const [latest] = (await doctor.get(`/patients/${patientId}/history`)).body;
     expect(
       latest.diagnoses.map(({ position, label }: { position: number; label: string }) => [position, label]),
     ).toEqual([
@@ -138,10 +138,13 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-06 stops a medicine from an allergic family, whatever reason is given', async () => {
-    const { noteId, childId } = await seen();
+    const { noteId, patientId } = await seen();
     const { families } = (await nurse.get('/allergy-choices')).body;
     const penicillins = families.find(({ name }: { name: string }) => name === 'penicillins').id;
-    const allergy = await nurse.post(`/children/${childId}/allergies`, { substance: 'بنسلين', familyId: penicillins });
+    const allergy = await nurse.post(`/patients/${patientId}/allergies`, {
+      substance: 'بنسلين',
+      familyId: penicillins,
+    });
     const line = {
       medicineId: ids.amoxicillin,
       amountPerDose: 8,
@@ -161,9 +164,9 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-07 waits for the allergy review', async () => {
-    const { noteId, childId } = await seen({ reviewed: false });
+    const { noteId, patientId } = await seen({ reviewed: false });
     expect((await prescribe(noteId, [usual()])).body.code).toBe('allergies_not_reviewed');
-    await nurse.post(`/children/${childId}/allergies/reviewed`);
+    await nurse.post(`/patients/${patientId}/allergies/reviewed`);
     expect((await prescribe(noteId, [usual()])).status).toBe(201);
   });
 
@@ -179,12 +182,12 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-09 uses a recent weight, and never an old one', async () => {
-    const { visitId, childId } = await seen();
+    const { visitId, patientId } = await seen();
     await make.step(doctor, visitId, 'COMPLETED');
     const again = async (daysAgo: number) => {
       const at = new Date(Date.now() - daysAgo * 86_400_000);
       await clinic.database.visit.update({ where: { id: visitId }, data: { startsAt: at } });
-      const { body } = await desk.post('/visits/walk-in', { childId, doctorId: make.doctorId });
+      const { body } = await desk.post('/visits/walk-in', { patientId, doctorId: make.doctorId });
       await make.step(doctor, body.id, 'WITH_DOCTOR');
       const note = await doctor.put(`/visits/${body.id}/consultation`, { symptoms: 'x' });
       const checked = await doctor.post(`/consultations/${note.body.id}/prescriptions/check`, { items: [usual()] });
@@ -215,7 +218,7 @@ describe('phase 4: medical notes and prescribing', () => {
   });
 
   it('P4-11 and P4-12 verifies a prescription by its code until it is cancelled', async () => {
-    const { noteId, childId } = await seen();
+    const { noteId, patientId } = await seen();
     const { id } = (await prescribe(noteId, [usual()])).body;
     const print = (await doctor.get(`/prescriptions/${id}/print`)).body;
     expect(print.picture).toMatch(/^data:image\/png/);
@@ -223,11 +226,15 @@ describe('phase 4: medical notes and prescribing', () => {
     const code = print.link.split('/').pop();
     const verify = async () => (await clinic.visitor().get(`/verify/${code}`)).body;
     expect(await verify()).toMatchObject({ state: 'valid', number: id, medicines: 1 });
-    const child = await clinic.database.child.findUniqueOrThrow({ where: { id: childId } });
-    expect(JSON.stringify(await verify())).not.toMatch(new RegExp(`${child.fullName}|paracetamol`));
+    const patient = await clinic.database.patient.findUniqueOrThrow({ where: { id: patientId } });
+    expect(JSON.stringify(await verify())).not.toMatch(new RegExp(`${patient.fullName}|paracetamol`));
 
-    expect((await doctor.post(`/prescriptions/${id}/cancel`, { reason: 'Wrong child', version: 5 })).status).toBe(409);
-    expect((await doctor.post(`/prescriptions/${id}/cancel`, { reason: 'Wrong child', version: 0 })).status).toBe(204);
+    expect((await doctor.post(`/prescriptions/${id}/cancel`, { reason: 'Wrong patient', version: 5 })).status).toBe(
+      409,
+    );
+    expect((await doctor.post(`/prescriptions/${id}/cancel`, { reason: 'Wrong patient', version: 0 })).status).toBe(
+      204,
+    );
     expect((await verify()).state).toBe('cancelled');
     expect((await doctor.post(`/prescriptions/${id}/dispense`, { version: 1 })).body.code).toBe('already_closed');
     expect((await doctor.get(`/prescriptions/${id}`)).body.items).toHaveLength(1);

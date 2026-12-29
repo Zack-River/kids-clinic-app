@@ -48,10 +48,10 @@ export class VisitsController {
     return this.visits.one(id);
   }
 
-  @Can('visit.read', "A child's visits, newest first")
-  @Get('children/:id/visits')
-  ofChild(@Id() id: number) {
-    return this.visits.ofChild(id);
+  @Can('visit.read', "A patient's visits, newest first")
+  @Get('patients/:id/visits')
+  ofPatient(@Id() id: number) {
+    return this.visits.ofPatient(id);
   }
 
   @Can('visit.write', 'Books a free time')
@@ -60,7 +60,7 @@ export class VisitsController {
     return this.visits.book(me, input);
   }
 
-  @Can('visit.write', 'Takes a child who came without a booking')
+  @Can('visit.write', 'Takes a patient who came without a booking')
   @Post('visits/walk-in')
   walkIn(@Input(WalkIn) input: WalkIn, @Me() me: StaffActor) {
     return this.visits.walkIn(me, input);
@@ -99,10 +99,10 @@ export class VisitsController {
     return this.measurements.ofVisit(id).then((found) => found ?? {});
   }
 
-  @Can('measure', "A child's measurements over time")
-  @Get('children/:id/measurements')
+  @Can('measure', "A patient's measurements over time")
+  @Get('patients/:id/measurements')
   measurementsOf(@Id() id: number) {
-    return this.measurements.ofChild(id);
+    return this.measurements.ofPatient(id);
   }
 
   @Can('visit.read', "A doctor's working hours and time off")

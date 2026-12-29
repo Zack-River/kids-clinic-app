@@ -81,8 +81,8 @@ erDiagram
     datetime created_at
     datetime updated_at
   }
-  child_guardians |o--o| children : primaryGuardian
-  children {
+  patient_guardians |o--o| patients : primaryGuardian
+  patients {
     int id PK, FK
     string full_name
     string search_name
@@ -98,19 +98,19 @@ erDiagram
     datetime created_at
     datetime updated_at
   }
-  children ||--o{ child_guardians : child
-  guardians ||--o{ child_guardians : guardian
-  child_guardians {
-    int child_id PK, FK
+  patients ||--o{ patient_guardians : patient
+  guardians ||--o{ patient_guardians : guardian
+  patient_guardians {
+    int patient_id PK, FK
     int guardian_id PK, FK
     relationship relationship
     boolean can_consent
   }
-  child_guardians ||--o{ consents : link
+  patient_guardians ||--o{ consents : link
   attachments |o--o{ consents : attachment
   consents {
     int id PK
-    int child_id FK
+    int patient_id FK
     int guardian_id FK
     consentpurpose purpose
     string wording_version
@@ -119,11 +119,11 @@ erDiagram
     int attachment_id FK
     int recorded_by_id FK
   }
-  children ||--o{ attachments : child
+  patients ||--o{ attachments : patient
   visits |o--o{ attachments : visit
   attachments {
     int id PK
-    int child_id FK
+    int patient_id FK
     int visit_id FK
     attachmentkind kind
     string title
@@ -141,14 +141,14 @@ erDiagram
 
 ```mermaid
 erDiagram
-  children ||--o{ visits : child
+  patients ||--o{ visits : patient
   users ||--o{ visits : doctor
   users |o--o{ visits : createdBy
   users |o--o{ visits : cancelledBy
-  child_guardians |o--o{ visits : requestedBy
+  patient_guardians |o--o{ visits : requestedBy
   visits {
     int id PK
-    int child_id FK
+    int patient_id FK
     int doctor_id FK
     visittype type
     visitstatus status
@@ -249,12 +249,12 @@ erDiagram
     string label
     string icd_code
   }
-  children ||--o{ allergies : child
+  patients ||--o{ allergies : patient
   ingredients |o--o{ allergies : ingredient
   drug_families |o--o{ allergies : family
   allergies {
     int id PK
-    int child_id FK
+    int patient_id FK
     string substance
     int ingredient_id FK
     int family_id FK
@@ -401,13 +401,13 @@ erDiagram
     string batch_number
     datetime expires_on
   }
-  children ||--o{ vaccinations : child
+  patients ||--o{ vaccinations : patient
   vaccines ||--o{ vaccinations : vaccine
   vaccine_batches |o--o{ vaccinations : batch
   visits |o--o{ vaccinations : visit
   vaccinations {
     int id PK
-    int child_id FK
+    int patient_id FK
     int vaccine_id FK
     int dose_number
     datetime given_on
@@ -453,7 +453,7 @@ erDiagram
   vaccine_schedule |o--o{ messages : schedule
   messages {
     int id PK
-    int child_id FK
+    int patient_id FK
     int guardian_id FK
     int consent_id FK
     int visit_id FK
@@ -496,7 +496,7 @@ erDiagram
 
 ## Frequent queries and their indexes
 
-Tested on every run in P0-09, and with 100,000 children in P9-05.
+Tested on every run in P0-09, and with 100,000 patients in P9-05.
 
 | Query | Index |
 | --- | --- |
@@ -505,18 +505,18 @@ Tested on every run in P0-09, and with 100,000 children in P9-05.
 | The clinic's day | `visits_starts_at_idx` |
 | Requests waiting for reception | `visits_status_starts_at_idx` |
 | Today's waiting room | `visits_queue_date_queue_number_key` |
-| A child's visits | `visits_child_id_starts_at_idx` |
-| A child by name | `children_search_name_idx` |
+| A patient's visits | `visits_patient_id_starts_at_idx` |
+| A patient by name | `patients_search_name_idx` |
 | A guardian by name | `guardians_search_name_idx` |
 | A guardian by phone | `guardians_phone_key` |
 | A guardian by second phone | `guardians_second_phone_idx` |
-| The children of a guardian | `child_guardians_guardian_id_fkey` |
-| A child's vaccines | `vaccinations_child_id_vaccine_id_dose_number_key` |
+| The patients of a guardian | `patient_guardians_guardian_id_fkey` |
+| A patient's vaccines | `vaccinations_patient_id_vaccine_id_dose_number_key` |
 | Doses left in a batch | `stock_moves_batch_id_change_by_idx` |
 | Batches that expire soon | `vaccine_batches_expires_on_idx` |
 | The day's payments | `payments_paid_at_idx` |
 | Payments of a visit | `payments_visit_id_fkey` |
-| A child's active allergies | `allergies_child_id_ended_at_idx` |
+| A patient's active allergies | `allergies_patient_id_ended_at_idx` |
 | A doctor's month of prescriptions | `prescriptions_doctor_id_created_at_idx` |
 | Messages to send now | `messages_status_send_at_idx` |
 | The history of one file | `audit_logs_subject_type_subject_id_idx` |

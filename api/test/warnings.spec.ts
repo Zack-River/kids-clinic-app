@@ -11,7 +11,7 @@ describe('the early warnings', () => {
       z: 0.2 + slope * index + 0.15 * normal(random),
     }));
 
-  it('P10-12 finds a child who leaves the curve, and says when the outer curve is reached', () => {
+  it('P10-12 finds a patient who leaves the curve, and says when the outer curve is reached', () => {
     const drift = driftOf([0, -0.3, -0.55, -0.9, -1.2].map((z, index) => ({ ageDays: 300 + index * 60, z })))!;
     expect(drift.change).toBeLessThan(-1);
     expect(drift.reachesAtDays).toBeGreaterThan(540);
@@ -25,7 +25,7 @@ describe('the early warnings', () => {
     expect(driftOf(falling)?.change).toBeLessThan(-1);
   });
 
-  it('P10-12 few healthy children are called, and most falling ones are', () => {
+  it('P10-12 few healthy patients are called, and most falling ones are', () => {
     const random = randomFrom(8);
     const share = (slope: number) =>
       Array.from({ length: 500 }, () => driftOf(measured(random, slope))).filter(Boolean).length / 500;

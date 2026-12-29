@@ -1,6 +1,6 @@
 /**
  * The selects that run most often, and the index each one must use.
- * Checked on a small clinic in phase 0 and on 100,000 children in phase 9.
+ * Checked on a small clinic in phase 0 and on 100,000 patients in phase 9.
  */
 export const frequent: { name: string; table: string; index: string; sql: string }[] = [
   {
@@ -34,16 +34,16 @@ export const frequent: { name: string; table: string; index: string; sql: string
     sql: `SELECT * FROM visits WHERE queue_date = '2026-03-02' ORDER BY queue_number`,
   },
   {
-    name: "a child's visits",
+    name: "a patient's visits",
     table: 'visits',
-    index: 'visits_child_id_starts_at_idx',
-    sql: `SELECT * FROM visits WHERE child_id = 1 ORDER BY starts_at DESC LIMIT 20`,
+    index: 'visits_patient_id_starts_at_idx',
+    sql: `SELECT * FROM visits WHERE patient_id = 1 ORDER BY starts_at DESC LIMIT 20`,
   },
   {
-    name: 'a child by name',
-    table: 'children',
-    index: 'children_search_name_idx',
-    sql: `SELECT id FROM children WHERE MATCH(search_name) AGAINST ('+ياسين*' IN BOOLEAN MODE) LIMIT 20`,
+    name: 'a patient by name',
+    table: 'patients',
+    index: 'patients_search_name_idx',
+    sql: `SELECT id FROM patients WHERE MATCH(search_name) AGAINST ('+ياسين*' IN BOOLEAN MODE) LIMIT 20`,
   },
   {
     name: 'a guardian by name',
@@ -64,16 +64,16 @@ export const frequent: { name: string; table: string; index: string; sql: string
     sql: `SELECT id FROM guardians WHERE second_phone LIKE '+20100000001%'`,
   },
   {
-    name: 'the children of a guardian',
-    table: 'child_guardians',
-    index: 'child_guardians_guardian_id_fkey',
-    sql: 'SELECT child_id FROM child_guardians WHERE guardian_id IN (1, 2, 3)',
+    name: 'the patients of a guardian',
+    table: 'patient_guardians',
+    index: 'patient_guardians_guardian_id_fkey',
+    sql: 'SELECT patient_id FROM patient_guardians WHERE guardian_id IN (1, 2, 3)',
   },
   {
-    name: "a child's vaccines",
+    name: "a patient's vaccines",
     table: 'vaccinations',
-    index: 'vaccinations_child_id_vaccine_id_dose_number_key',
-    sql: 'SELECT * FROM vaccinations WHERE child_id = 1',
+    index: 'vaccinations_patient_id_vaccine_id_dose_number_key',
+    sql: 'SELECT * FROM vaccinations WHERE patient_id = 1',
   },
   {
     name: 'doses left in a batch',
@@ -100,10 +100,10 @@ export const frequent: { name: string; table: string; index: string; sql: string
     sql: 'SELECT SUM(amount) FROM payments WHERE visit_id = 1',
   },
   {
-    name: "a child's active allergies",
+    name: "a patient's active allergies",
     table: 'allergies',
-    index: 'allergies_child_id_ended_at_idx',
-    sql: 'SELECT * FROM allergies WHERE child_id = 1 AND ended_at IS NULL',
+    index: 'allergies_patient_id_ended_at_idx',
+    sql: 'SELECT * FROM allergies WHERE patient_id = 1 AND ended_at IS NULL',
   },
   {
     name: "a doctor's month of prescriptions",
@@ -121,7 +121,7 @@ export const frequent: { name: string; table: string; index: string; sql: string
     name: 'the history of one file',
     table: 'audit_logs',
     index: 'audit_logs_subject_type_subject_id_idx',
-    sql: `SELECT * FROM audit_logs WHERE subject_type = 'Child' AND subject_id = 1 ORDER BY id DESC LIMIT 20`,
+    sql: `SELECT * FROM audit_logs WHERE subject_type = 'Patient' AND subject_id = 1 ORDER BY id DESC LIMIT 20`,
   },
   {
     name: 'what the staff did this month',

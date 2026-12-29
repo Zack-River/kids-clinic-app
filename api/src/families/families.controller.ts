@@ -2,14 +2,14 @@ import { Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { Can, Public, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Filters, Id, Input } from '../common/input.js';
-import { ChildrenService } from './children.service.js';
+import { PatientsService } from './patients.service.js';
 import { consentWording } from './consent-wording.js';
 import { ConsentsService } from './consents.service.js';
 import {
   Archive,
-  ChildInput,
-  ChildSearch,
-  ChildUpdate,
+  PatientInput,
+  PatientSearch,
+  PatientUpdate,
   ConsentInput,
   GuardianLink,
   GuardianSearch,
@@ -23,56 +23,56 @@ import { GuardiansService } from './guardians.service.js';
 @Controller()
 export class FamiliesController {
   constructor(
-    private readonly children: ChildrenService,
+    private readonly patients: PatientsService,
     private readonly guardians: GuardiansService,
     private readonly consents: ConsentsService,
   ) {}
 
-  @Can('family.read', 'Finds children by name, phone or file number')
-  @Get('children')
-  search(@Filters(ChildSearch) filters: ChildSearch) {
-    return this.children.search(filters);
+  @Can('family.read', 'Finds patients by name, phone or file number')
+  @Get('patients')
+  search(@Filters(PatientSearch) filters: PatientSearch) {
+    return this.patients.search(filters);
   }
 
-  @Can('family.write', 'Registers a child with a guardian')
-  @Post('children')
-  create(@Input(ChildInput) input: ChildInput, @Me() me: StaffActor) {
-    return this.children.create(me, input);
+  @Can('family.write', 'Registers a patient with a guardian')
+  @Post('patients')
+  create(@Input(PatientInput) input: PatientInput, @Me() me: StaffActor) {
+    return this.patients.create(me, input);
   }
 
-  @Can('family.read', "Opens a child's file, and logs it")
-  @Get('children/:id')
+  @Can('family.read', "Opens a patient's file, and logs it")
+  @Get('patients/:id')
   open(@Id() id: number, @Me() me: StaffActor) {
-    return this.children.open(me, id);
+    return this.patients.open(me, id);
   }
 
-  @Can('family.write', "Changes a child's details")
-  @Patch('children/:id')
-  update(@Id() id: number, @Input(ChildUpdate) input: ChildUpdate, @Me() me: StaffActor) {
-    return this.children.update(me, id, input);
+  @Can('family.write', "Changes a patient's details")
+  @Patch('patients/:id')
+  update(@Id() id: number, @Input(PatientUpdate) input: PatientUpdate, @Me() me: StaffActor) {
+    return this.patients.update(me, id, input);
   }
 
   @Can('allergy', 'Changes long-term conditions and current medicines')
-  @Patch('children/:id/health')
+  @Patch('patients/:id/health')
   updateHealth(@Id() id: number, @Input(HealthUpdate) input: HealthUpdate, @Me() me: StaffActor) {
-    return this.children.updateHealth(me, id, input);
+    return this.patients.updateHealth(me, id, input);
   }
 
-  @Can('family.write', "Archives or restores a child's file")
-  @Post('children/:id/archive')
+  @Can('family.write', "Archives or restores a patient's file")
+  @Post('patients/:id/archive')
   @HttpCode(200)
   archive(@Id() id: number, @Input(Archive) input: Archive, @Me() me: StaffActor) {
-    return this.children.archive(me, id, input);
+    return this.patients.archive(me, id, input);
   }
 
-  @Can('family.write', 'Links another guardian to a child')
-  @Post('children/:id/guardians')
+  @Can('family.write', 'Links another guardian to a patient')
+  @Post('patients/:id/guardians')
   addGuardian(@Id() id: number, @Input(GuardianLink) input: GuardianLink, @Me() me: StaffActor) {
     return this.guardians.add(me, id, input);
   }
 
   @Can('family.write', "Changes a guardian's link, or makes it the main one")
-  @Patch('children/:id/guardians/:guardianId')
+  @Patch('patients/:id/guardians/:guardianId')
   updateLink(
     @Id() id: number,
     @Id('guardianId') guardianId: number,
@@ -83,7 +83,7 @@ export class FamiliesController {
   }
 
   @Can('family.write', 'Undoes a wrong link')
-  @Delete('children/:id/guardians/:guardianId')
+  @Delete('patients/:id/guardians/:guardianId')
   @HttpCode(204)
   unlink(@Id() id: number, @Id('guardianId') guardianId: number, @Me() me: StaffActor) {
     return this.guardians.unlink(me, id, guardianId);
@@ -107,14 +107,14 @@ export class FamiliesController {
     return consentWording;
   }
 
-  @Can('family.read', "Lists a child's consents")
-  @Get('children/:id/consents')
+  @Can('family.read', "Lists a patient's consents")
+  @Get('patients/:id/consents')
   listConsents(@Id() id: number) {
     return this.consents.list(id);
   }
 
   @Can('family.write', 'Records a consent')
-  @Post('children/:id/consents')
+  @Post('patients/:id/consents')
   give(@Id() id: number, @Input(ConsentInput) input: ConsentInput, @Me() me: StaffActor) {
     return this.consents.give(me, id, input);
   }

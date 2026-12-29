@@ -8,10 +8,10 @@ import { GrowthService } from './growth.service.js';
 export class GrowthController {
   constructor(private readonly growth: GrowthService) {}
 
-  @Can('measure', "A child's growth beside the reference curves")
-  @Get('children/:id/growth')
-  ofChild(@Id() id: number) {
-    return this.growth.ofChild(id);
+  @Can('measure', "A patient's growth beside the reference curves")
+  @Get('patients/:id/growth')
+  ofPatient(@Id() id: number) {
+    return this.growth.ofPatient(id);
   }
 }
 

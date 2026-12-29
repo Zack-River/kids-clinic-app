@@ -12,10 +12,10 @@ export interface HeldBatch {
   left: number;
 }
 export interface StockNeed {
-  /** Doses children are due, and doses likely to be given. */
+  /** Doses patients are due, and doses likely to be given. */
   due: number;
   likely: number;
-  /** The chance that a child comes and nothing is left. */
+  /** The chance that a patient comes and nothing is left. */
   shortChance: number;
   /** The first day when that is more likely than not. */
   emptyOn?: number;
@@ -30,7 +30,7 @@ const quantileOf = (values: number[], share: number) =>
   values.toSorted((one, two) => one - two)[Math.min(values.length - 1, Math.floor(values.length * share))];
 
 /**
- * Plays the coming weeks many times: each due child comes with some chance, some days after the
+ * Plays the coming weeks many times: each due patient comes with some chance, some days after the
  * date, and gets a dose from the batch that expires first.
  */
 export function stockNeed(due: Expected[], batches: HeldBatch[], comes: number, horizon: number, seed = 1): StockNeed {

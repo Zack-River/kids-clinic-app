@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import type { ChildLine } from '../lib/types.ts';
+import type { PatientLine } from '../lib/types.ts';
 import { Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
 import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
@@ -11,7 +11,7 @@ import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 export const relationships = ['MOTHER', 'FATHER', 'GRANDPARENT', 'OTHER'];
 export const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((value) => ({ value, title: value }));
 
-export function ChildrenPage() {
+export function PatientsPage() {
   const { t, age, code } = useText();
   const can = useCan();
   const [text, setText] = useState('');
@@ -19,13 +19,13 @@ export function ChildrenPage() {
   const q = useDeferredValue(text.trim());
   const [pages, setPages] = useState<number[]>([]);
   const before = pages.at(-1);
-  const children = useRead<ChildLine[]>(`/children${search({ q, archived: archived ? 'true' : undefined, before })}`);
+  const patients = useRead<PatientLine[]>(`/patients${search({ q, archived: archived ? 'true' : undefined, before })}`);
   return (
-    <Page title={t('nav.children')} actions={can('family.write') && <NewChild />}>
+    <Page title={t('nav.patients')} actions={can('family.write') && <NewPatient />}>
       <Card>
         <div className="filters">
           <label className="grow">
-            {t('child.find')}
+            {t('patient.find')}
             <input
               type="search"
               value={text}
@@ -47,11 +47,11 @@ export function ChildrenPage() {
             <span>{t('archived')}</span>
           </label>
         </div>
-        <Loaded from={children}>
+        <Loaded from={patients}>
           {(rows) => (
             <>
               <Table
-                label={t('nav.children')}
+                label={t('nav.patients')}
                 rows={rows}
                 empty={t('none.found')}
                 columns={[
@@ -61,7 +61,7 @@ export function ChildrenPage() {
                     phone: 'head',
                     show: ({ id, fullName }) => (
                       <PersonLine name={fullName} id={id}>
-                        <Link to={`/children/${id}`}>
+                        <Link to={`/patients/${id}`}>
                           <strong>{fullName}</strong>
                         </Link>
                       </PersonLine>
@@ -105,27 +105,27 @@ export function PersonFields() {
   );
 }
 
-function NewChild() {
+function NewPatient() {
   const { t, age, today } = useText();
   const options = useOptions();
   const send = useSend();
   const navigate = useNavigate();
-  const [matches, setMatches] = useState<ChildLine[]>([]);
+  const [matches, setMatches] = useState<PatientLine[]>([]);
   return (
-    <DialogButton title={t('child.new')} look="main">
+    <DialogButton title={t('patient.new')} look="main">
       {() => (
         <Form<object>
-          action={t(matches.length ? 'child.anyway' : 'save')}
+          action={t(matches.length ? 'patient.anyway' : 'save')}
           submit={async (values) => {
             try {
               const { id } = await send.mutateAsync({
-                path: '/children',
+                path: '/patients',
                 body: { ...values, evenIfRegistered: matches.length > 0 },
               });
-              void navigate(`/children/${id}`);
+              void navigate(`/patients/${id}`);
             } catch (error) {
               if (error instanceof ApiError && error.code === 'maybe_registered')
-                setMatches(error.details.matches as ChildLine[]);
+                setMatches(error.details.matches as PatientLine[]);
               throw error;
             }
           }}
@@ -134,16 +134,16 @@ function NewChild() {
             <div className="wide">
               <Notice tone="warn">
                 <ul>
-                  {matches.map((child) => (
-                    <li key={child.id}>
-                      <Link to={`/children/${child.id}`}>{child.fullName}</Link> · {age(child.birthDate)}
+                  {matches.map((patient) => (
+                    <li key={patient.id}>
+                      <Link to={`/patients/${patient.id}`}>{patient.fullName}</Link> · {age(patient.birthDate)}
                     </li>
                   ))}
                 </ul>
               </Notice>
             </div>
           )}
-          <Field label={t('child.name')} name="fullName" autoFocus />
+          <Field label={t('patient.name')} name="fullName" autoFocus />
           <Field label={t('birth-date')} name="birthDate" type="date" max={today()} />
           <Pick label={t('sex')} name="sex" options={options('sex', ['FEMALE', 'MALE'])} />
           <Pick label={t('blood')} name="bloodType" empty={t('unknown')} options={bloodTypes} />

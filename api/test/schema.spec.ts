@@ -26,16 +26,17 @@ async function run(...statements: string[]): Promise<string> {
   return 'accepted';
 }
 
-// Seeded ids: children 1 and 2 are siblings with guardian 1; child 3 has guardian 2.
+// Seeded ids: patients 1 and 2 are siblings with guardian 1; patient 3 has guardian 2.
 // Users: 1 owner, 3 doctor, 4 nurse, 5 reception. Visit 1 is finished, 2 is booked, 3 requested.
-const visit = (values: string) => `INSERT INTO visits (child_id, doctor_id, starts_at, ends_at, updated_at, ${values}`;
+const visit = (values: string) =>
+  `INSERT INTO visits (patient_id, doctor_id, starts_at, ends_at, updated_at, ${values}`;
 const at = "3, '2030-01-01 10:00', '2030-01-01 10:20', NOW()";
 const payment = (values: string) =>
   `INSERT INTO payments (visit_id, amount, method, request_key, reverses_id, taken_by_id) VALUES (${values}, 5)`;
 const dose = (values: string) =>
-  `INSERT INTO vaccinations (child_id, vaccine_id, dose_number, given_on, given_elsewhere, batch_id, given_by_id, recorded_by_id, voided_at, void_reason) VALUES (${values})`;
+  `INSERT INTO vaccinations (patient_id, vaccine_id, dose_number, given_on, given_elsewhere, batch_id, given_by_id, recorded_by_id, voided_at, void_reason) VALUES (${values})`;
 const message = (values: string) =>
-  `INSERT INTO messages (child_id, guardian_id, consent_id, visit_id, schedule_id, channel, template, send_at, dedupe_key) VALUES (${values})`;
+  `INSERT INTO messages (patient_id, guardian_id, consent_id, visit_id, schedule_id, channel, template, send_at, dedupe_key) VALUES (${values})`;
 const item = (values: string) =>
   `INSERT INTO prescription_items (prescription_id, position, medicine_name, dose_text, times_per_day, duration_days) VALUES (1, ${values})`;
 const template = "INSERT INTO prescription_templates (id, doctor_id, name, updated_at) VALUES (900, 3, 'cold', NOW())";
@@ -49,15 +50,15 @@ const schedule = (values: string) =>
 const rules: [rule: string, takes: string | string[], refuses: string | string[], because: RegExp][] = [
   // Families
   [
-    'a primary guardian must be linked to the child',
-    'UPDATE children SET primary_guardian_id = 1 WHERE id = 1',
-    'UPDATE children SET primary_guardian_id = 2 WHERE id = 1',
+    'a primary guardian must be linked to the patient',
+    'UPDATE patients SET primary_guardian_id = 1 WHERE id = 1',
+    'UPDATE patients SET primary_guardian_id = 2 WHERE id = 1',
     /foreign key/i,
   ],
   [
     'only a linked guardian can consent',
-    "INSERT INTO consents (child_id, guardian_id, purpose, wording_version, given_at) VALUES (3, 2, 'REMINDERS', 'v', NOW())",
-    "INSERT INTO consents (child_id, guardian_id, purpose, wording_version, given_at) VALUES (3, 1, 'REMINDERS', 'v', NOW())",
+    "INSERT INTO consents (patient_id, guardian_id, purpose, wording_version, given_at) VALUES (3, 2, 'REMINDERS', 'v', NOW())",
+    "INSERT INTO consents (patient_id, guardian_id, purpose, wording_version, given_at) VALUES (3, 1, 'REMINDERS', 'v', NOW())",
     /foreign key/i,
   ],
   [
@@ -73,9 +74,9 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     /unique|duplicate/i,
   ],
   [
-    'a child with a history cannot be deleted',
-    "INSERT INTO children (full_name, search_name, birth_date, sex, updated_at) VALUES ('x', 'x', '2025-01-01', 'MALE', NOW())",
-    'DELETE FROM children WHERE id = 1',
+    'a patient with a history cannot be deleted',
+    "INSERT INTO patients (full_name, search_name, birth_date, sex, updated_at) VALUES ('x', 'x', '2025-01-01', 'MALE', NOW())",
+    'DELETE FROM patients WHERE id = 1',
     /foreign key/i,
   ],
 
@@ -113,7 +114,7 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     /visits_one_origin/,
   ],
   [
-    "a guardian cannot book for another family's child",
+    "a guardian cannot book for another family's patient",
     visit(`requested_by_id) VALUES (3, ${at}, 2)`),
     visit(`requested_by_id) VALUES (3, ${at}, 1)`),
     /foreign key/i,
@@ -336,10 +337,10 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
   [
     'a voided dose frees its number and says why',
     [
-      "UPDATE vaccinations SET dose_number = NULL, voided_at = NOW(), void_reason = 'wrong child' WHERE id = 1",
+      "UPDATE vaccinations SET dose_number = NULL, voided_at = NOW(), void_reason = 'wrong patient' WHERE id = 1",
       dose("4, 5, 1, '2026-01-01', 1, NULL, NULL, 5, NULL, NULL"),
     ],
-    "UPDATE vaccinations SET voided_at = NOW(), void_reason = 'wrong child' WHERE id = 1",
+    "UPDATE vaccinations SET voided_at = NOW(), void_reason = 'wrong patient' WHERE id = 1",
     /vaccinations_void/,
   ],
   [
@@ -361,15 +362,15 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     /stock_moves_dose/,
   ],
 
-  // Reminders. Consent 6 is guardian 2 for child 3, reminders.
+  // Reminders. Consent 6 is guardian 2 for patient 3, reminders.
   [
-    'a reminder needs the consent of that guardian for that child',
+    'a reminder needs the consent of that guardian for that patient',
     message("3, 2, 6, 2, NULL, 'SMS', 't', NOW(), 'm1'"),
     message("3, 2, 1, 2, NULL, 'SMS', 't', NOW(), 'm1'"),
     /foreign key/i,
   ],
   [
-    "a reminder cannot carry another child's visit",
+    "a reminder cannot carry another patient's visit",
     message("3, 2, 6, 2, NULL, 'SMS', 't', NOW(), 'm2'"),
     message("3, 2, 6, 1, NULL, 'SMS', 't', NOW(), 'm2'"),
     /foreign key/i,

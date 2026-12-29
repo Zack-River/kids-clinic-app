@@ -40,9 +40,9 @@ export class MeasurementsService {
     });
   }
 
-  ofChild(childId: number) {
+  ofPatient(patientId: number) {
     return this.database.measurement.findMany({
-      where: { visit: { childId } },
+      where: { visit: { patientId } },
       orderBy: { takenAt: 'desc' },
       take: 100,
     });

@@ -46,14 +46,14 @@ export class GateController {
     return this.gates.state(gate);
   }
 
-  @AtGate("Finds a family by its phone and the child's date of birth")
+  @AtGate("Finds a family by its phone and the patient's date of birth")
   @Post('gate/find')
   @HttpCode(200)
   find(@Input(WhoIsHere) input: WhoIsHere, @AtThisGate() gate: GateActor) {
     return this.gates.find(gate, input);
   }
 
-  @AtGate('Checks the child in, or takes a turn without a booking')
+  @AtGate('Checks the patient in, or takes a turn without a booking')
   @Post('gate/arrive')
   arrive(@Input(Arrival) input: Arrival, @Ip() ip: string) {
     return this.gates.arrive(ip, input);
@@ -79,13 +79,13 @@ export class GateController {
     return this.gates.answer(me, id);
   }
 
-  @Parents('Your children, after scanning the code at the entrance')
+  @Parents('Your patients, after scanning the code at the entrance')
   @Get('portal/arrival')
   scanned(@Filters(Scan) { code }: Scan, @Me() me: GuardianActor) {
     return this.gates.scanned(me, code);
   }
 
-  @Parents('Checks your child in with the code at the entrance')
+  @Parents('Checks your patient in with the code at the entrance')
   @Post('portal/arrive')
   arriveByPhone(@Input(ScannedArrival) { code, ...input }: ScannedArrival, @Me() me: GuardianActor) {
     return this.gates.arriveByPhone(me, code, input);

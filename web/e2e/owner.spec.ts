@@ -51,7 +51,7 @@ test('P8-15 parents see that booking is closed, and the message of the clinic', 
     const clinic = (await answer.json()) as object;
     await route.fulfill({ json: { ...clinic, bookingOpen: false, notice: 'Closed for the feast' } });
   });
-  await ready(page, '/parent/children/1');
+  await ready(page, '/parent/patients/1');
   await expect(page.getByText('Closed for the feast')).toBeVisible();
   await expect(page.getByText('Booking from home is closed for now.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ask for a visit' })).toHaveCount(0);

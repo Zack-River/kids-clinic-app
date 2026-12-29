@@ -8,7 +8,7 @@ async function late(page: Page) {
   const move = (visitId: number, fullName: string) => ({
     visitId,
     version: 0,
-    child: { id: visitId, fullName },
+    patient: { id: visitId, fullName },
     guardian: { fullName: 'ولي أمر', phone: '+201900000199' },
     startsAt: at(60 + visitId),
     newStartsAt: at(90 + visitId),
@@ -54,7 +54,7 @@ test('P10-16 staff see the expected turns of today', async ({ browser }) => {
   await expect(page.getByRole('button', { name: 'Call the families' })).toHaveCount(0);
 });
 
-test('P10-16 the best times are one press away, and an extra child goes beside a taken one', async ({ browser }, {
+test('P10-16 the best times are one press away, and an extra patient goes beside a taken one', async ({ browser }, {
   project,
 }) => {
   const page = await open(browser, 'RECEPTION');
@@ -93,7 +93,7 @@ test('P10-16 the best times are one press away, and an extra child goes beside a
   await expect(page.getByText(`${chosen} · extra`)).toBeVisible();
 });
 
-test('P10-16 the warnings name the child, the illness and the vaccine', async ({ browser }) => {
+test('P10-16 the warnings name the patient, the illness and the vaccine', async ({ browser }) => {
   const doctor = await open(browser, 'DOCTOR');
   await ready(doctor, '/warnings');
   const drift = doctor.getByRole('table', { name: 'Children leaving their own growth curve' });
@@ -113,7 +113,7 @@ test('P10-16 the warnings name the child, the illness and the vaccine', async ({
 
 test('P10-16 the catch-up plan says why each dose is on its day', async ({ browser }) => {
   const page = await open(browser, 'NURSE');
-  await page.route('**/api/children/*/vaccines/plan', (route) =>
+  await page.route('**/api/patients/*/vaccines/plan', (route) =>
     route.fulfill({
       json: {
         visits: [
@@ -126,7 +126,7 @@ test('P10-16 the catch-up plan says why each dose is on its day', async ({ brows
       },
     }),
   );
-  await ready(page, '/children/4/vaccines');
+  await ready(page, '/patients/4/vaccines');
   const plan = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Catch-up plan' }) });
   await expect(plan).toContainText('Visits: 2 instead of 3');
   await expect(plan).toContainText('No better plan exists');
@@ -149,7 +149,7 @@ test('P10-16 a parent sees at home when to come', async ({ browser }) => {
       json: [
         {
           visitId: 1,
-          child: 'ياسين أحمد محمود',
+          patient: 'ياسين أحمد محمود',
           doctor: 'د. ليلى منصور',
           queueNumber: null,
           status: 'SCHEDULED',

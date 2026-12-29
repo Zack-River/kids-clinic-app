@@ -2,14 +2,14 @@ import { Outlet, useOutletContext, useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import type { Child, Permission } from '../lib/types.ts';
+import type { Patient, Permission } from '../lib/types.ts';
 import type { Word } from '../lib/words.ts';
 import { Badge, Loaded, Page, Tabs } from '../ui/basics.tsx';
 import { Face } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
 
 const tabs: [string, Word, Permission][] = [
-  ['', 'child.file', 'family.read'],
+  ['', 'patient.file', 'family.read'],
   ['/visits', 'visits', 'visit.read'],
   ['/health', 'allergies', 'allergy'],
   ['/vaccines', 'nav.vaccines', 'vaccine.read'],
@@ -18,12 +18,12 @@ const tabs: [string, Word, Permission][] = [
   ['/files', 'files', 'family.read'],
 ];
 
-export function ChildPage() {
+export function PatientPage() {
   const { t, age, code, day } = useText();
   const can = useCan();
-  const child = useRead<Child>(`/children/${useParams().id}`);
+  const patient = useRead<Patient>(`/patients/${useParams().id}`);
   return (
-    <Loaded from={child}>
+    <Loaded from={patient}>
       {(found) => (
         <Page
           title={found.fullName}
@@ -38,8 +38,8 @@ export function ChildPage() {
             can('visit.write') &&
             !found.archivedAt && (
               <>
-                <BookButton child={found} walkIn />
-                <BookButton child={found} />
+                <BookButton patient={found} walkIn />
+                <BookButton patient={found} />
               </>
             )
           }
@@ -48,7 +48,7 @@ export function ChildPage() {
             label={found.fullName}
             items={tabs
               .filter(([, , permission]) => can(permission))
-              .map(([path, title]) => ({ to: `/children/${found.id}${path}`, title: t(title) }))}
+              .map(([path, title]) => ({ to: `/patients/${found.id}${path}`, title: t(title) }))}
           />
           <Outlet context={found} />
         </Page>
@@ -57,4 +57,4 @@ export function ChildPage() {
   );
 }
 
-export const useChild = () => useOutletContext<Child>();
+export const usePatient = () => useOutletContext<Patient>();

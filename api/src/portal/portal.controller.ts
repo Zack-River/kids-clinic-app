@@ -21,7 +21,7 @@ type EnterCode = z.infer<typeof EnterCode>;
 const Day = z.object({ day: z.iso.date() });
 type Day = z.infer<typeof Day>;
 const VisitRequest = z.object({
-  childId: id,
+  patientId: id,
   doctorId: id,
   startsAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
   note: optionalText(500),
@@ -68,22 +68,22 @@ export class PortalController {
     return this.sessions.close(request, reply);
   }
 
-  @Parents('Your name and children')
+  @Parents('Your name and patients')
   @Get('portal/me')
   me(@Me() me: GuardianActor) {
     return this.portal.me(me);
   }
 
-  @Parents("Your children's visits today, and when each is likely to be called")
+  @Parents("Your patients's visits today, and when each is likely to be called")
   @Get('portal/today')
   today(@Me() me: GuardianActor) {
     return this.portal.today(me);
   }
 
-  @Parents("One child's visits and vaccines")
-  @Get('portal/children/:id')
-  child(@Id() childId: number, @Me() me: GuardianActor) {
-    return this.portal.child(me, childId);
+  @Parents("One patient's visits and vaccines")
+  @Get('portal/patients/:id')
+  patient(@Id() patientId: number, @Me() me: GuardianActor) {
+    return this.portal.patient(me, patientId);
   }
 
   @Parents('The doctors of the clinic')
@@ -111,16 +111,16 @@ export class PortalController {
     return this.portal.cancel(me, visitId);
   }
 
-  @Parents('Agrees to reminders for a child')
-  @Post('portal/children/:id/reminders')
-  allow(@Id() childId: number, @Me() me: GuardianActor) {
-    return this.portal.allowReminders(me, childId);
+  @Parents('Agrees to reminders for a patient')
+  @Post('portal/patients/:id/reminders')
+  allow(@Id() patientId: number, @Me() me: GuardianActor) {
+    return this.portal.allowReminders(me, patientId);
   }
 
-  @Parents('Stops reminders for a child')
-  @Post('portal/children/:id/reminders/stop')
+  @Parents('Stops reminders for a patient')
+  @Post('portal/patients/:id/reminders/stop')
   @HttpCode(204)
-  stop(@Id() childId: number, @Me() me: GuardianActor) {
-    return this.portal.stopReminders(me, childId);
+  stop(@Id() patientId: number, @Me() me: GuardianActor) {
+    return this.portal.stopReminders(me, patientId);
   }
 }

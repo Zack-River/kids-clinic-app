@@ -5,16 +5,16 @@ import type { DueDose, GivenDose, StockLine } from '../lib/types.ts';
 import { Badge, ButtonLink, Card, Loaded, Table } from '../ui/basics.tsx';
 import { DialogButton, Field, Form, Pick, ReasonButton } from '../ui/form.tsx';
 import { CatchUpPlan } from './catch-up.tsx';
-import { useChild } from './child.tsx';
+import { usePatient } from './patient.tsx';
 
 export const doseTone = { late: 'bad', due: 'warn', later: 'calm' } as const;
 
-export function ChildVaccines() {
+export function PatientVaccines() {
   const { t, code, day } = useText();
-  const { id } = useChild();
+  const { id } = usePatient();
   const can = useCan()('vaccine.give');
   const send = useSend();
-  const card = useRead<{ given: GivenDose[]; due: DueDose[] }>(`/children/${id}/vaccines`);
+  const card = useRead<{ given: GivenDose[]; due: DueDose[] }>(`/patients/${id}/vaccines`);
   return (
     <Loaded from={card}>
       {({ given, due }) => (
@@ -41,15 +41,15 @@ export function ChildVaccines() {
                   show: (dose) =>
                     can && (
                       <div className="row">
-                        {dose.state !== 'later' && <Give childId={id} dose={dose} />}
-                        <Elsewhere childId={id} dose={dose} />
+                        {dose.state !== 'later' && <Give patientId={id} dose={dose} />}
+                        <Elsewhere patientId={id} dose={dose} />
                       </div>
                     ),
                 },
               ]}
             />
           </Card>
-          <CatchUpPlan childId={id} />
+          <CatchUpPlan patientId={id} />
           <Card title={t('vaccine.given')}>
             <Table
               label={t('vaccine.given')}
@@ -96,7 +96,7 @@ export function ChildVaccines() {
   );
 }
 
-function Give({ childId, dose }: { childId: number; dose: DueDose }) {
+function Give({ patientId, dose }: { patientId: number; dose: DueDose }) {
   const { t, day } = useText();
   const send = useSend();
   const { data: stock } = useRead<StockLine[]>('/stock');
@@ -109,7 +109,7 @@ function Give({ childId, dose }: { childId: number; dose: DueDose }) {
           action={t('vaccine.give')}
           submit={async (values) => {
             await send.mutateAsync({
-              path: `/children/${childId}/vaccines`,
+              path: `/patients/${patientId}/vaccines`,
               body: { ...values, doseNumber: dose.doseNumber },
             });
             close();
@@ -132,7 +132,7 @@ function Give({ childId, dose }: { childId: number; dose: DueDose }) {
   );
 }
 
-function Elsewhere({ childId, dose }: { childId: number; dose: DueDose }) {
+function Elsewhere({ patientId, dose }: { patientId: number; dose: DueDose }) {
   const { t, today } = useText();
   const send = useSend();
   return (
@@ -142,7 +142,7 @@ function Elsewhere({ childId, dose }: { childId: number; dose: DueDose }) {
           action={t('save')}
           submit={async (values) => {
             await send.mutateAsync({
-              path: `/children/${childId}/vaccines/elsewhere`,
+              path: `/patients/${patientId}/vaccines/elsewhere`,
               body: { ...values, vaccineId: dose.vaccineId, doseNumber: dose.doseNumber },
             });
             close();

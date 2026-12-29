@@ -2,14 +2,14 @@ import { useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
-import type { ChildLine, Prescription } from '../lib/types.ts';
+import type { PatientLine, Prescription } from '../lib/types.ts';
 import { Loaded } from '../ui/basics.tsx';
 import { Sheet } from './sheet.tsx';
 
 interface Printed extends Prescription {
   picture: string;
   link: string;
-  consultation: { diagnoses: { label: string }[]; visit: { child: ChildLine } };
+  consultation: { diagnoses: { label: string }[]; visit: { patient: PatientLine } };
 }
 
 export function PrintPrescription() {
@@ -18,14 +18,14 @@ export function PrintPrescription() {
   return (
     <Loaded from={prescription}>
       {(row) => {
-        const { child } = row.consultation.visit;
+        const { patient } = row.consultation.visit;
         return (
           <Sheet title={`${t('prescription')} ${row.id}`}>
             {row.cancelledAt && <p className="stamp">{t('cancelled')}</p>}
             <dl className="facts">
-              <dt>{t('child')}</dt>
+              <dt>{t('patient')}</dt>
               <dd>
-                <bdi>{child.fullName}</bdi> · <bdi>{age(child.birthDate)}</bdi>{' '}
+                <bdi>{patient.fullName}</bdi> · <bdi>{age(patient.birthDate)}</bdi>{' '}
                 {row.weightKg && <bdi>{`· ${number(Number(row.weightKg))} ${t('kg')}`}</bdi>}
               </dd>
               <dt>{t('date')}</dt>

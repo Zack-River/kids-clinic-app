@@ -21,7 +21,7 @@ const fresh = { knowledge: 10 * minute, day: 15_000 };
 
 const shown = {
   id: true,
-  childId: true,
+  patientId: true,
   doctorId: true,
   type: true,
   status: true,
@@ -33,7 +33,7 @@ const shown = {
   checkedInAt: true,
   calledAt: true,
   version: true,
-  child: {
+  patient: {
     select: {
       id: true,
       fullName: true,
@@ -99,7 +99,7 @@ export class DayService {
     this.days.forget();
   }
 
-  /** When each child of today will be called, and when each doctor finishes. */
+  /** When each patient of today will be called, and when each doctor finishes. */
   today() {
     return this.days.get('today', () => this.predict());
   }
@@ -121,7 +121,7 @@ export class DayService {
           const range = visit.status === 'WITH_DOCTOR' ? undefined : rangeOf(columnOf(start, index, people.length));
           return {
             visitId: visit.id,
-            child: { id: visit.child.id, fullName: visit.child.fullName },
+            patient: { id: visit.patient.id, fullName: visit.patient.fullName },
             queueNumber: visit.queueNumber,
             status: visit.status,
             startsAt: visit.startsAt,
@@ -152,8 +152,8 @@ export class DayService {
             return {
               visitId: id,
               version: visit.version,
-              child: { id: visit.child.id, fullName: visit.child.fullName },
-              guardian: visit.child.primaryGuardian?.guardian ?? null,
+              patient: { id: visit.patient.id, fullName: visit.patient.fullName },
+              guardian: visit.patient.primaryGuardian?.guardian ?? null,
               startsAt: visit.startsAt,
               newStartsAt: new Date(visit.startsAt.getTime() + by * minute),
             };
@@ -164,8 +164,8 @@ export class DayService {
   }
 
   /**
-   * The times that suit one more child best. A time that is taken counts too, when the child
-   * who has it will often not come. `now` is for a child already at the door.
+   * The times that suit one more patient best. A time that is taken counts too, when the patient
+   * who has it will often not come. `now` is for a patient already at the door.
    */
   async fits(doctorId: number, dayText: string) {
     const now = Date.now();
@@ -254,7 +254,7 @@ export class DayService {
           status: { in: ['COMPLETED', 'NO_SHOW'] },
         },
         select: {
-          childId: true,
+          patientId: true,
           doctorId: true,
           type: true,
           status: true,
@@ -284,8 +284,8 @@ export class DayService {
     });
   }
 
-  private booking = (row: Pick<Row, 'childId' | 'type' | 'startsAt' | 'createdAt' | 'requestedById'>) => ({
-    childId: row.childId,
+  private booking = (row: Pick<Row, 'patientId' | 'type' | 'startsAt' | 'createdAt' | 'requestedById'>) => ({
+    patientId: row.patientId,
     type: row.type,
     startsAt: row.startsAt,
     bookedAt: row.createdAt,

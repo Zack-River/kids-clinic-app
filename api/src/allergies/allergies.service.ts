@@ -25,14 +25,14 @@ export class AllergiesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(childId: number) {
-    const child = await this.database.child.findUnique({
-      where: { id: childId },
+  async list(patientId: number) {
+    const patient = await this.database.patient.findUnique({
+      where: { id: patientId },
       select: { allergiesReviewedAt: true },
     });
-    if (!child) throw notFound();
+    if (!patient) throw notFound();
     const allergies = await this.database.allergy.findMany({
-      where: { childId },
+      where: { patientId },
       include: {
         ingredient: { select: { name: true } },
         family: { select: { name: true } },
@@ -40,15 +40,15 @@ export class AllergiesService {
       },
       orderBy: [{ endedAt: 'asc' }, { id: 'desc' }],
     });
-    return { reviewedAt: child.allergiesReviewedAt, allergies };
+    return { reviewedAt: patient.allergiesReviewedAt, allergies };
   }
 
-  add(actor: StaffActor, childId: number, input: AllergyInput) {
+  add(actor: StaffActor, patientId: number, input: AllergyInput) {
     return this.database.write(async (tx) => {
-      if (!(await tx.child.count({ where: { id: childId } }))) throw notFound();
-      const allergy = await tx.allergy.create({ data: { ...input, childId, recordedById: actor.id } });
-      await tx.child.update({ where: { id: childId }, data: { allergiesReviewedAt: new Date() } });
-      await this.audit.record(tx, actor, { action: 'allergy_added', type: 'Child', id: childId, after: input });
+      if (!(await tx.patient.count({ where: { id: patientId } }))) throw notFound();
+      const allergy = await tx.allergy.create({ data: { ...input, patientId, recordedById: actor.id } });
+      await tx.patient.update({ where: { id: patientId }, data: { allergiesReviewedAt: new Date() } });
+      await this.audit.record(tx, actor, { action: 'allergy_added', type: 'Patient', id: patientId, after: input });
       return { id: allergy.id };
     });
   }
@@ -60,16 +60,19 @@ export class AllergiesService {
       if (allergy.endedAt) throw new Problem('already_ended', 409);
       await tx.allergy.update({ where: { id: allergyId }, data: { endedAt: new Date(), endedReason: reason } });
       const after = { substance: allergy.substance, reason };
-      await this.audit.record(tx, actor, { action: 'allergy_ended', type: 'Child', id: allergy.childId, after });
+      await this.audit.record(tx, actor, { action: 'allergy_ended', type: 'Patient', id: allergy.patientId, after });
     });
   }
 
   /** The family was asked again. With an empty list this means "none known". */
-  review(actor: StaffActor, childId: number) {
+  review(actor: StaffActor, patientId: number) {
     return this.database.write(async (tx) => {
-      const saved = await tx.child.updateMany({ where: { id: childId }, data: { allergiesReviewedAt: new Date() } });
+      const saved = await tx.patient.updateMany({
+        where: { id: patientId },
+        data: { allergiesReviewedAt: new Date() },
+      });
       if (!saved.count) throw notFound();
-      await this.audit.record(tx, actor, { action: 'allergies_reviewed', type: 'Child', id: childId });
+      await this.audit.record(tx, actor, { action: 'allergies_reviewed', type: 'Patient', id: patientId });
     });
   }
 

@@ -26,26 +26,26 @@ export class VaccinesController {
     private readonly stock: StockService,
   ) {}
 
-  @Can('vaccine.read', "A child's vaccine card and next doses")
-  @Get('children/:id/vaccines')
+  @Can('vaccine.read', "A patient's vaccine card and next doses")
+  @Get('patients/:id/vaccines')
   card(@Id() id: number) {
     return this.vaccinations.card(id);
   }
 
-  @Can('vaccine.read', 'The fewest visits that give a child every missing dose, and why each is on its day')
-  @Get('children/:id/vaccines/plan')
+  @Can('vaccine.read', 'The fewest visits that give a patient every missing dose, and why each is on its day')
+  @Get('patients/:id/vaccines/plan')
   plan(@Id() id: number) {
     return this.vaccinations.plan(id);
   }
 
   @Can('vaccine.give', 'Gives a dose from a batch in stock')
-  @Post('children/:id/vaccines')
+  @Post('patients/:id/vaccines')
   give(@Id() id: number, @Input(Give) input: Give, @Me() me: StaffActor) {
     return this.vaccinations.give(me, id, input);
   }
 
   @Can('vaccine.give', "Copies a dose from the family's card")
-  @Post('children/:id/vaccines/elsewhere')
+  @Post('patients/:id/vaccines/elsewhere')
   elsewhere(@Id() id: number, @Input(Elsewhere) input: Elsewhere, @Me() me: StaffActor) {
     return this.vaccinations.recordElsewhere(me, id, input);
   }
@@ -57,7 +57,7 @@ export class VaccinesController {
     return this.vaccinations.void(me, id, input);
   }
 
-  @Can('vaccine.read', 'Children who are late for a dose')
+  @Can('vaccine.read', 'Patients who are late for a dose')
   @Get('vaccines/late')
   late(@Filters(LateFilter) filter: LateFilter) {
     return this.vaccinations.late(filter);

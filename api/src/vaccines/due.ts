@@ -31,7 +31,7 @@ export const gapOf = (dose: Pick<PlannedDose, 'minGapDays'>): number => dose.min
 const latest = (...days: string[]): string => days.reduce((a, b) => (a > b ? a : b));
 
 /**
- * The doses a child still needs. A dose waits for the one before it, so when
+ * The doses a patient still needs. A dose waits for the one before it, so when
  * one is given late, or is still missing today, every later one moves too.
  */
 export function dueDoses(birth: string, today: string, plan: PlannedDose[], given: GivenDose[]): DueDose[] {

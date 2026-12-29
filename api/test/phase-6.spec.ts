@@ -23,10 +23,10 @@ describe('phase 6: money and reports', () => {
     desk.post(`/visits/${visitId}/payments`, { amount, method: 'CASH', requestKey: randomUUID(), ...over });
   const refund = (id: number, requestKey = randomUUID()) =>
     desk.post(`/payments/${id}/refund`, { note: 'Changed their mind', requestKey });
-  /** A waiting child whose visit costs this much. */
+  /** A waiting patient whose visit costs this much. */
   async function visit(fee = 300): Promise<number> {
-    const { id } = await make.child();
-    return (await desk.post('/visits/walk-in', { childId: id, doctorId: make.doctorId, fee })).body.id;
+    const { id } = await make.patient();
+    return (await desk.post('/visits/walk-in', { patientId: id, doctorId: make.doctorId, fee })).body.id;
   }
 
   it('P6-01 adds part payments up to the fee and never past it', async () => {
@@ -83,7 +83,7 @@ describe('phase 6: money and reports', () => {
       visit: { id, fee: 300 },
     });
     expect(receipt.clinic.clinic_name).toBeTruthy();
-    expect(receipt.visit.child.fullName).toBeTruthy();
+    expect(receipt.visit.patient.fullName).toBeTruthy();
     expect(receipt.visit.doctor.name).toBeTruthy();
     expect(receipt.takenBy.name).toBeTruthy();
     expect(receipt.paidAt).toBeTruthy();

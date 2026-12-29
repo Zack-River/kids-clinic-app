@@ -35,7 +35,7 @@ const spots = [
   'M208 474q30-12 42 12t-12 36q-32 4-38-18t8-30z',
 ];
 
-/** A child is measured beside a giraffe. It decorates, so screen readers pass over it. */
+/** A patient is measured beside a giraffe. It decorates, so screen readers pass over it. */
 export const Giraffe = () => (
   <svg className="giraffe" viewBox="0 0 440 560" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
     <defs>

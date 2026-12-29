@@ -2,14 +2,14 @@ import { useParams } from 'react-router';
 import { useRead, useSend } from '../lib/api.ts';
 import { type Language, useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
-import type { ChildLine, Clinic, DueDose, Person, VisitStatus } from '../lib/types.ts';
+import type { PatientLine, Clinic, DueDose, Person, VisitStatus } from '../lib/types.ts';
 import { TimeFields } from '../pages/booking.tsx';
-import { doseTone } from '../pages/child-vaccines.tsx';
+import { doseTone } from '../pages/patient-vaccines.tsx';
 import { Badge, Button, Card, Loaded, Notice, Page, StatusBadge, Table } from '../ui/basics.tsx';
 import { Face } from '../ui/face.tsx';
 import { DialogButton, Field, Form } from '../ui/form.tsx';
 
-interface Family extends ChildLine {
+interface Family extends PatientLine {
   visits: { id: number; startsAt: string; status: VisitStatus; doctor: Person }[];
   vaccines: { given: { id: number; vaccine: string; doseNumber: number; givenOn: string }[]; due: DueDose[] };
   reminders: {
@@ -19,12 +19,12 @@ interface Family extends ChildLine {
   };
 }
 
-export function ParentChildPage() {
+export function ParentPatientPage() {
   const { t, code, day, time, age, language, today, isPast } = useText();
   const { id } = useParams();
   const send = useSend();
   const { data: clinic } = useRead<Clinic>('/clinic');
-  const child = useRead<Family>(`/portal/children/${id}`);
+  const patient = useRead<Family>(`/portal/patients/${id}`);
   const last = new Date(Date.parse(`${today()}T00:00:00Z`) + (clinic?.bookingDays ?? 30) * 86_400_000)
     .toISOString()
     .slice(0, 10);
@@ -34,7 +34,7 @@ export function ParentChildPage() {
         <Form<object>
           action={t('parent.ask')}
           submit={async (values) => {
-            await send.mutateAsync({ path: '/portal/visits', body: { ...values, childId: Number(id) } });
+            await send.mutateAsync({ path: '/portal/visits', body: { ...values, patientId: Number(id) } });
             close();
           }}
         >
@@ -46,7 +46,7 @@ export function ParentChildPage() {
     </DialogButton>
   );
   return (
-    <Loaded from={child}>
+    <Loaded from={patient}>
       {({ fullName, birthDate, visits, vaccines, reminders }) => (
         <Page
           title={fullName}
@@ -129,11 +129,11 @@ export function ParentChildPage() {
           >
             <p>{reminders.wording[language]}</p>
             {reminders.consent ? (
-              <Button onClick={() => send.mutate({ path: `/portal/children/${id}/reminders/stop` })}>
+              <Button onClick={() => send.mutate({ path: `/portal/patients/${id}/reminders/stop` })}>
                 {t('reminders.stop')}
               </Button>
             ) : reminders.canConsent ? (
-              <Button look="main" onClick={() => send.mutate({ path: `/portal/children/${id}/reminders` })}>
+              <Button look="main" onClick={() => send.mutate({ path: `/portal/patients/${id}/reminders` })}>
                 {t('reminders.allow')}
               </Button>
             ) : (

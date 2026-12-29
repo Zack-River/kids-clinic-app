@@ -52,10 +52,10 @@ function everyWay({ today, needs, lastLive, isOpen }: Problem, lastDay: number):
 }
 
 describe('the vaccine planner', () => {
-  it('P10-09 finds the same cost as trying every way, on 200 invented children', () => {
+  it('P10-09 finds the same cost as trying every way, on 200 invented patients', () => {
     const random = randomFrom(4);
     const below = (count: number) => Math.floor(random() * count);
-    for (let child = 0; child < 200; child++) {
+    for (let patient = 0; patient < 200; patient++) {
       // Three vaccines at once have too many ways to try with long gaps, so those are shorter.
       const vaccines = 1 + below(3);
       const longest = vaccines === 3 ? 6 : 24;
@@ -97,7 +97,7 @@ describe('the vaccine planner', () => {
     expect(plan(40).map(({ day }) => day)).toEqual([0, 40]);
   });
 
-  it('P10-10 a child with nothing missing needs no plan, and a long card is still planned at once', () => {
+  it('P10-10 a patient with nothing missing needs no plan, and a long card is still planned at once', () => {
     expect(planCatchUp({ today: 0, needs: [], isOpen: () => true }).visits).toEqual([]);
     const needs: Need[] = Array.from({ length: 9 }, (_, vaccineId) => ({
       vaccineId,

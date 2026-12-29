@@ -18,7 +18,7 @@ const deal = (pairs: number) => {
 };
 const first = 6;
 
-/** Two of each picture lie face down. For small children too: there is no clock. */
+/** Two of each picture lie face down. For small patients too: there is no clock. */
 export function Pairs() {
   const { t, code, number } = useText();
   const [cards, setCards] = useState(() => deal(first));

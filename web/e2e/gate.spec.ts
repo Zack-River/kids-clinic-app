@@ -12,7 +12,7 @@ const ticket = {
   picture: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=',
 };
 const found = {
-  children: [
+  patients: [
     { pass: 'one', name: 'ليان', visit: null },
     {
       pass: 'two',

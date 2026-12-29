@@ -26,7 +26,7 @@ const details = {
       link: {
         select: {
           guardian: { select: { fullName: true, phone: true, archivedAt: true } },
-          child: { select: { fullName: true, archivedAt: true } },
+          patient: { select: { fullName: true, archivedAt: true } },
         },
       },
     },
@@ -59,8 +59,8 @@ export class MessagesService {
       automatic: this.sender.ready,
       messages: rows.map((row) => ({
         id: row.id,
-        childId: row.childId,
-        child: row.consent.link.child.fullName,
+        patientId: row.patientId,
+        patient: row.consent.link.patient.fullName,
         guardian: row.consent.link.guardian.fullName,
         phone: row.consent.link.guardian.phone,
         template: row.template,
@@ -117,11 +117,11 @@ export class MessagesService {
     }
   }
 
-  private async isStillWanted({ consent, visit, scheduleId, childId }: Message): Promise<boolean> {
-    const { guardian, child } = consent.link;
-    if (consent.withdrawnAt || guardian.archivedAt || child.archivedAt) return false;
+  private async isStillWanted({ consent, visit, scheduleId, patientId }: Message): Promise<boolean> {
+    const { guardian, patient } = consent.link;
+    if (consent.withdrawnAt || guardian.archivedAt || patient.archivedAt) return false;
     if (visit) return visit.status === 'SCHEDULED' && visit.startsAt > new Date();
-    return this.vaccinations.isMissing(childId, scheduleId!);
+    return this.vaccinations.isMissing(patientId, scheduleId!);
   }
 
   private async close(id: number, data: Prisma.MessageUpdateManyMutationInput): Promise<void> {

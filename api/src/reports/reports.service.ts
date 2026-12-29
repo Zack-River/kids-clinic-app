@@ -109,7 +109,7 @@ export class ReportsService {
           method: true,
           note: true,
           takenBy: { select: { name: true } },
-          visit: { select: { child: { select: { fullName: true } } } },
+          visit: { select: { patient: { select: { fullName: true } } } },
         },
       }),
       this.database.ledgerEntry.findMany({
@@ -124,7 +124,7 @@ export class ReportsService {
         return [
           day,
           kind,
-          row.visit.child.fullName,
+          row.visit.patient.fullName,
           words[row.method],
           Number(row.amount),
           row.note ?? '',
@@ -303,7 +303,7 @@ export class ReportsService {
         startsAt: true,
         fee: true,
         doctor: { select: { name: true, title: true } },
-        child: {
+        patient: {
           select: {
             id: true,
             fullName: true,
@@ -318,9 +318,9 @@ export class ReportsService {
       to,
       count: Number(total.count),
       total: Number(total.owed ?? 0),
-      visits: visits.map(({ fee, child: { primaryGuardian, ...child }, ...visit }) => ({
+      visits: visits.map(({ fee, patient: { primaryGuardian, ...patient }, ...visit }) => ({
         ...visit,
-        child,
+        patient,
         guardian: primaryGuardian?.guardian ?? null,
         fee: Number(fee),
         paid: Number(paid.get(visit.id)!),

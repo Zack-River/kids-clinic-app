@@ -26,7 +26,7 @@ export function VaccinesPage() {
 }
 
 interface LateDose {
-  childId: number;
+  patientId: number;
   fullName: string;
   phone: string | null;
   vaccine: string;
@@ -46,12 +46,12 @@ function Late() {
           <>
             <Table
               label={t('vaccine.late')}
-              rows={list.map((row) => ({ ...row, id: `${row.childId}${row.vaccine}` }))}
+              rows={list.map((row) => ({ ...row, id: `${row.patientId}${row.vaccine}` }))}
               empty={t('vaccine.nobody-late')}
               columns={[
                 {
-                  title: t('child'),
-                  show: (row) => <Link to={`/children/${row.childId}/vaccines`}>{row.fullName}</Link>,
+                  title: t('patient'),
+                  show: (row) => <Link to={`/patients/${row.patientId}/vaccines`}>{row.fullName}</Link>,
                 },
                 {
                   title: t('phone'),

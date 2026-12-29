@@ -3,12 +3,12 @@ import { useText } from '../lib/language.tsx';
 import type { GrowthChart as Chart } from '../lib/types.ts';
 import { Card, Loaded, Table } from '../ui/basics.tsx';
 import { GrowthChart } from '../ui/chart.tsx';
-import { useChild } from './child.tsx';
+import { usePatient } from './patient.tsx';
 
-export function ChildGrowth() {
+export function PatientGrowth() {
   const { t, code, day, number } = useText();
   const growth = useRead<{ source: { name: string; url: string; note: string }; charts: Chart[] }>(
-    `/children/${useChild().id}/growth`,
+    `/patients/${usePatient().id}/growth`,
   );
   return (
     <Loaded from={growth}>

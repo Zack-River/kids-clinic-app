@@ -44,7 +44,7 @@ test('P8-09 a window opened from the coloured heading keeps its own readable but
   const page = await open(browser, 'RECEPTION');
   for (const [path, name] of [
     ['/today', 'Book a visit'],
-    ['/children', 'Register a child'],
+    ['/patients', 'Register a child'],
   ]) {
     await ready(page, path);
     await page.getByRole('button', { name, exact: true }).click();

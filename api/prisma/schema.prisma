@@ -250,7 +250,7 @@ model Guardian {
   createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
 
-  children  ChildGuardian[]
+  patients  PatientGuardian[]
   auditLogs AuditLog[]
 
   @@index([secondPhone])
@@ -258,7 +258,7 @@ model Guardian {
   @@map("guardians")
 }
 
-model Child {
+model Patient {
   id                  Int       @id @default(autoincrement()) @db.UnsignedInt
   fullName            String    @map("full_name") @db.VarChar(150)
   /// The name with Arabic spelling variants made alike.
@@ -276,9 +276,9 @@ model Child {
   createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
 
-  /// Must be one of this child's own guardians.
-  primaryGuardian ChildGuardian?  @relation("PrimaryGuardian", fields: [id, primaryGuardianId], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
-  guardians       ChildGuardian[] @relation("ChildGuardians")
+  /// Must be one of this patient's own guardians.
+  primaryGuardian PatientGuardian?  @relation("PrimaryGuardian", fields: [id, primaryGuardianId], references: [patientId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  guardians       PatientGuardian[] @relation("PatientGuardians")
   attachments     Attachment[]
   visits          Visit[]
   allergies       Allergy[]
@@ -287,28 +287,28 @@ model Child {
   @@unique([id, primaryGuardianId])
   @@index([birthDate])
   @@fulltext([searchName])
-  @@map("children")
+  @@map("patients")
 }
 
-model ChildGuardian {
-  childId      Int          @map("child_id") @db.UnsignedInt
+model PatientGuardian {
+  patientId      Int          @map("patient_id") @db.UnsignedInt
   guardianId   Int          @map("guardian_id") @db.UnsignedInt
   relationship Relationship
   canConsent   Boolean      @default(false) @map("can_consent")
-  child        Child        @relation("ChildGuardians", fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  patient        Patient        @relation("PatientGuardians", fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   guardian     Guardian     @relation(fields: [guardianId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  primaryFor      Child?    @relation("PrimaryGuardian")
+  primaryFor      Patient?    @relation("PrimaryGuardian")
   consents        Consent[]
   visitsRequested Visit[]
 
-  @@id([childId, guardianId])
-  @@map("child_guardians")
+  @@id([patientId, guardianId])
+  @@map("patient_guardians")
 }
 
 model Consent {
   id             Int            @id @default(autoincrement()) @db.UnsignedInt
-  childId        Int            @map("child_id") @db.UnsignedInt
+  patientId        Int            @map("patient_id") @db.UnsignedInt
   guardianId     Int            @map("guardian_id") @db.UnsignedInt
   purpose        ConsentPurpose
   wordingVersion String         @map("wording_version") @db.VarChar(20)
@@ -317,19 +317,19 @@ model Consent {
   attachmentId   Int?           @map("attachment_id") @db.UnsignedInt
   /// Empty when the parent agreed in the portal.
   recordedById   Int?           @map("recorded_by_id") @db.UnsignedInt
-  link           ChildGuardian  @relation(fields: [childId, guardianId], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
-  attachment     Attachment?    @relation(fields: [attachmentId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  link           PatientGuardian  @relation(fields: [patientId, guardianId], references: [patientId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  attachment     Attachment?    @relation(fields: [attachmentId, patientId], references: [id, patientId], onDelete: Restrict, onUpdate: Restrict)
   recordedBy     User?          @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   messages       Message[]
 
-  @@unique([id, childId, guardianId])
-  @@index([childId, purpose, withdrawnAt])
+  @@unique([id, patientId, guardianId])
+  @@index([patientId, purpose, withdrawnAt])
   @@map("consents")
 }
 
 model Attachment {
   id           Int            @id @default(autoincrement()) @db.UnsignedInt
-  childId      Int            @map("child_id") @db.UnsignedInt
+  patientId      Int            @map("patient_id") @db.UnsignedInt
   visitId      Int?           @map("visit_id") @db.UnsignedInt
   kind         AttachmentKind
   title        String         @db.VarChar(150)
@@ -340,13 +340,13 @@ model Attachment {
   uploadedById Int            @map("uploaded_by_id") @db.UnsignedInt
   archivedAt   DateTime?      @map("archived_at") @db.DateTime(0)
   createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(0)
-  child        Child          @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  visit        Visit?         @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  patient        Patient          @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  visit        Visit?         @relation(fields: [visitId, patientId], references: [id, patientId], onDelete: Restrict, onUpdate: Restrict)
   uploadedBy   User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   consents     Consent[]
 
-  @@unique([id, childId])
-  @@index([childId, kind])
+  @@unique([id, patientId])
+  @@index([patientId, kind])
   @@map("attachments")
 }
 
@@ -354,7 +354,7 @@ model Attachment {
 
 model Visit {
   id            Int            @id @default(autoincrement()) @db.UnsignedInt
-  childId       Int            @map("child_id") @db.UnsignedInt
+  patientId       Int            @map("patient_id") @db.UnsignedInt
   doctorId      Int            @map("doctor_id") @db.UnsignedInt
   type          VisitType      @default(ROUTINE)
   status        VisitStatus    @default(SCHEDULED)
@@ -379,11 +379,11 @@ model Visit {
   version       Int            @default(0) @db.UnsignedInt
   createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(0)
   updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(0)
-  child         Child          @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  patient         Patient          @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   doctor        User           @relation("VisitDoctor", fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdBy     User?          @relation("VisitCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cancelledBy   User?          @relation("VisitCanceller", fields: [cancelledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  requestedBy   ChildGuardian? @relation(fields: [childId, requestedById], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy   PatientGuardian? @relation(fields: [patientId, requestedById], references: [patientId, guardianId], onDelete: Restrict, onUpdate: Restrict)
 
   measurement  Measurement?
   consultation Consultation?
@@ -392,16 +392,15 @@ model Visit {
   vaccinations Vaccination[]
   messages     Message[]
 
-  @@unique([id, childId])
+  @@unique([id, patientId])
   @@unique([queueDate, queueNumber])
   @@index([doctorId, startsAt])
-  @@index([childId, startsAt])
+  @@index([patientId, startsAt])
   @@index([status, startsAt])
   @@index([startsAt])
   @@map("visits")
 }
 
-/// The last number given out each day. Changing the row holds it, so no number repeats.
 /// A screen at the entrance. Its cookie proves which one it is, and only the hash is kept.
 model Gate {
   id         Int       @id @default(autoincrement()) @db.UnsignedInt
@@ -438,6 +437,7 @@ enum GateCallKind {
   HELP
 }
 
+/// The last number given out each day. Changing the row holds it, so no number repeats.
 model QueueDay {
   day        DateTime @id @db.Date
   lastNumber Int      @map("last_number") @db.UnsignedSmallInt
@@ -445,7 +445,7 @@ model QueueDay {
   @@map("queue_days")
 }
 
-/// Taken by the nurse before the doctor sees the child.
+/// Taken by the nurse before the doctor sees the patient.
 model Measurement {
   id           Int      @id @default(autoincrement()) @db.UnsignedInt
   visitId      Int      @unique @map("visit_id") @db.UnsignedInt
@@ -561,7 +561,7 @@ model Diagnosis {
 /// Matched to a medicine by ingredient, or by family.
 model Allergy {
   id           Int         @id @default(autoincrement()) @db.UnsignedInt
-  childId      Int         @map("child_id") @db.UnsignedInt
+  patientId      Int         @map("patient_id") @db.UnsignedInt
   substance    String      @db.VarChar(150)
   ingredientId Int?        @map("ingredient_id") @db.UnsignedInt
   familyId     Int?        @map("family_id") @db.UnsignedInt
@@ -572,18 +572,18 @@ model Allergy {
   endedAt      DateTime?   @map("ended_at") @db.DateTime(0)
   endedReason  String?     @map("ended_reason") @db.VarChar(255)
   createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(0)
-  child        Child       @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  patient        Patient       @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   ingredient   Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   family       DrugFamily? @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recordedBy   User        @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@index([childId, endedAt])
+  @@index([patientId, endedAt])
   @@map("allergies")
 }
 
 // ---------------------------------------------------------------- Prescribing
 
-/// Medicines a child may react to together, such as penicillins.
+/// Medicines a patient may react to together, such as penicillins.
 model DrugFamily {
   id   Int    @id @default(autoincrement()) @db.UnsignedInt
   name String @unique @db.VarChar(60)
@@ -799,11 +799,11 @@ model VaccineBatch {
 /// A mistake is voided: it keeps its row but gives up its dose number.
 model Vaccination {
   id             Int           @id @default(autoincrement()) @db.UnsignedInt
-  childId        Int           @map("child_id") @db.UnsignedInt
+  patientId        Int           @map("patient_id") @db.UnsignedInt
   vaccineId      Int           @map("vaccine_id") @db.UnsignedInt
   doseNumber     Int?          @map("dose_number") @db.UnsignedTinyInt
   givenOn        DateTime      @map("given_on") @db.Date
-  /// Copied from the child's card: no batch or staff member of ours.
+  /// Copied from the patient's card: no batch or staff member of ours.
   givenElsewhere Boolean       @default(false) @map("given_elsewhere")
   batchId        Int?          @map("batch_id") @db.UnsignedInt
   givenById      Int?          @map("given_by_id") @db.UnsignedInt
@@ -814,16 +814,16 @@ model Vaccination {
   voidReason     String?       @map("void_reason") @db.VarChar(255)
   version        Int           @default(0) @db.UnsignedInt
   createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(0)
-  child          Child         @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  patient          Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   vaccine        Vaccine       @relation(fields: [vaccineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   batch          VaccineBatch? @relation(fields: [batchId, vaccineId], references: [id, vaccineId], onDelete: Restrict, onUpdate: Restrict)
-  visit          Visit?        @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  visit          Visit?        @relation(fields: [visitId, patientId], references: [id, patientId], onDelete: Restrict, onUpdate: Restrict)
   givenBy        User?         @relation("VaccinationGiver", fields: [givenById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recordedBy     User          @relation("VaccinationRecorder", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   stockMoves StockMove[]
 
-  @@unique([childId, vaccineId, doseNumber])
+  @@unique([patientId, vaccineId, doseNumber])
   @@unique([id, batchId])
   @@index([givenOn])
   @@map("vaccinations")
@@ -863,7 +863,7 @@ model GrowthReference {
 /// About one visit or one due vaccine, to a guardian who agreed. Never holds a diagnosis.
 model Message {
   id          Int              @id @default(autoincrement()) @db.UnsignedInt
-  childId     Int              @map("child_id") @db.UnsignedInt
+  patientId     Int              @map("patient_id") @db.UnsignedInt
   guardianId  Int              @map("guardian_id") @db.UnsignedInt
   consentId   Int              @map("consent_id") @db.UnsignedInt
   visitId     Int?             @map("visit_id") @db.UnsignedInt
@@ -878,8 +878,8 @@ model Message {
   /// Such as "visit:12:1d", so the same reminder is never sent twice.
   dedupeKey   String           @unique @map("dedupe_key") @db.VarChar(100)
   createdAt   DateTime         @default(now()) @map("created_at") @db.DateTime(0)
-  consent     Consent          @relation(fields: [consentId, childId, guardianId], references: [id, childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
-  visit       Visit?           @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  consent     Consent          @relation(fields: [consentId, patientId, guardianId], references: [id, patientId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  visit       Visit?           @relation(fields: [visitId, patientId], references: [id, patientId], onDelete: Restrict, onUpdate: Restrict)
   schedule    VaccineSchedule? @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([status, sendAt])

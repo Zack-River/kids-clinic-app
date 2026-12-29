@@ -16,7 +16,7 @@ interface Options {
 
 /** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. */
 export async function loadDummyData(database: PrismaClient, { password, timezone, replace }: Options): Promise<void> {
-  if (!replace && ((await database.user.count()) || (await database.child.count()))) {
+  if (!replace && ((await database.user.count()) || (await database.patient.count()))) {
     throw new Error('This clinic already holds data. Add --replace to DELETE all of it and load the dummy data.');
   }
   const passwordHash = await hashPassword(password);

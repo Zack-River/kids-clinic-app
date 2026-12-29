@@ -27,7 +27,7 @@ const shown = {
   completedAt: true,
   cancelReason: true,
   version: true,
-  child: { select: { id: true, fullName: true, birthDate: true, sex: true } },
+  patient: { select: { id: true, fullName: true, birthDate: true, sex: true } },
   doctor: { select: { id: true, name: true, title: true } },
   measurement: { select: { id: true } },
 } as const satisfies Prisma.VisitSelect;
@@ -35,8 +35,8 @@ const shown = {
 /** A family may check in at the entrance this long before its time. Earlier, it would pass those who are booked sooner. */
 export const earliest = 60 * 60_000;
 
-/** A time with a doctor. An extra child, like a walk-in, takes none of the booked times. */
-type Slot = Pick<Visit, 'childId' | 'doctorId' | 'startsAt' | 'endsAt' | 'isWalkIn'>;
+/** A time with a doctor. An extra patient, like a walk-in, takes none of the booked times. */
+type Slot = Pick<Visit, 'patientId' | 'doctorId' | 'startsAt' | 'endsAt' | 'isWalkIn'>;
 
 @Injectable()
 export class VisitsService {
@@ -69,8 +69,13 @@ export class VisitsService {
     });
   }
 
-  ofChild(childId: number) {
-    return this.database.visit.findMany({ where: { childId }, select: shown, orderBy: { startsAt: 'desc' }, take: 50 });
+  ofPatient(patientId: number) {
+    return this.database.visit.findMany({
+      where: { patientId },
+      select: shown,
+      orderBy: { startsAt: 'desc' },
+      take: 50,
+    });
   }
 
   async one(id: number) {
@@ -79,7 +84,7 @@ export class VisitsService {
     return visit;
   }
 
-  /** Booked by staff, or requested by a guardian who must be linked to the child. */
+  /** Booked by staff, or requested by a guardian who must be linked to the patient. */
   async book(actor: Actor, { fee, isExtra, ...input }: Booking) {
     const byStaff = actor.kind === 'staff';
     const isWalkIn = byStaff && isExtra === true;
@@ -88,8 +93,8 @@ export class VisitsService {
       const endsAt = await this.place(tx, { ...input, isWalkIn });
       const origin = byStaff ? { createdById: actor.id } : { requestedById: actor.id, status: 'REQUESTED' as const };
       const visit = await tx.visit.create({ data: { ...input, ...origin, isWalkIn, endsAt, fee: amount } });
-      const { childId, doctorId, startsAt, type } = input;
-      const after = { childId, doctorId, startsAt, type, ...(isWalkIn && { isExtra }) };
+      const { patientId, doctorId, startsAt, type } = input;
+      const after = { patientId, doctorId, startsAt, type, ...(isWalkIn && { isExtra }) };
       await this.audit.record(tx, actor, {
         action: byStaff ? 'booked' : 'requested',
         type: 'Visit',
@@ -106,9 +111,9 @@ export class VisitsService {
     const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
     const result = await this.database.write(async (tx) => {
       await this.schedule.checkDoctor(tx, input.doctorId);
-      await this.lockChild(tx, input.childId);
-      await this.refuseIfWaiting(tx, input.childId);
-      if (!byStaff && (await this.bookedToday(tx, input.childId))) throw new Problem('child_has_visit', 409);
+      await this.lockPatient(tx, input.patientId);
+      await this.refuseIfWaiting(tx, input.patientId);
+      if (!byStaff && (await this.bookedToday(tx, input.patientId))) throw new Problem('patient_has_visit', 409);
       const now = new Date();
       const visit = await tx.visit.create({
         data: {
@@ -123,7 +128,7 @@ export class VisitsService {
           ...(await this.nextNumber(tx)),
         },
       });
-      const after = { childId: input.childId, doctorId: input.doctorId, queueNumber: visit.queueNumber };
+      const after = { patientId: input.patientId, doctorId: input.doctorId, queueNumber: visit.queueNumber };
       await this.audit.record(tx, actor, {
         action: byStaff ? 'walked_in' : 'gate_turn',
         type: 'Visit',
@@ -141,7 +146,7 @@ export class VisitsService {
       const visit = await this.find(tx, id);
       if (visit.status !== 'REQUESTED' && visit.status !== 'SCHEDULED') throw new Problem('wrong_step', 409);
       const target = {
-        childId: visit.childId,
+        patientId: visit.patientId,
         doctorId: input.doctorId ?? visit.doctorId,
         startsAt: input.startsAt,
         isWalkIn: visit.isWalkIn,
@@ -160,7 +165,7 @@ export class VisitsService {
       if (seen.length !== moves.length) throw notFound();
       const inOrder = (ids: number[]) => [...new Set(ids)].toSorted((one, two) => one - two);
       for (const id of inOrder(seen.map(({ doctorId }) => doctorId))) await lock(tx, 'users', id);
-      for (const id of inOrder(seen.map(({ childId }) => childId))) await this.lockChild(tx, id);
+      for (const id of inOrder(seen.map(({ patientId }) => patientId))) await this.lockPatient(tx, id);
 
       const zone = this.config.timezone;
       const moved: (Slot & { id: number })[] = [];
@@ -179,13 +184,13 @@ export class VisitsService {
     this.queue.changed();
   }
 
-  /** The family says at the entrance that the child is here. Said twice, it is still one arrival. */
-  async arrive(actor: GuardianActor, childId: number): Promise<number> {
+  /** The family says at the entrance that the patient is here. Said twice, it is still one arrival. */
+  async arrive(actor: GuardianActor, patientId: number): Promise<number> {
     const id = await this.database.write(async (tx) => {
-      const waiting = { childId, status: { in: ['CHECKED_IN' as const, 'WITH_DOCTOR' as const] } };
-      const seen = await this.bookedToday(tx, childId);
+      const waiting = { patientId, status: { in: ['CHECKED_IN' as const, 'WITH_DOCTOR' as const] } };
+      const seen = await this.bookedToday(tx, patientId);
       if (seen) await lock(tx, 'users', seen.doctorId);
-      await this.lockChild(tx, childId);
+      await this.lockPatient(tx, patientId);
       const here = await tx.visit.findFirst({ where: waiting, select: { id: true } });
       if (here) return here.id;
       if (!seen) throw new Problem('no_visit_today', 409);
@@ -217,7 +222,7 @@ export class VisitsService {
     await this.database.write(async (tx) => {
       const seen = await this.find(tx, id);
       await lock(tx, 'users', seen.doctorId);
-      await this.lockChild(tx, seen.childId);
+      await this.lockPatient(tx, seen.patientId);
       await lock(tx, 'visits', id);
       const visit = await this.find(tx, id);
       if (!steps[visit.status].includes(to))
@@ -272,7 +277,7 @@ export class VisitsService {
       case 'CHECKED_IN':
         if (visit.status === 'WITH_DOCTOR') return { calledAt: null };
         if (localDay(visit.startsAt, this.config.timezone) !== this.today()) throw new Problem('not_today', 409);
-        await this.refuseIfWaiting(tx, visit.childId);
+        await this.refuseIfWaiting(tx, visit.patientId);
         return { checkedInAt: now, ...(visit.queueNumber ? {} : await this.nextNumber(tx)) };
       case 'WITH_DOCTOR':
         if (await tx.visit.count({ where: { doctorId: visit.doctorId, status: 'WITH_DOCTOR' } })) {
@@ -293,22 +298,22 @@ export class VisitsService {
   }
 
   /**
-   * Checks that doctor and child are both free. Both rows are held first, always in
+   * Checks that doctor and patient are both free. Both rows are held first, always in
    * this order, so of many bookings at once only the first finds the time free.
    */
   private async place(tx: Tx, input: Omit<Slot, 'endsAt'>, self?: number): Promise<Date> {
     await lock(tx, 'users', input.doctorId);
-    await this.lockChild(tx, input.childId);
+    await this.lockPatient(tx, input.patientId);
     await this.schedule.checkDoctor(tx, input.doctorId);
     const endsAt = await this.schedule.endOf(tx, input.doctorId, input.startsAt);
     await this.refuseClash(tx, { ...input, endsAt }, self);
     return endsAt;
   }
 
-  /** An extra child shares the doctor's time with a booked one, but never with another extra. */
+  /** An extra patient shares the doctor's time with a booked one, but never with another extra. */
   private async refuseClash(
     tx: Tx,
-    { childId, doctorId, startsAt, endsAt, isWalkIn }: Slot,
+    { patientId, doctorId, startsAt, endsAt, isWalkIn }: Slot,
     self?: number,
   ): Promise<void> {
     const clash = await tx.visit.findFirst({
@@ -319,31 +324,31 @@ export class VisitsService {
         endsAt: { gt: startsAt },
         OR: [
           { doctorId, isWalkIn, ...(isWalkIn && { status: 'SCHEDULED' }) },
-          { childId, OR: [{ isWalkIn: false }, { status: 'SCHEDULED' }] },
+          { patientId, OR: [{ isWalkIn: false }, { status: 'SCHEDULED' }] },
         ],
       },
-      select: { childId: true, doctorId: true },
+      select: { patientId: true, doctorId: true },
     });
-    const isOwn = isWalkIn && clash?.childId === childId;
-    if (clash) throw new Problem(clash.doctorId === doctorId && !isOwn ? 'time_taken' : 'child_has_visit', 409);
+    const isOwn = isWalkIn && clash?.patientId === patientId;
+    if (clash) throw new Problem(clash.doctorId === doctorId && !isOwn ? 'time_taken' : 'patient_has_visit', 409);
   }
 
-  private async lockChild(tx: Tx, id: number): Promise<void> {
-    if (!(await lock(tx, 'children', id))) throw notFound();
-    const child = await tx.child.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
-    if (child.archivedAt) throw new Problem('child_archived', 409);
+  private async lockPatient(tx: Tx, id: number): Promise<void> {
+    if (!(await lock(tx, 'patients', id))) throw notFound();
+    const patient = await tx.patient.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
+    if (patient.archivedAt) throw new Problem('patient_archived', 409);
   }
 
-  private bookedToday(tx: Tx, childId: number): Promise<Visit | null> {
+  private bookedToday(tx: Tx, patientId: number): Promise<Visit | null> {
     const { from, to } = dayBounds(this.today(), this.config.timezone);
     return tx.visit.findFirst({
-      where: { childId, status: 'SCHEDULED', startsAt: { gte: from, lt: to } },
+      where: { patientId, status: 'SCHEDULED', startsAt: { gte: from, lt: to } },
       orderBy: { startsAt: 'asc' },
     });
   }
 
-  private async refuseIfWaiting(tx: Tx, childId: number): Promise<void> {
-    if (await tx.visit.count({ where: { childId, status: { in: ['CHECKED_IN', 'WITH_DOCTOR'] } } })) {
+  private async refuseIfWaiting(tx: Tx, patientId: number): Promise<void> {
+    if (await tx.visit.count({ where: { patientId, status: { in: ['CHECKED_IN', 'WITH_DOCTOR'] } } })) {
       throw new Problem('already_waiting', 409);
     }
   }

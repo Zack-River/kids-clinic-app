@@ -1,4 +1,4 @@
-/** One vaccine a child still needs. Every day is a whole number, counted from one fixed date. */
+/** One vaccine a patient still needs. Every day is a whole number, counted from one fixed date. */
 export interface Need {
   vaccineId: number;
   /** Two live vaccines go on the same day or four weeks apart. */

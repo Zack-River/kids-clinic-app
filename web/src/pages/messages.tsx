@@ -6,8 +6,8 @@ import { Badge, Button, Card, Loaded, Notice, Page, Table, type Tone } from '../
 
 interface Message {
   id: number;
-  childId: number;
-  child: string;
+  patientId: number;
+  patient: string;
   guardian: string;
   phone: string | null;
   status: string;
@@ -55,9 +55,9 @@ export function MessagesPage() {
                 columns={[
                   { title: t('messages.when'), show: (row) => `${day(row.sendAt)} ${time(row.sendAt)}` },
                   {
-                    title: t('child'),
+                    title: t('patient'),
                     phone: 'head',
-                    show: (row) => <Link to={`/children/${row.childId}`}>{row.child}</Link>,
+                    show: (row) => <Link to={`/patients/${row.patientId}`}>{row.patient}</Link>,
                   },
                   {
                     title: t('phone'),

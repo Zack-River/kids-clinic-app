@@ -14,7 +14,7 @@ const source = {
 const measured = { WEIGHT_FOR_AGE: 'weightKg', HEIGHT_FOR_AGE: 'heightCm', HEAD_FOR_AGE: 'headCm' } as const;
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
 
-/** A child's measurements beside children of the same age and sex. */
+/** A patient's measurements beside patients of the same age and sex. */
 @Injectable()
 export class GrowthService {
   constructor(
@@ -22,19 +22,19 @@ export class GrowthService {
     private readonly database: DatabaseService,
   ) {}
 
-  async ofChild(childId: number) {
-    const child = await this.database.child.findUnique({ where: { id: childId } });
-    if (!child) throw notFound();
+  async ofPatient(patientId: number) {
+    const patient = await this.database.patient.findUnique({ where: { id: patientId } });
+    if (!patient) throw notFound();
     const [measurements, references] = await Promise.all([
       this.database.measurement.findMany({
-        where: { visit: { childId } },
+        where: { visit: { patientId } },
         include: { visit: { select: { startsAt: true } } },
         orderBy: { takenAt: 'asc' },
         take: 500,
       }),
-      this.database.growthReference.findMany({ where: { sex: child.sex }, orderBy: { ageDays: 'asc' } }),
+      this.database.growthReference.findMany({ where: { sex: patient.sex }, orderBy: { ageDays: 'asc' } }),
     ]);
-    const ageOn = (moment: Date) => daysBetween(child.birthDate, new Date(localDay(moment, this.config.timezone)));
+    const ageOn = (moment: Date) => daysBetween(patient.birthDate, new Date(localDay(moment, this.config.timezone)));
 
     const charts = Object.values(GrowthIndicator).map((indicator) => {
       const rows = references

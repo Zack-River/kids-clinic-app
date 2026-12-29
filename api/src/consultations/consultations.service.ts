@@ -45,9 +45,9 @@ export class ConsultationsService {
     return (await this.database.consultation.findUnique({ where: { visitId }, include: full })) ?? {};
   }
 
-  history(childId: number) {
+  history(patientId: number) {
     return this.database.consultation.findMany({
-      where: { visit: { childId } },
+      where: { visit: { patientId } },
       include: { ...full, visit: { select: { id: true, startsAt: true, type: true } } },
       orderBy: { id: 'desc' },
       take: 50,

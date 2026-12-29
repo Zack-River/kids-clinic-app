@@ -1,7 +1,7 @@
 import type { VisitType } from '../generated/prisma/enums.js';
 
 export interface PastBooking {
-  childId: number;
+  patientId: number;
   type: VisitType;
   startsAt: Date;
   bookedAt: Date;
@@ -12,7 +12,7 @@ export interface PastBooking {
 }
 export type Booking = Omit<PastBooking, 'missed'>;
 
-/** With this many visits, a child's own past counts as much as the clinic's average. */
+/** With this many visits, a patient's own past counts as much as the clinic's average. */
 const trust = 6;
 /** Pulls every weight toward zero, so a few visits cannot make a strong claim. */
 const ridge = 4;
@@ -77,9 +77,9 @@ function isClearlyLess(errors: number[], others: number[]): boolean {
 }
 
 /**
- * The chance that a booked child does not come. It learns from the clinic's own past, and is
+ * The chance that a booked patient does not come. It learns from the clinic's own past, and is
  * tried first on the newest quarter of it. Unless it clearly beats the plain average there, the
- * average is used. The same holds for the child's own past, when that alone is enough.
+ * average is used. The same holds for the patient's own past, when that alone is enough.
  */
 export class MissedModel {
   private readonly history = new Map<number, { visits: number; missed: number }>();
@@ -98,9 +98,9 @@ export class MissedModel {
     const shares: number[] = [];
     const facts = ordered.map((visit) => {
       const fact = this.factsOf(visit);
-      shares.push(this.shareOf(visit.childId));
-      const known = this.history.get(visit.childId) ?? { visits: 0, missed: 0 };
-      this.history.set(visit.childId, { visits: known.visits + 1, missed: known.missed + Number(visit.missed) });
+      shares.push(this.shareOf(visit.patientId));
+      const known = this.history.get(visit.patientId) ?? { visits: 0, missed: 0 };
+      this.history.set(visit.patientId, { visits: known.visits + 1, missed: known.missed + Number(visit.missed) });
       return fact;
     });
     const missed = ordered.map((visit) => visit.missed);
@@ -125,7 +125,7 @@ export class MissedModel {
   }
 
   chance(visit: Booking): number {
-    const plain = this.usesHistory ? this.shareOf(visit.childId) : this.average;
+    const plain = this.usesHistory ? this.shareOf(visit.patientId) : this.average;
     const chance = this.weights ? this.score(this.factsOf(visit), this.weights) : plain;
     return Math.min(0.9, Math.max(0.01, chance));
   }
@@ -133,8 +133,8 @@ export class MissedModel {
   private score = (fact: number[], weights: number[]) =>
     chanceOf(fact.reduce((sum, value, index) => sum + value * weights[index], 0));
 
-  private shareOf(childId: number): number {
-    const { visits, missed } = this.history.get(childId) ?? { visits: 0, missed: 0 };
+  private shareOf(patientId: number): number {
+    const { visits, missed } = this.history.get(patientId) ?? { visits: 0, missed: 0 };
     return (missed + trust * this.average) / (visits + trust);
   }
 
@@ -142,8 +142,8 @@ export class MissedModel {
     const ahead = Math.max(0, (visit.startsAt.getTime() - visit.bookedAt.getTime()) / 86_400_000);
     return [
       1,
-      logit(this.shareOf(visit.childId)) - logit(this.average),
-      this.history.has(visit.childId) ? 0 : 1,
+      logit(this.shareOf(visit.patientId)) - logit(this.average),
+      this.history.has(visit.patientId) ? 0 : 1,
       Math.log1p(ahead) - 1,
       Number(visit.byParent),
       Number(visit.type === 'FOLLOW_UP'),

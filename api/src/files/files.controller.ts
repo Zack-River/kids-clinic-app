@@ -11,15 +11,15 @@ import { FilesService } from './files.service.js';
 export class FilesController {
   constructor(private readonly files: FilesService) {}
 
-  @Can('family.read', "Lists a child's documents that you may open")
-  @Get('children/:id/files')
+  @Can('family.read', "Lists a patient's documents that you may open")
+  @Get('patients/:id/files')
   list(@Id() id: number, @Me() me: StaffActor) {
     return this.files.list(me, id);
   }
 
   @Can('family.read', 'Adds a PDF, JPEG or PNG, up to 10 MB. Send kind, title and file')
   @ApiConsumes('multipart/form-data')
-  @Post('children/:id/files')
+  @Post('patients/:id/files')
   add(@Id() id: number, @Req() request: FastifyRequest, @Me() me: StaffActor) {
     return this.files.add(me, id, request);
   }

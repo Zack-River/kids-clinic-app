@@ -37,7 +37,7 @@ export class DatabaseService extends PrismaClient implements OnModuleDestroy {
 /** Holds a row until the transaction ends, so nobody else can decide about it meanwhile. */
 export async function lock(
   tx: Tx,
-  table: 'users' | 'children' | 'visits' | 'vaccine_batches' | 'prescriptions',
+  table: 'users' | 'patients' | 'visits' | 'vaccine_batches' | 'prescriptions',
   id: number,
 ) {
   const rows = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM ${Prisma.raw(table)} WHERE id = ${id} FOR UPDATE`;

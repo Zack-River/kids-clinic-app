@@ -1,7 +1,7 @@
 import { latinDigits, searchable } from '../common/arabic.js';
 import type { DatabaseService } from '../database/database.service.js';
 
-type Table = 'children' | 'guardians';
+type Table = 'patients' | 'guardians';
 
 /** "+yas* +ahm*": every word must start a word of the name. Null when nothing is left to look for. */
 export function nameQuery(text: string): string | null {
@@ -25,9 +25,9 @@ export async function idsByName(database: DatabaseService, table: Table, text: s
   const query = nameQuery(text);
   if (!query) return [];
   const rows =
-    table === 'children'
+    table === 'patients'
       ? await database.$queryRaw<{ id: number }[]>`
-          SELECT id FROM children WHERE MATCH(search_name) AGAINST (${query} IN BOOLEAN MODE) LIMIT ${limit}`
+          SELECT id FROM patients WHERE MATCH(search_name) AGAINST (${query} IN BOOLEAN MODE) LIMIT ${limit}`
       : await database.$queryRaw<{ id: number }[]>`
           SELECT id FROM guardians WHERE MATCH(search_name) AGAINST (${query} IN BOOLEAN MODE) LIMIT ${limit}`;
   return rows.map(({ id }) => Number(id));

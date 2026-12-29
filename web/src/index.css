@@ -899,12 +899,12 @@ summary {
   padding: 0.75rem var(--gutter);
   background: var(--paper);
 }
-.children {
+.patients {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 1rem;
 }
-.children a {
+.patients a {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -915,18 +915,18 @@ summary {
   color: inherit;
   text-decoration: none;
 }
-.children a:hover {
+.patients a:hover {
   box-shadow: 0 0 0 2px var(--main);
 }
-.children strong,
-.children small {
+.patients strong,
+.patients small {
   display: block;
 }
-.children strong {
+.patients strong {
   font-family: var(--title);
   font-size: 1.25rem;
 }
-.children small {
+.patients small {
   color: var(--soft);
   font-size: 1rem;
 }

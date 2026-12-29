@@ -10,7 +10,7 @@ import { DayService } from '../day/day.service.js';
 
 const channel = 'queue-changed';
 
-/** The waiting-room screen: numbers and doctors, never a child's name. */
+/** The waiting-room screen: numbers and doctors, never a patient's name. */
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
   private readonly changes = new Subject<void>();

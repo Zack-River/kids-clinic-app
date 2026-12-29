@@ -21,8 +21,8 @@ export class ConsultationsController {
     return this.consultations.save(me, id, input);
   }
 
-  @Can('medical', "A child's notes, newest first")
-  @Get('children/:id/history')
+  @Can('medical', "A patient's notes, newest first")
+  @Get('patients/:id/history')
   history(@Id() id: number) {
     return this.consultations.history(id);
   }

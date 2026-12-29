@@ -20,7 +20,7 @@ for (const file of files) {
   const walk = (suite) => {
     for (const spec of suite.specs ?? []) for (const test of spec.tests)
       tests.push({ name: `${spec.title} [${test.projectName}]`, ok: test.status === 'expected' });
-    for (const child of suite.suites ?? []) walk(child);
+    for (const patient of suite.suites ?? []) walk(patient);
   };
   for (const suite of report.suites ?? []) walk(suite);
 }

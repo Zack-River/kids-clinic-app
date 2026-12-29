@@ -30,7 +30,7 @@ describe('the day engine', () => {
     const draws = drawDays(people, 1, always(10), onTime, 50, randomFrom(1));
     const days = playDays(people, draws, 0);
     const middle = (index: number) => rangeOf(columnOf(days.start, index, people.length))!.likely;
-    // The lower number goes first. The last child finds the doctor free.
+    // The lower number goes first. The last patient finds the doctor free.
     expect([middle(2), middle(1), middle(3), middle(4)]).toEqual([6, 16, 26, 60]);
     expect(rangeOf(days.finish)!.likely).toBe(70);
     expect(rangeOf(days.idle)!.likely).toBe(24);
@@ -73,14 +73,14 @@ describe('the day engine', () => {
     const all = replay(visits, visits.find(({ id }) => id === 1000)!.day);
     const tried = all.filter(({ id }) => !early.has(id));
     expect(tried.length).toBeGreaterThan(20);
-    // With equal visits, the children ahead and the clock say exactly when the doctor calls.
+    // With equal visits, the patients ahead and the clock say exactly when the doctor calls.
     for (const { waiting, lasted, real, rule } of tried) {
       expect(waiting * 15 + (lasted === undefined ? 0 : 15 - lasted)).toBeCloseTo(real, 6);
       expect(rule).toBe((waiting + Number(lasted !== undefined)) * 15);
     }
   });
 
-  it('P10-03 a booked child counts less the longer nobody comes', () => {
+  it('P10-03 a booked patient counts less the longer nobody comes', () => {
     const arrivals = [-10, -5, -5, 0, 0, 0, 5, 5, 10, 20, -10, -5, -5, 0, 0, 0, 5, 5, 10, 20];
     const comes = (at: number) => {
       const draws = drawDays([person({ at, miss: 0.2 })], 1, always(10), arrivals, 4000, randomFrom(5));
@@ -92,25 +92,25 @@ describe('the day engine', () => {
     expect(comes(-60)).toBe(0);
   });
 
-  const bookings = (chance: (childId: number, ahead: number) => number, count = 1500): PastBooking[] => {
+  const bookings = (chance: (patientId: number, ahead: number) => number, count = 1500): PastBooking[] => {
     const random = randomFrom(21);
     return Array.from({ length: count }, (_, index) => {
-      const childId = 1 + Math.floor(random() * 120);
+      const patientId = 1 + Math.floor(random() * 120);
       const ahead = Math.floor(random() * 20);
       const startsAt = new Date(Date.UTC(2026, 0, 1) + index * 3_600_000);
       return {
-        childId,
+        patientId,
         type: 'ROUTINE',
         startsAt,
         bookedAt: new Date(startsAt.getTime() - ahead * 86_400_000),
         byParent: false,
         minute: 600 + Math.floor(random() * 360),
-        missed: random() < chance(childId, ahead),
+        missed: random() < chance(patientId, ahead),
       };
     });
   };
-  const next = (childId: number, ahead: number) => ({
-    childId,
+  const next = (patientId: number, ahead: number) => ({
+    patientId,
     type: 'ROUTINE' as const,
     startsAt: new Date(Date.UTC(2026, 5, 1)),
     bookedAt: new Date(Date.UTC(2026, 5, 1) - ahead * 86_400_000),
@@ -119,7 +119,9 @@ describe('the day engine', () => {
   });
 
   it('P10-04 finds who misses visits, and that early bookings are forgotten more', () => {
-    const model = new MissedModel(bookings((childId, ahead) => (childId % 4 ? 0.04 : 0.35) + (ahead > 10 ? 0.12 : 0)));
+    const model = new MissedModel(
+      bookings((patientId, ahead) => (patientId % 4 ? 0.04 : 0.35) + (ahead > 10 ? 0.12 : 0)),
+    );
     expect(model.learned).toBe(true);
     expect(model.trial!.error).toBeLessThan(model.trial!.averageError);
     expect(model.chance(next(8, 0))).toBeGreaterThan(2 * model.chance(next(7, 0)));
@@ -181,7 +183,7 @@ describe('the day engine', () => {
     expect(replan(day, always(10), onTime)).toMatchObject({ after: undefined, moves: [] });
   });
 
-  it('P10-07 the best time for one more child is where nobody else waits longer', () => {
+  it('P10-07 the best time for one more patient is where nobody else waits longer', () => {
     const people = [60, 75, 90, 180].map((at, id) => person({ id, at }));
     const day = { doctorId: 1, opens: 0, closes: 240, slotMinutes: 15, people };
     const found = fits(day, [60, 75, 120, 225], always(14), onTime);

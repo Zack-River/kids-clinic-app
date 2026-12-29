@@ -5,7 +5,7 @@ import type { Turn, VisitStatus } from '../lib/types.ts';
 import { Button, Failure, Notice } from '../ui/basics.tsx';
 
 export interface Found {
-  children: {
+  patients: {
     pass: string;
     name: string;
     visit: { startsAt: string; doctor: string; isHere: boolean; opensAt: string } | null;
@@ -30,7 +30,7 @@ export interface Ticket extends Tracked {
   picture: string;
 }
 
-/** For each child: check in for the booked visit, or choose a doctor and take a turn. */
+/** For each patient: check in for the booked visit, or choose a doctor and take a turn. */
 export function Arrivals({ found, send }: { found: Found; send: (one: Arriving) => Promise<unknown> }) {
   const { t, time } = useText();
   const [busy, setBusy] = useState(false);
@@ -75,7 +75,7 @@ export function Arrivals({ found, send }: { found: Found; send: (one: Arriving) 
   return (
     <>
       {error && <Failure error={error} />}
-      {found.children.map(({ pass, name, visit }) => {
+      {found.patients.map(({ pass, name, visit }) => {
         const isEarly = visit && !visit.isHere && new Date(visit.opensAt).getTime() > now;
         return (
           <section key={pass} className="arrival" aria-label={name}>

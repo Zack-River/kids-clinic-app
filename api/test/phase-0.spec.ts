@@ -99,9 +99,9 @@ describe('phase 0: foundation', () => {
     const cross = (first: number, second: number) =>
       database.write(async (tx) => {
         runs++;
-        await tx.$queryRaw`SELECT id FROM children WHERE id = ${first} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM patients WHERE id = ${first} FOR UPDATE`;
         await new Promise((resolve) => setTimeout(resolve, 150));
-        await tx.$queryRaw`SELECT id FROM children WHERE id = ${second} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM patients WHERE id = ${second} FOR UPDATE`;
         return 'done';
       });
     expect(await Promise.all([cross(1, 2), cross(2, 1)])).toEqual(['done', 'done']);

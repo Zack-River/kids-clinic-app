@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useRead, useSend } from '../lib/api.ts';
 import { type Language, useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import type { Child, Guardian } from '../lib/types.ts';
+import type { Patient, Guardian } from '../lib/types.ts';
 import { Badge, Button, Card, Loaded, Table } from '../ui/basics.tsx';
 import { Dialog, DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
-import { useChild } from './child.tsx';
-import { bloodTypes, PersonFields } from './children.tsx';
+import { usePatient } from './patient.tsx';
+import { bloodTypes, PersonFields } from './patients.tsx';
 
 interface Consent {
   id: number;
@@ -17,17 +17,17 @@ interface Consent {
   recordedBy: { name: string } | null;
 }
 
-export function ChildOverview() {
+export function PatientOverview() {
   const { t, code } = useText();
-  const child = useChild();
+  const patient = usePatient();
   const can = useCan()('family.write');
   const send = useSend();
   return (
     <>
-      <Card title={t('guardians')} actions={can && <AddGuardian child={child} />}>
+      <Card title={t('guardians')} actions={can && <AddGuardian patient={patient} />}>
         <Table
           label={t('guardians')}
-          rows={child.guardians}
+          rows={patient.guardians}
           empty={t('none')}
           columns={[
             {
@@ -56,7 +56,7 @@ export function ChildOverview() {
                         onClick={() =>
                           send.mutate({
                             method: 'PATCH',
-                            path: `/children/${child.id}/guardians/${one.id}`,
+                            path: `/patients/${patient.id}/guardians/${one.id}`,
                             body: { primary: true },
                           })
                         }
@@ -71,17 +71,17 @@ export function ChildOverview() {
           ]}
         />
       </Card>
-      <Consents child={child} />
+      <Consents patient={patient} />
       {can && (
-        <Card title={t('child.details')}>
-          <EditChild key={child.version} child={child} />
+        <Card title={t('patient.details')}>
+          <EditPatient key={patient.version} patient={patient} />
         </Card>
       )}
     </>
   );
 }
 
-function AddGuardian({ child }: { child: Child }) {
+function AddGuardian({ patient }: { patient: Patient }) {
   const { t } = useText();
   const send = useSend();
   return (
@@ -90,7 +90,7 @@ function AddGuardian({ child }: { child: Child }) {
         <Form<{ guardian: object }>
           action={t('save')}
           submit={async ({ guardian }) => {
-            await send.mutateAsync({ path: `/children/${child.id}/guardians`, body: guardian });
+            await send.mutateAsync({ path: `/patients/${patient.id}/guardians`, body: guardian });
             close();
           }}
         >
@@ -161,21 +161,21 @@ function PortalCode({ guardian }: { guardian: Guardian }) {
   );
 }
 
-function Consents({ child }: { child: Child }) {
+function Consents({ patient }: { patient: Patient }) {
   const { t, code, day, language } = useText();
   const can = useCan()('family.write');
   const send = useSend();
   const options = useOptions();
-  const consents = useRead<Consent[]>(`/children/${child.id}/consents`);
+  const consents = useRead<Consent[]>(`/patients/${patient.id}/consents`);
   const { data: wording } = useRead<Record<string, Record<Language, string>>>('/consent-wording');
-  const nameOf = (id: number) => child.guardians.find((one) => one.id === id)?.fullName ?? '–';
+  const nameOf = (id: number) => patient.guardians.find((one) => one.id === id)?.fullName ?? '–';
   const agree = (
     <DialogButton title={t('consent.add')}>
       {(close) => (
         <Form<object>
           action={t('save')}
           submit={async (values) => {
-            await send.mutateAsync({ path: `/children/${child.id}/consents`, body: values });
+            await send.mutateAsync({ path: `/patients/${patient.id}/consents`, body: values });
             close();
           }}
         >
@@ -183,7 +183,7 @@ function Consents({ child }: { child: Child }) {
             label={t('guardian')}
             name="guardianId"
             isNumber
-            options={child.guardians
+            options={patient.guardians
               .filter((one) => one.canConsent)
               .map((one) => ({ value: one.id, title: one.fullName }))}
           />
@@ -242,7 +242,7 @@ function Consents({ child }: { child: Child }) {
   );
 }
 
-function EditChild({ child }: { child: Child }) {
+function EditPatient({ patient }: { patient: Patient }) {
   const { t } = useText();
   const options = useOptions();
   const send = useSend();
@@ -253,30 +253,30 @@ function EditChild({ child }: { child: Child }) {
         submit={(values) =>
           send.mutateAsync({
             method: 'PATCH',
-            path: `/children/${child.id}`,
-            body: { ...values, version: child.version },
+            path: `/patients/${patient.id}`,
+            body: { ...values, version: patient.version },
           })
         }
       >
-        <Field label={t('child.name')} name="fullName" defaultValue={child.fullName} />
-        <Field label={t('birth-date')} name="birthDate" type="date" defaultValue={child.birthDate.slice(0, 10)} />
-        <Pick label={t('sex')} name="sex" defaultValue={child.sex} options={options('sex', ['FEMALE', 'MALE'])} />
+        <Field label={t('patient.name')} name="fullName" defaultValue={patient.fullName} />
+        <Field label={t('birth-date')} name="birthDate" type="date" defaultValue={patient.birthDate.slice(0, 10)} />
+        <Pick label={t('sex')} name="sex" defaultValue={patient.sex} options={options('sex', ['FEMALE', 'MALE'])} />
         <Pick
           label={t('blood')}
           name="bloodType"
-          defaultValue={child.bloodType ?? ''}
+          defaultValue={patient.bloodType ?? ''}
           empty={t('unknown')}
           options={bloodTypes}
         />
       </Form>
-      <DialogButton title={t(child.archivedAt ? 'restore' : 'archive')} look="quiet">
+      <DialogButton title={t(patient.archivedAt ? 'restore' : 'archive')} look="quiet">
         {(close) => (
           <Form
-            action={t(child.archivedAt ? 'restore' : 'archive')}
+            action={t(patient.archivedAt ? 'restore' : 'archive')}
             submit={async () => {
               await send.mutateAsync({
-                path: `/children/${child.id}/archive`,
-                body: { archived: !child.archivedAt, version: child.version },
+                path: `/patients/${patient.id}/archive`,
+                body: { archived: !patient.archivedAt, version: patient.version },
               });
               close();
             }}

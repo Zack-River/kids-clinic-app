@@ -20,7 +20,7 @@ export interface PastVisit {
 export interface Tried {
   id: number;
   day: string;
-  /** Children waiting before this one, and how long the visit in the room had lasted, if there was one. */
+  /** Patients waiting before this one, and how long the visit in the room had lasted, if there was one. */
   waiting: number;
   lasted?: number;
   /** Minutes from the arrival until the doctor called. */
@@ -28,14 +28,14 @@ export interface Tried {
   likely: number;
   from: number;
   to: number;
-  /** What a simple rule says: the booked length for each child ahead. */
+  /** What a simple rule says: the booked length for each patient ahead. */
   rule: number;
 }
 
 /**
- * Goes back to the moment each child arrived and predicts the wait again, using only what was
+ * Goes back to the moment each patient arrived and predicts the wait again, using only what was
  * known at that moment: the lengths of earlier days and who was there. The queue follows the arrivals,
- * so nobody who comes later can go in before this child.
+ * so nobody who comes later can go in before this patient.
  */
 export function replay(visits: PastVisit[], from: string, runs = 200): Tried[] {
   const lengthOf = (visit: PastVisit): PastLength[] =>

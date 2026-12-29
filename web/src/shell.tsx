@@ -13,7 +13,7 @@ import { Icon } from './ui/icons.tsx';
 type Item =
   | 'dashboard'
   | 'today'
-  | 'children'
+  | 'patients'
   | 'vaccines'
   | 'warnings'
   | 'medicines'
@@ -26,7 +26,7 @@ type Item =
 const items: [Item, ...Permission[]][] = [
   ['dashboard', 'report.read'],
   ['today', 'visit.read'],
-  ['children', 'family.read'],
+  ['patients', 'family.read'],
   ['vaccines', 'vaccine.read'],
   ['warnings', 'measure', 'medical', 'stock.write'],
   ['medicines', 'catalogue.write'],

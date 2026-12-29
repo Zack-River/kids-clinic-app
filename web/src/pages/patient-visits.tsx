@@ -4,11 +4,11 @@ import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
 import type { Visit } from '../lib/types.ts';
 import { Card, Loaded, StatusBadge, Table } from '../ui/basics.tsx';
-import { useChild } from './child.tsx';
+import { usePatient } from './patient.tsx';
 
-export function ChildVisits() {
+export function PatientVisits() {
   const { t, code, day, time } = useText();
-  const visits = useRead<Visit[]>(`/children/${useChild().id}/visits`);
+  const visits = useRead<Visit[]>(`/patients/${usePatient().id}/visits`);
   return (
     <Card title={t('visits')}>
       <Loaded from={visits}>

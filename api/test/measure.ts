@@ -39,7 +39,7 @@ function turns() {
     const usual = mean(past.flatMap(({ comes, length }) => (comes ? [length] : [])));
     const tried = replay(days.flat(), days[40][0].day);
     const grade = gradeOf(tried)!;
-    // The best a person could do in their head, with the average and the time the last child went in.
+    // The best a person could do in their head, with the average and the time the last patient went in.
     const average = mean(
       tried.map(({ waiting, lasted, real }) => {
         const left = lasted === undefined ? 0 : Math.max(0, usual - lasted);
@@ -64,7 +64,7 @@ function turns() {
         'Clinic',
         'Arrivals',
         'This engine',
-        'Booked length × children ahead',
+        'Booked length × patients ahead',
         'Average length, less what the present visit has taken',
         'Inside the range',
         'Width of the range',
@@ -75,8 +75,8 @@ function turns() {
 }
 
 function missedVisits() {
-  const kinds: [string, (child: number, ahead: number) => number][] = [
-    ['One family in four often misses', (child) => (child % 4 ? 0.05 : 0.35)],
+  const kinds: [string, (patient: number, ahead: number) => number][] = [
+    ['One family in four often misses', (patient) => (patient % 4 ? 0.05 : 0.35)],
     ['Visits booked long before are missed more', (_, ahead) => 0.04 + 0.012 * ahead],
     ['No pattern: every visit has the same chance', () => 0.12],
   ];
@@ -85,12 +85,12 @@ function missedVisits() {
     for (let clinic = 0; clinic < 20; clinic++) {
       const random = randomFrom(1000 * kind + clinic);
       const all = Array.from({ length: 1500 }, (_, index) => {
-        const childId = 1 + Math.floor(random() * 200);
+        const patientId = 1 + Math.floor(random() * 200);
         const ahead = Math.floor(random() * 21);
         const startsAt = new Date(Date.UTC(2026, 0, 1) + index * 7_200_000);
-        const truth = chance(childId, ahead);
+        const truth = chance(patientId, ahead);
         const visit: PastBooking = {
-          childId,
+          patientId,
           type: 'ROUTINE',
           startsAt,
           bookedAt: new Date(startsAt.getTime() - ahead * 86_400_000),
@@ -277,10 +277,10 @@ function vaccines() {
   });
   print(
     '## Vaccine catch-up',
-    '200 invented children of each kind, with an invented card of 7 vaccines, 3 of them live. The plain plan gives every dose on the first day it is allowed. A visit saved is worth 21 days of waiting, shared by its doses.',
+    '200 invented patients of each kind, with an invented card of 7 vaccines, 3 of them live. The plain plan gives every dose on the first day it is allowed. A visit saved is worth 21 days of waiting, shared by its doses.',
     table(
       [
-        'Child',
+        'Patient',
         'Doses left',
         'Visits, plain plan',
         'Visits, this planner',
@@ -295,7 +295,7 @@ function vaccines() {
 
 function growth() {
   const random = randomFrom(700);
-  const child = (slope: number, wrong: boolean) => {
+  const patient = (slope: number, wrong: boolean) => {
     const odd = wrong ? Math.floor(random() * 6) : -1;
     return Array.from({ length: 6 }, (_, index) => ({
       ageDays: 300 + index * 55,
@@ -310,18 +310,18 @@ function growth() {
     ['Falls two curves', -0.27, false],
     ['Falls two curves, with one wrong number', -0.27, true],
   ].map(([name, slope, wrong]) => {
-    const children = Array.from({ length: 2000 }, () => child(slope as number, wrong as boolean));
+    const patients = Array.from({ length: 2000 }, () => patient(slope as number, wrong as boolean));
     const simple = (points: { z: number }[]) => Math.abs(points.at(-1)!.z - points[0].z) >= 0.67;
     return [
       name as string,
-      percent(mean(children.map((points) => Number(driftOf(points) !== undefined))), 1),
-      percent(mean(children.map((points) => Number(simple(points)))), 1),
+      percent(mean(patients.map((points) => Number(driftOf(points) !== undefined))), 1),
+      percent(mean(patients.map((points) => Number(simple(points)))), 1),
     ];
   });
   print(
     '## Growth',
-    'How often a child gets a warning, among 2,000 invented children with 6 measurements each. The simple rule compares only the first and the last measurement.',
-    table(['Child', 'This engine', 'First against last'], rows),
+    'How often a patient gets a warning, among 2,000 invented patients with 6 measurements each. The simple rule compares only the first and the last measurement.',
+    table(['Patient', 'This engine', 'First against last'], rows),
   );
 }
 
@@ -394,7 +394,7 @@ function stock() {
 print(
   '# What the methods achieve',
   'Written by `api/test/measure.ts`. Do not edit. Run it again with the command in [ENGINE.md](ENGINE.md).',
-  "**Every clinic, child and visit here is invented.** The numbers show that the methods work when a clinic behaves as assumed. They do not show how accurate they would be in a real clinic. The dashboard measures that from the clinic's own visits.",
+  "**Every clinic, patient and visit here is invented.** The numbers show that the methods work when a clinic behaves as assumed. They do not show how accurate they would be in a real clinic. The dashboard measures that from the clinic's own visits.",
 );
 for (const part of [turns, missedVisits, plans, vaccines, growth, illness, stock]) {
   const started = performance.now();

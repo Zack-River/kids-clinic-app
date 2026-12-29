@@ -33,7 +33,7 @@ export class PrescriptionsController {
     return this.prescriptions.create(me, id, input);
   }
 
-  @Can('medical', 'Fills a template for this child, by weight')
+  @Can('medical', 'Fills a template for this patient, by weight')
   @Post('consultations/:id/templates/:templateId')
   @HttpCode(200)
   fill(@Id() id: number, @Id('templateId') templateId: number, @Me() me: StaffActor) {

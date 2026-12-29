@@ -209,7 +209,7 @@ interface Debt {
   paid: number;
   left: number;
   doctor: Omit<Person, 'id'>;
-  child: { id: number; fullName: string };
+  patient: { id: number; fullName: string };
   guardian: { fullName: string; phone: string | null } | null;
 }
 
@@ -233,7 +233,7 @@ function Owed() {
               rows={visits}
               empty={t('owed.none')}
               columns={[
-                { title: t('child'), show: (row) => <Link to={`/visits/${row.id}`}>{row.child.fullName}</Link> },
+                { title: t('patient'), show: (row) => <Link to={`/visits/${row.id}`}>{row.patient.fullName}</Link> },
                 { title: t('date'), show: (row) => day(row.startsAt) },
                 { title: t('doctor'), show: (row) => doctorName(row.doctor) },
                 {

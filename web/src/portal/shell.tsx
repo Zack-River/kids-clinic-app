@@ -1,13 +1,13 @@
 import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { call, queryClient, useRead } from '../lib/api.ts';
 import { LanguageSwitch, useText } from '../lib/language.tsx';
-import type { ChildLine, Clinic } from '../lib/types.ts';
+import type { PatientLine, Clinic } from '../lib/types.ts';
 import { Failure, Loading } from '../ui/basics.tsx';
 import { Mark } from '../ui/giraffe.tsx';
 
 export interface Parent {
   name: string;
-  children: ChildLine[];
+  patients: PatientLine[];
 }
 
 export function ParentShell() {

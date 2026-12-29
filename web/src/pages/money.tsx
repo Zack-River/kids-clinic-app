@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { search, useRead, useReport, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import type { ChildLine } from '../lib/types.ts';
+import type { PatientLine } from '../lib/types.ts';
 import { Badge, Card, Loaded, Page, Table, Tabs } from '../ui/basics.tsx';
 import { Bars } from '../ui/chart.tsx';
 import { DialogButton, Field, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
@@ -38,7 +38,7 @@ interface Owed {
   paid: number;
   left: number;
   startsAt: string;
-  child: ChildLine;
+  patient: PatientLine;
 }
 
 function Balances() {
@@ -62,9 +62,9 @@ function Balances() {
             columns={[
               { title: t('time'), show: (row) => time(row.startsAt) },
               {
-                title: t('child'),
+                title: t('patient'),
                 phone: 'head',
-                show: (row) => <Link to={`/visits/${row.id}`}>{row.child.fullName}</Link>,
+                show: (row) => <Link to={`/visits/${row.id}`}>{row.patient.fullName}</Link>,
               },
               { title: t('fee'), show: (row) => number(row.fee), isNumber: true },
               { title: t('money.paid'), show: (row) => number(row.paid), isNumber: true },

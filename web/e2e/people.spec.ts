@@ -67,9 +67,9 @@ for (const [role, menu] of Object.entries(menus)) {
   });
 }
 
-test('P8-02 a parent signs in with a code from reception and sees only their own children', async ({ browser }) => {
+test('P8-02 a parent signs in with a code from reception and sees only their own patients', async ({ browser }) => {
   const desk = await open(browser, 'RECEPTION');
-  const { id, phone } = (await (await desk.request.get('/api/children/1')).json()).guardians[0];
+  const { id, phone } = (await (await desk.request.get('/api/patients/1')).json()).guardians[0];
   const { code } = await (await desk.request.post(`/api/guardians/${id}/portal-code`)).json();
 
   const page = await open(browser, 'VISITOR');
@@ -79,16 +79,16 @@ test('P8-02 a parent signs in with a code from reception and sees only their own
   await page.getByLabel('Phone').fill(phone);
   await page.getByLabel('The 6-digit code').fill(code);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.locator('.children a')).toHaveCount(2);
+  await expect(page.locator('.patients a')).toHaveCount(2);
   await page.goto('/today');
   await expect(page).toHaveURL(/\/parent$/);
-  await page.goto('/parent/children/3');
+  await page.goto('/parent/patients/3');
   await expect(page.getByRole('alert')).toHaveText(/Not found/);
 });
 
 test('P8-06 a wrong field is marked beside the field, and the cursor goes there', async ({ browser }) => {
   const page = await open(browser, 'RECEPTION');
-  await ready(page, '/children');
+  await ready(page, '/patients');
   await page.getByRole('button', { name: 'Register a child' }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Full name of the child').fill('طفل تجربة');

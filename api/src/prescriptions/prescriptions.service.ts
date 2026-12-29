@@ -22,7 +22,7 @@ const units: Record<MedicineForm, string> = {
   CREAM: 'application',
   OTHER: '',
 };
-/** An older weight says too little about a growing child. */
+/** An older weight says too little about a growing patient. */
 const weightLastsDays = 30;
 
 const withItems = {
@@ -56,12 +56,12 @@ export class PrescriptionsService {
   create(actor: StaffActor, consultationId: number, input: PrescriptionInput) {
     return this.database.write(async (tx) => {
       const facts = await this.examine(tx, consultationId, input.items);
-      const { note, child, medicines, findings, weightKg } = facts;
+      const { note, patient, medicines, findings, weightKg } = facts;
       if (note.doctorId !== actor.id) throw forbidden('other_doctor');
-      if (!child.allergiesReviewedAt) throw new Problem('allergies_not_reviewed', 409);
-      if (child.allergies.length && !input.allergiesConfirmed) {
+      if (!patient.allergiesReviewedAt) throw new Problem('allergies_not_reviewed', 409);
+      if (patient.allergies.length && !input.allergiesConfirmed) {
         throw new Problem('confirm_allergies', 409, undefined, {
-          allergies: child.allergies.map(({ substance }) => substance),
+          allergies: patient.allergies.map(({ substance }) => substance),
         });
       }
       this.refuseUnsafe(input.items, medicines, findings);
@@ -119,7 +119,7 @@ export class PrescriptionsService {
         consultation: {
           select: {
             diagnoses: { select: { label: true }, orderBy: { position: 'asc' } },
-            visit: { select: { child: { select: { id: true, fullName: true, birthDate: true } } } },
+            visit: { select: { patient: { select: { id: true, fullName: true, birthDate: true } } } },
           },
         },
       },
@@ -187,7 +187,7 @@ export class PrescriptionsService {
     });
   }
 
-  /** Template lines with amounts worked out for this child, and checked like any others. */
+  /** Template lines with amounts worked out for this patient, and checked like any others. */
   async fill(actor: StaffActor, consultationId: number, templateId: number) {
     const template = await this.database.prescriptionTemplate.findFirst({
       where: { id: templateId, doctorId: actor.id },
@@ -231,16 +231,16 @@ export class PrescriptionsService {
     if (Object.keys(fields).length) throw new Problem('check_fields', 422, fields, { findings });
   }
 
-  /** Gathers what the check needs to know about the child and the medicines. */
+  /** Gathers what the check needs to know about the patient and the medicines. */
   private async examine(tx: Tx, consultationId: number, items: ItemInput[]) {
     const note = await tx.consultation.findUnique({
       where: { id: consultationId },
       include: {
-        visit: { include: { measurement: true, child: { include: { allergies: { where: { endedAt: null } } } } } },
+        visit: { include: { measurement: true, patient: { include: { allergies: { where: { endedAt: null } } } } } },
       },
     });
     if (!note) throw notFound();
-    const { child, measurement } = note.visit;
+    const { patient, measurement } = note.visit;
 
     const ids = [...new Set(items.flatMap(({ medicineId }) => medicineId ?? []))];
     const found = await tx.medicine.findMany({
@@ -272,29 +272,29 @@ export class PrescriptionsService {
     });
     const weightKg = measurement?.weightKg
       ? Number(measurement.weightKg)
-      : await this.lastWeight(tx, child.id, note.visit.startsAt);
+      : await this.lastWeight(tx, patient.id, note.visit.startsAt);
     const findings = checkItems({
       items: items.map((item) => ({
         ...item,
         medicine: item.medicineId ? medicines.get(item.medicineId)!.checked : undefined,
       })),
       weightKg,
-      ageDays: daysBetween(child.birthDate, new Date(localDay(note.visit.startsAt, this.config.timezone))),
+      ageDays: daysBetween(patient.birthDate, new Date(localDay(note.visit.startsAt, this.config.timezone))),
       rules: rules.map((rule) => ({
         ...rule,
         minMgKgDay: Number(rule.minMgKgDay),
         maxMgKgDay: Number(rule.maxMgKgDay),
         maxMgDay: Number(rule.maxMgDay),
       })),
-      allergies: child.allergies,
+      allergies: patient.allergies,
     });
-    return { note, child, medicines, weightKg, findings };
+    return { note, patient, medicines, weightKg, findings };
   }
 
-  private async lastWeight(tx: Tx, childId: number, at: Date): Promise<number | null> {
+  private async lastWeight(tx: Tx, patientId: number, at: Date): Promise<number | null> {
     const since = new Date(at.getTime() - weightLastsDays * 86_400_000);
     const last = await tx.measurement.findFirst({
-      where: { visit: { childId, startsAt: { gte: since, lte: at } }, weightKg: { not: null } },
+      where: { visit: { patientId, startsAt: { gte: since, lte: at } }, weightKg: { not: null } },
       orderBy: { takenAt: 'desc' },
     });
     return last?.weightKg ? Number(last.weightKg) : null;

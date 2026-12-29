@@ -12,7 +12,7 @@ type FitFilter = z.infer<typeof FitFilter>;
 export class DayController {
   constructor(private readonly day: DayService) {}
 
-  @Can('visit.read', 'When each child of today will be called, and when each doctor finishes')
+  @Can('visit.read', 'When each patient of today will be called, and when each doctor finishes')
   @Get()
   today() {
     return this.day.today();
@@ -24,7 +24,7 @@ export class DayController {
     return this.day.plans();
   }
 
-  @Can('visit.write', 'The best times for one more child, with what each would cost the others')
+  @Can('visit.write', 'The best times for one more patient, with what each would cost the others')
   @Get('fits')
   fits(@Filters(FitFilter) { doctorId, day }: FitFilter) {
     return this.day.fits(doctorId, day);

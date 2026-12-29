@@ -9,20 +9,20 @@ import { AllergiesService, AllergyInput, Ending } from './allergies.service.js';
 export class AllergiesController {
   constructor(private readonly allergies: AllergiesService) {}
 
-  @Can('allergy', "Lists a child's allergies, ended ones last")
-  @Get('children/:id/allergies')
+  @Can('allergy', "Lists a patient's allergies, ended ones last")
+  @Get('patients/:id/allergies')
   list(@Id() id: number) {
     return this.allergies.list(id);
   }
 
   @Can('allergy', 'Adds an allergy')
-  @Post('children/:id/allergies')
+  @Post('patients/:id/allergies')
   add(@Id() id: number, @Input(AllergyInput) input: AllergyInput, @Me() me: StaffActor) {
     return this.allergies.add(me, id, input);
   }
 
   @Can('allergy', 'Says the family was asked about allergies today')
-  @Post('children/:id/allergies/reviewed')
+  @Post('patients/:id/allergies/reviewed')
   @HttpCode(204)
   review(@Id() id: number, @Me() me: StaffActor) {
     return this.allergies.review(me, id);

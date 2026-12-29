@@ -25,14 +25,14 @@ export class GuardiansService {
         id: true,
         fullName: true,
         phone: true,
-        children: { select: { child: { select: { id: true, fullName: true } } } },
+        patients: { select: { patient: { select: { id: true, fullName: true } } } },
       },
       take: 20,
     });
   }
 
-  /** Links a guardian to a child, adding the person first when new. */
-  async link(tx: Tx, actor: StaffActor, childId: number, input: GuardianLink): Promise<number> {
+  /** Links a guardian to a patient, adding the person first when new. */
+  async link(tx: Tx, actor: StaffActor, patientId: number, input: GuardianLink): Promise<number> {
     let guardianId = input.guardianId;
     if (input.person) {
       const data = { ...input.person, ...(await this.phones(tx, input.person)) };
@@ -44,31 +44,31 @@ export class GuardiansService {
     }
 
     const { relationship, canConsent } = input;
-    await tx.childGuardian.create({ data: { childId, guardianId: guardianId!, relationship, canConsent } });
+    await tx.patientGuardian.create({ data: { patientId, guardianId: guardianId!, relationship, canConsent } });
     const after = { guardianId, relationship, canConsent };
-    await this.audit.record(tx, actor, { action: 'guardian_added', type: 'Child', id: childId, after });
+    await this.audit.record(tx, actor, { action: 'guardian_added', type: 'Patient', id: patientId, after });
     return guardianId!;
   }
 
-  add(actor: StaffActor, childId: number, input: GuardianLink) {
+  add(actor: StaffActor, patientId: number, input: GuardianLink) {
     return this.database.write(async (tx) => {
-      if (!(await tx.child.findUnique({ where: { id: childId } }))) throw notFound();
-      return { id: await this.link(tx, actor, childId, input) };
+      if (!(await tx.patient.findUnique({ where: { id: patientId } }))) throw notFound();
+      return { id: await this.link(tx, actor, patientId, input) };
     });
   }
 
-  updateLink(actor: StaffActor, childId: number, guardianId: number, { primary, ...input }: LinkUpdate) {
+  updateLink(actor: StaffActor, patientId: number, guardianId: number, { primary, ...input }: LinkUpdate) {
     return this.database.write(async (tx) => {
-      const key = { childId_guardianId: { childId, guardianId } };
-      const before = await tx.childGuardian.findUnique({ where: key });
+      const key = { patientId_guardianId: { patientId, guardianId } };
+      const before = await tx.patientGuardian.findUnique({ where: key });
       if (!before) throw notFound();
-      if (Object.keys(input).length) await tx.childGuardian.update({ where: key, data: input });
-      if (primary) await tx.child.update({ where: { id: childId }, data: { primaryGuardianId: guardianId } });
+      if (Object.keys(input).length) await tx.patientGuardian.update({ where: key, data: input });
+      if (primary) await tx.patient.update({ where: { id: patientId }, data: { primaryGuardianId: guardianId } });
       const after = { ...input, ...(primary ? { primaryGuardianId: guardianId } : {}) };
       await this.audit.record(tx, actor, {
         action: 'guardian_changed',
-        type: 'Child',
-        id: childId,
+        type: 'Patient',
+        id: patientId,
         before: { ...before },
         after,
       });
@@ -76,22 +76,22 @@ export class GuardiansService {
   }
 
   /** Undoes a wrong link. Once the person has agreed to something or booked, the link stays. */
-  unlink(actor: StaffActor, childId: number, guardianId: number) {
+  unlink(actor: StaffActor, patientId: number, guardianId: number) {
     return this.database.write(async (tx) => {
-      const child = await tx.child.findUnique({ where: { id: childId } });
-      if (!child) throw notFound();
-      if (child.primaryGuardianId === guardianId) throw new Problem('is_primary_guardian', 409);
-      const used = { childId, guardianId };
+      const patient = await tx.patient.findUnique({ where: { id: patientId } });
+      if (!patient) throw notFound();
+      if (patient.primaryGuardianId === guardianId) throw new Problem('is_primary_guardian', 409);
+      const used = { patientId, guardianId };
       const [consents, visits] = [
         await tx.consent.count({ where: used }),
-        await tx.visit.count({ where: { childId, requestedById: guardianId } }),
+        await tx.visit.count({ where: { patientId, requestedById: guardianId } }),
       ];
       if (consents + visits) throw new Problem('link_in_use', 409);
-      await tx.childGuardian.delete({ where: { childId_guardianId: used } });
+      await tx.patientGuardian.delete({ where: { patientId_guardianId: used } });
       await this.audit.record(tx, actor, {
         action: 'guardian_removed',
-        type: 'Child',
-        id: childId,
+        type: 'Patient',
+        id: patientId,
         after: { guardianId },
       });
     });

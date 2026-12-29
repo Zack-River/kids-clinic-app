@@ -19,8 +19,10 @@ export class AuditController {
   @Can('audit.read', 'Who changed what, newest first')
   @Get()
   async list(@Filters(Search) { type, id, userId, before, size }: z.infer<typeof Search>) {
+    // The log is never rewritten, so lines from before the app served adults keep the old name.
+    const subjectType = type === 'Patient' ? { in: ['Patient', 'Child'] } : type;
     const rows = await this.database.auditLog.findMany({
-      where: { subjectType: type, subjectId: id, userId, id: before ? { lt: before } : undefined },
+      where: { subjectType, subjectId: id, userId, id: before ? { lt: before } : undefined },
       orderBy: { id: 'desc' },
       take: size,
     });

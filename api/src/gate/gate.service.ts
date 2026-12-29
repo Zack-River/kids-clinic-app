@@ -91,9 +91,9 @@ export class GateService {
     const [gateTries, phoneTries] = await this.redis.mget(ofGate, ofPhone);
     if (Number(gateTries) >= wrong.perGate || Number(phoneTries) >= wrong.perPhone) throw new Problem('locked', 429);
 
-    const links = await this.database.childGuardian.findMany({
-      where: { guardian: { phone, archivedAt: null }, child: { birthDate: new Date(birthDate), archivedAt: null } },
-      select: { childId: true, guardianId: true, child: { select: { fullName: true } } },
+    const links = await this.database.patientGuardian.findMany({
+      where: { guardian: { phone, archivedAt: null }, patient: { birthDate: new Date(birthDate), archivedAt: null } },
+      select: { patientId: true, guardianId: true, patient: { select: { fullName: true } } },
     });
     if (!links.length) {
       await Promise.all([this.redis.count(ofGate, wrong.seconds), this.redis.count(ofPhone, wrong.seconds)]);
@@ -105,29 +105,33 @@ export class GateService {
   async scanned(me: GuardianActor, code: string) {
     await this.checkCode(code);
     return this.choices(
-      await this.database.childGuardian.findMany({
-        where: { guardianId: me.id, child: { archivedAt: null } },
-        select: { childId: true, guardianId: true, child: { select: { fullName: true } } },
-        orderBy: { childId: 'asc' },
+      await this.database.patientGuardian.findMany({
+        where: { guardianId: me.id, patient: { archivedAt: null } },
+        select: { patientId: true, guardianId: true, patient: { select: { fullName: true } } },
+        orderBy: { patientId: 'asc' },
       }),
     );
   }
 
   async arrive(ip: string, input: Arrival) {
-    const { childId, guardianId } = this.readPass(input.pass);
-    const link = await this.database.childGuardian.findUnique({
-      where: { childId_guardianId: { childId, guardianId } },
+    const { patientId, guardianId } = this.readPass(input.pass);
+    const link = await this.database.patientGuardian.findUnique({
+      where: { patientId_guardianId: { patientId, guardianId } },
       select: { guardian: { select: { fullName: true, archivedAt: true } } },
     });
     if (!link || link.guardian.archivedAt) throw notFound();
-    return this.enter({ kind: 'guardian', id: guardianId, name: link.guardian.fullName, ip }, childId, input.doctorId);
+    return this.enter(
+      { kind: 'guardian', id: guardianId, name: link.guardian.fullName, ip },
+      patientId,
+      input.doctorId,
+    );
   }
 
   async arriveByPhone(me: GuardianActor, code: string, input: Arrival) {
     await this.checkCode(code);
-    const { childId, guardianId } = this.readPass(input.pass);
+    const { patientId, guardianId } = this.readPass(input.pass);
     if (guardianId !== me.id) throw notFound();
-    return this.enter(me, childId, input.doctorId);
+    return this.enter(me, patientId, input.doctorId);
   }
 
   /** Pressed twice, or by two people of one family, it is still one call. */
@@ -158,33 +162,33 @@ export class GateService {
     this.queue.changed();
   }
 
-  private async enter(actor: GuardianActor, childId: number, doctorId?: number) {
-    if (doctorId === undefined) return this.tracker.ticket(await this.visits.arrive(actor, childId));
+  private async enter(actor: GuardianActor, patientId: number, doctorId?: number) {
+    if (doctorId === undefined) return this.tracker.ticket(await this.visits.arrive(actor, patientId));
     const doctor = (await this.doctors()).find(({ id }) => id === doctorId);
     if (!doctor) throw new Problem('gate_turns_closed', 409);
     if (doctor.isFull) throw new Problem('doctor_full', 409);
-    const { id } = await this.visits.walkIn(actor, { childId, doctorId, type: 'ROUTINE', note: null });
+    const { id } = await this.visits.walkIn(actor, { patientId, doctorId, type: 'ROUTINE', note: null });
     return this.tracker.ticket(id);
   }
 
-  /** The first name is enough for a family to know their child, and little for anyone who reads along. */
-  private async choices(links: { childId: number; guardianId: number; child: { fullName: string } }[]) {
+  /** The first name is enough for a family to know their patient, and little for anyone who reads along. */
+  private async choices(links: { patientId: number; guardianId: number; patient: { fullName: string } }[]) {
     const { from, to } = dayBounds(localDay(new Date(), this.config.timezone), this.config.timezone);
     const visits = await this.database.visit.findMany({
       where: {
-        childId: { in: links.map(({ childId }) => childId) },
+        patientId: { in: links.map(({ patientId }) => patientId) },
         startsAt: { gte: from, lt: to },
         status: { in: ['SCHEDULED', 'CHECKED_IN', 'WITH_DOCTOR'] },
       },
-      select: { childId: true, startsAt: true, status: true, doctor: { select: { name: true, title: true } } },
+      select: { patientId: true, startsAt: true, status: true, doctor: { select: { name: true, title: true } } },
       orderBy: { startsAt: 'asc' },
     });
-    const children = links.map(({ childId, guardianId, child }) => {
-      const own = visits.filter((visit) => visit.childId === childId);
+    const patients = links.map(({ patientId, guardianId, patient }) => {
+      const own = visits.filter((visit) => visit.patientId === patientId);
       const visit = own.find(({ status }) => status !== 'SCHEDULED') ?? own[0];
       return {
-        pass: this.pass(childId, guardianId),
-        name: child.fullName.split(' ')[0],
+        pass: this.pass(patientId, guardianId),
+        name: patient.fullName.split(' ')[0],
         visit: visit
           ? {
               startsAt: visit.startsAt,
@@ -195,10 +199,10 @@ export class GateService {
           : null,
       };
     });
-    return { children, doctors: children.some(({ visit }) => !visit) ? await this.doctors() : [] };
+    return { patients, doctors: patients.some(({ visit }) => !visit) ? await this.doctors() : [] };
   }
 
-  /** Who can take one more child now, and how long that child would wait. The shortest wait comes first. */
+  /** Who can take one more patient now, and how long that patient would wait. The shortest wait comes first. */
   private async doctors() {
     if (!(await this.settings.read()).gate_turns) return [];
     const day = localDay(new Date(), this.config.timezone);
@@ -214,11 +218,11 @@ export class GateService {
     return all.flat().toSorted((one, two) => Number(one.isFull) - Number(two.isFull) || one.wait - two.wait);
   }
 
-  private pass = (childId: number, guardianId: number): string =>
-    seal(JSON.stringify({ use: 'gate', childId, guardianId, until: Date.now() + passLife }), this.config.key);
+  private pass = (patientId: number, guardianId: number): string =>
+    seal(JSON.stringify({ use: 'gate', patientId, guardianId, until: Date.now() + passLife }), this.config.key);
 
-  private readPass(pass: string): { childId: number; guardianId: number } {
-    let read: { use?: string; childId: number; guardianId: number; until: number };
+  private readPass(pass: string): { patientId: number; guardianId: number } {
+    let read: { use?: string; patientId: number; guardianId: number; until: number };
     try {
       read = JSON.parse(unseal(pass, this.config.key));
     } catch {

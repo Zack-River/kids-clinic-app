@@ -2,14 +2,14 @@ import type { VisitType } from '../generated/prisma/enums.js';
 import type { Lengths } from './lengths.js';
 import { quantile } from './random.js';
 
-/** One child in one doctor's day. Every time is in minutes from now. */
+/** One patient in one doctor's day. Every time is in minutes from now. */
 export interface Person {
   id: number;
   type: VisitType;
   state: 'with' | 'waiting' | 'coming';
   /** With the doctor: when they went in. Waiting: when they arrived. Coming: the booked time. */
   at: number;
-  /** The chance that a booked child does not come. */
+  /** The chance that a booked patient does not come. */
   miss: number;
 }
 
@@ -24,7 +24,7 @@ const usualArrivals: Arrivals = [-15, -10, -8, -5, -5, -2, 0, 3, 6, 12];
 export interface Draws {
   runs: number;
   length: Float64Array;
-  /** Minutes after the booked time, or NaN when the child does not come. */
+  /** Minutes after the booked time, or NaN when the patient does not come. */
   arrival: Float64Array;
 }
 
@@ -39,7 +39,7 @@ export function drawDays(
   const count = people.length;
   const draws: Draws = { runs, length: new Float64Array(runs * count), arrival: new Float64Array(runs * count) };
   const arrivals = past.length >= 20 ? past : usualArrivals;
-  // A child who is late now can only come later still, and the longer it is, the less likely they come at all.
+  // A patient who is late now can only come later still, and the longer it is, the less likely they come at all.
   const later = people.map(({ state, at }) =>
     state === 'coming' && at < 0 ? arrivals.filter((by) => by > -at) : arrivals,
   );
@@ -62,17 +62,17 @@ export function drawDays(
 }
 
 export interface Days {
-  /** When each child goes in, for each run, or NaN when they do not come. */
+  /** When each patient goes in, for each run, or NaN when they do not come. */
   start: Float64Array;
-  /** What each child waits after arriving, from now on. */
+  /** What each patient waits after arriving, from now on. */
   wait: Float64Array;
   finish: Float64Array;
-  /** Minutes the doctor sits without a child before the last one. */
+  /** Minutes the doctor sits without a patient before the last one. */
   idle: Float64Array;
 }
 
 /**
- * Plays the rest of the day many times. The doctor takes the children in the order they
+ * Plays the rest of the day many times. The doctor takes the patients in the order they
  * arrive, as the queue numbers do. `times` replaces the booked times, to try another plan.
  */
 export function playDays(people: Person[], draws: Draws, opens: number, times?: number[]): Days {
@@ -141,7 +141,7 @@ export function rangeOf(values: Float64Array): Range | undefined {
   return { from: quantile(known, 0.1), likely: quantile(known, 0.5), to: quantile(known, 0.9) };
 }
 
-/** One child's values over all runs. */
+/** One patient's values over all runs. */
 export const columnOf = (values: Float64Array, index: number, count: number): Float64Array =>
   Float64Array.from({ length: values.length / count }, (_, run) => values[run * count + index]);
 

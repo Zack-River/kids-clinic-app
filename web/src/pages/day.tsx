@@ -11,7 +11,7 @@ interface DayPerson {
   visitId: number;
   status: VisitStatus;
   turn: Turn | null;
-  /** The chance that a child who is still expected does not come. */
+  /** The chance that a patient who is still expected does not come. */
   miss: number | null;
 }
 interface DoctorDay {
@@ -25,7 +25,7 @@ interface DoctorDay {
 /** The predictions of today. They move with the clock, so they are read again each minute. */
 export const useDay = (isWanted = true) => useRead<DoctorDay[]>(isWanted ? '/day' : null, 60_000);
 
-/** When a child will probably be called. */
+/** When a patient will probably be called. */
 export function TurnTime({ turn }: { turn: Turn | null | undefined }) {
   const { t, time } = useText();
   if (!turn) return null;
@@ -58,7 +58,7 @@ export function Finishing() {
 interface PlannedMove {
   visitId: number;
   version: number;
-  child: { id: number; fullName: string };
+  patient: { id: number; fullName: string };
   guardian: { fullName: string; phone: string | null } | null;
   startsAt: string;
   newStartsAt: string;
@@ -118,7 +118,7 @@ function PlanCalls({ plan, close }: { plan: Plan; close: () => void }) {
     >
       <p className="wide">{t('plan.how')}</p>
       <ul className="calls wide">
-        {moves.map(({ visitId, child, guardian, startsAt, newStartsAt }) => (
+        {moves.map(({ visitId, patient, guardian, startsAt, newStartsAt }) => (
           <li key={visitId}>
             <label className="check">
               <input
@@ -129,7 +129,7 @@ function PlanCalls({ plan, close }: { plan: Plan; close: () => void }) {
                 }
               />
               <span>
-                <strong>{child.fullName}</strong>
+                <strong>{patient.fullName}</strong>
                 {t('plan.move', { from: time(startsAt), to: time(newStartsAt) })}
               </span>
             </label>

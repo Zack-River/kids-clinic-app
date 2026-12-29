@@ -66,7 +66,7 @@ describe('P4-04 the dose check', () => {
     ['middle: 300 mg a day', [give(syrup, 5, 3)], 10, 700],
     ['highest allowed: 400 mg a day', [give(syrup, 5, 4)], 10, 700],
     ['a limit that is not exact in binary: 12.35 kg at 494 mg', [give(syrup, 6.175, 4)], 12.35, 700],
-    ['a heavy child held at the daily limit: 1200 mg for 70 kg', [give(tablet, 0.8, 3)], 70, 3900],
+    ['a heavy patient held at the daily limit: 1200 mg for 70 kg', [give(tablet, 0.8, 3)], 70, 3900],
     ['the youngest age covered', [give(syrup, 2, 3)], 5, 90],
     ['two forms that add up to 400 mg', [give(syrup, 2.5, 4), give(syrup, 2.5, 4)], 10, 700],
   ];
@@ -75,11 +75,11 @@ describe('P4-04 the dose check', () => {
   const unsafe: [string, CheckedItem[], number | null, number, string[]][] = [
     ['one step over: 420 mg for 10 kg', [give(syrup, 5.25, 4)], 10, 700, ['0:over_dose']],
     ['ten times too much, a slipped point', [give(syrup, 50, 4)], 10, 700, ['0:over_daily_limit', '0:over_dose']],
-    ['a tablet for a small child', [give(tablet, 1, 3)], 10, 700, ['0:over_daily_limit', '0:over_dose']],
+    ['a tablet for a small patient', [give(tablet, 1, 3)], 10, 700, ['0:over_daily_limit', '0:over_dose']],
     ['the right mg/kg but over the daily limit', [give(tablet, 1, 3)], 40, 3900, ['0:over_daily_limit']],
     ['too little: 180 mg for 10 kg', [give(syrup, 3, 3)], 10, 700, ['0:under_dose']],
     ['a baby younger than the rule', [give(syrup, 1, 3)], 5, 89, ['0:age_not_covered']],
-    ['a child older than the rule', [give(tablet, 1, 2)], 50, 4000, ['0:age_not_covered']],
+    ['a patient older than the rule', [give(tablet, 1, 2)], 50, 4000, ['0:age_not_covered']],
     ['no weight', [give(syrup, 5, 3)], null, 700, ['0:no_weight']],
     ['a wrong weight unit: 22 lb typed for 10 kg', [give(syrup, 5, 4)], 22, 700, ['0:under_dose']],
     ['too often: every hour', [give(syrup, 2, 24)], 10, 700, ['0:over_dose']],

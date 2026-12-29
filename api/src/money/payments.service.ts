@@ -54,7 +54,7 @@ export class PaymentsService {
     const { from, to } = dayBounds(day ?? localDay(new Date(), zone), zone);
     const visits = await this.database.visit.findMany({
       where: { startsAt: { gte: from, lt: to }, status: { notIn: ['REQUESTED', 'CANCELLED', 'NO_SHOW'] } },
-      select: { id: true, fee: true, status: true, startsAt: true, child: { select: { id: true, fullName: true } } },
+      select: { id: true, fee: true, status: true, startsAt: true, patient: { select: { id: true, fullName: true } } },
       orderBy: { startsAt: 'asc' },
       take: 500,
     });
@@ -142,7 +142,7 @@ export class PaymentsService {
             startsAt: true,
             type: true,
             fee: true,
-            child: { select: { id: true, fullName: true } },
+            patient: { select: { id: true, fullName: true } },
             doctor: { select: { name: true, title: true } },
           },
         },

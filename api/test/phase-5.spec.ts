@@ -74,33 +74,33 @@ describe('phase 5: vaccines, stock and growth', () => {
   }
   const receive = async (vaccineId: number, count: number, expiresOn = addDays(today, 200)) =>
     (await nurse.post('/stock', { vaccineId, batchNumber: `B${++made}`, expiresOn, count })).body.id as number;
-  const born = async (daysAgo: number) => (await make.child({ birthDate: addDays(today, -daysAgo) })).id;
-  const give = (childId: number, batchId: number, doseNumber = 1) =>
-    nurse.post(`/children/${childId}/vaccines`, { batchId, doseNumber });
+  const born = async (daysAgo: number) => (await make.patient({ birthDate: addDays(today, -daysAgo) })).id;
+  const give = (patientId: number, batchId: number, doseNumber = 1) =>
+    nurse.post(`/patients/${patientId}/vaccines`, { batchId, doseNumber });
   const stockOf = async (vaccineId: number) =>
     (await nurse.get('/stock')).body.find(({ id }: { id: number }) => id === vaccineId);
 
   it('P5-03 takes a given dose from stock and moves the card on', async () => {
     const { id, name } = await vaccine();
     const batch = await receive(id, 3);
-    const child = await born(100);
-    expect((await give(child, batch)).body).toMatchObject({ checked: true });
+    const patient = await born(100);
+    expect((await give(patient, batch)).body).toMatchObject({ checked: true });
     expect((await stockOf(id)).usable).toBe(2);
-    const card = (await nurse.get(`/children/${child}/vaccines`)).body;
+    const card = (await nurse.get(`/patients/${patient}/vaccines`)).body;
     expect(card.given).toMatchObject([{ doseNumber: 1, givenOn: today, vaccine: { name } }]);
     // Day 120 of life is 20 days away, but 28 must pass after today's dose.
     expect(card.due.filter(({ vaccineId }: { vaccineId: number }) => vaccineId === id)).toMatchObject([
       { doseNumber: 2, dueOn: addDays(today, 28), state: 'later' },
     ]);
-    expect((await give(child, batch)).body.code).toBe('already_given');
-    expect((await desk.post(`/children/${child}/vaccines`, { batchId: batch, doseNumber: 2 })).status).toBe(403);
+    expect((await give(patient, batch)).body.code).toBe('already_given');
+    expect((await desk.post(`/patients/${patient}/vaccines`, { batchId: batch, doseNumber: 2 })).status).toBe(403);
   });
 
   it('P5-04 lets only one of six nurses take the last dose', async () => {
     const { id } = await vaccine();
     const batch = await receive(id, 1);
-    const children = await Promise.all(Array.from({ length: 6 }, () => born(70)));
-    const answers = await Promise.all(children.map((child) => give(child, batch)));
+    const patients = await Promise.all(Array.from({ length: 6 }, () => born(70)));
+    const answers = await Promise.all(patients.map((patient) => give(patient, batch)));
     expect(answers.filter(({ status }) => status === 201)).toHaveLength(1);
     expect(answers.filter(({ body }) => body.code === 'batch_empty')).toHaveLength(5);
     expect((await stockOf(id)).usable).toBe(0);
@@ -124,35 +124,35 @@ describe('phase 5: vaccines, stock and growth', () => {
     const batch = await receive(id, 5);
     const baby = await born(59);
     expect((await give(baby, batch)).body).toMatchObject({ code: 'too_early', details: { from: addDays(today, 1) } });
-    const child = await born(130);
-    expect((await give(child, batch, 2)).body.code).toBe('dose_before_missing');
-    expect((await give(child, batch, 3)).body.fields).toEqual({ doseNumber: 'not_in_schedule' });
+    const patient = await born(130);
+    expect((await give(patient, batch, 2)).body.code).toBe('dose_before_missing');
+    expect((await give(patient, batch, 3)).body.fields).toEqual({ doseNumber: 'not_in_schedule' });
     const copy = (doseNumber: number, givenOn: string) =>
-      nurse.post(`/children/${child}/vaccines/elsewhere`, { vaccineId: id, doseNumber, givenOn });
+      nurse.post(`/patients/${patient}/vaccines/elsewhere`, { vaccineId: id, doseNumber, givenOn });
     expect((await copy(1, addDays(today, -27))).status).toBe(201);
-    expect((await give(child, batch, 2)).body).toMatchObject({
+    expect((await give(patient, batch, 2)).body).toMatchObject({
       code: 'too_soon',
       details: { from: addDays(today, 1) },
     });
     await clinic.database.vaccination.updateMany({
-      where: { childId: child },
+      where: { patientId: patient },
       data: { givenOn: new Date(addDays(today, -28)) },
     });
-    expect((await give(child, batch, 2)).status).toBe(201);
+    expect((await give(patient, batch, 2)).status).toBe(201);
   });
 
   it('P5-06 copies a dose given elsewhere without touching stock', async () => {
     const { id } = await vaccine();
     await receive(id, 4);
-    const child = await born(200);
+    const patient = await born(200);
     const copy = (givenOn: string) =>
-      nurse.post(`/children/${child}/vaccines/elsewhere`, { vaccineId: id, doseNumber: 1, givenOn });
+      nurse.post(`/patients/${patient}/vaccines/elsewhere`, { vaccineId: id, doseNumber: 1, givenOn });
     expect((await copy(addDays(today, 1))).body.fields).toEqual({ givenOn: 'impossible' });
     expect((await copy(addDays(today, -201))).body.fields).toEqual({ givenOn: 'impossible' });
     expect((await copy(addDays(today, -130))).status).toBe(201);
     expect((await copy(addDays(today, -130))).body.code).toBe('already_given');
     expect((await stockOf(id)).usable).toBe(4);
-    expect((await nurse.get(`/children/${child}/vaccines`)).body.given[0]).toMatchObject({
+    expect((await nurse.get(`/patients/${patient}/vaccines`)).body.given[0]).toMatchObject({
       givenElsewhere: true,
       batch: null,
     });
@@ -161,23 +161,23 @@ describe('phase 5: vaccines, stock and growth', () => {
   it('P5-07 returns a voided dose to stock and frees its number', async () => {
     const { id } = await vaccine();
     const batch = await receive(id, 2);
-    const child = await born(70);
-    const first = (await give(child, batch)).body.id;
+    const patient = await born(70);
+    const first = (await give(patient, batch)).body.id;
     const cross = (body: object) => nurse.post(`/vaccinations/${first}/void`, body);
     expect((await cross({ version: 0 })).status).toBe(422);
-    expect((await cross({ reason: 'Wrong child', version: 4 })).status).toBe(409);
-    expect((await cross({ reason: 'Wrong child', version: 0 })).status).toBe(204);
-    expect((await cross({ reason: 'Wrong child', version: 1 })).body.code).toBe('already_closed');
+    expect((await cross({ reason: 'Wrong patient', version: 4 })).status).toBe(409);
+    expect((await cross({ reason: 'Wrong patient', version: 0 })).status).toBe(204);
+    expect((await cross({ reason: 'Wrong patient', version: 1 })).body.code).toBe('already_closed');
     expect((await stockOf(id)).usable).toBe(2);
-    expect((await give(child, batch)).status).toBe(201);
-    const { given } = (await nurse.get(`/children/${child}/vaccines`)).body;
-    expect(given.map(({ voidReason }: { voidReason: string | null }) => voidReason)).toEqual(['Wrong child', null]);
+    expect((await give(patient, batch)).status).toBe(201);
+    const { given } = (await nurse.get(`/patients/${patient}/vaccines`)).body;
+    expect(given.map(({ voidReason }: { voidReason: string | null }) => voidReason)).toEqual(['Wrong patient', null]);
   });
 
-  it('P5-08 lists exactly the late children', async () => {
+  it('P5-08 lists exactly the late patients', async () => {
     const { id } = await vaccine();
-    const copy = (child: number, daysAgo: number) =>
-      nurse.post(`/children/${child}/vaccines/elsewhere`, {
+    const copy = (patient: number, daysAgo: number) =>
+      nurse.post(`/patients/${patient}/vaccines/elsewhere`, {
         vaccineId: id,
         doseNumber: 1,
         givenOn: addDays(today, -daysAgo),
@@ -187,7 +187,7 @@ describe('phase 5: vaccines, stock and growth', () => {
     );
     await copy(second, 200);
     await copy(waiting, 10); // Its second dose is over age, but only 10 days have passed since the first.
-    await clinic.database.child.update({ where: { id: archived }, data: { archivedAt: new Date() } });
+    await clinic.database.patient.update({ where: { id: archived }, data: { archivedAt: new Date() } });
     const list = async (more = '') => {
       const all = [];
       for (let page = 0; page < 20; page++) {
@@ -198,17 +198,17 @@ describe('phase 5: vaccines, stock and growth', () => {
       return all;
     };
     const found = await list();
-    const mine = found.filter(({ childId }: { childId: number }) =>
-      [notYet, dueToday, late, second, waiting, archived, old].includes(childId),
+    const mine = found.filter(({ patientId }: { patientId: number }) =>
+      [notYet, dueToday, late, second, waiting, archived, old].includes(patientId),
     );
-    expect(mine.map((row: Record<string, unknown>) => [row.childId, row.doseNumber, row.dueOn])).toEqual(
+    expect(mine.map((row: Record<string, unknown>) => [row.patientId, row.doseNumber, row.dueOn])).toEqual(
       [
         [second, 2, addDays(today, -172)], // 28 days after the first came before day 120 of life.
         [late, 1, addDays(today, -1)],
       ].sort((a, b) => String(a[2]).localeCompare(String(b[2]))),
     );
     expect(mine[0].phone).toMatch(/^\+?\d+$/);
-    expect((await list('&underYears=10')).map(({ childId }: { childId: number }) => childId)).toContain(old);
+    expect((await list('&underYears=10')).map(({ patientId }: { patientId: number }) => patientId)).toContain(old);
   });
 
   it('P5-08 agrees with every card', async () => {
@@ -218,13 +218,16 @@ describe('phase 5: vaccines, stock and growth', () => {
     for (let page = 0; ; page++) {
       const rows = (await desk.get(`/vaccines/late?underYears=18&page=${page}`)).body;
       list.push(
-        ...rows.map((row: Record<string, string>) => `${row.childId} ${row.vaccine} ${row.doseNumber} ${row.dueOn}`),
+        ...rows.map((row: Record<string, string>) => `${row.patientId} ${row.vaccine} ${row.doseNumber} ${row.dueOn}`),
       );
       if (rows.length < 50) break;
     }
     const cards: string[] = [];
-    for (const { id } of await clinic.database.child.findMany({ where: { archivedAt: null }, select: { id: true } })) {
-      const { due } = (await nurse.get(`/children/${id}/vaccines`)).body;
+    for (const { id } of await clinic.database.patient.findMany({
+      where: { archivedAt: null },
+      select: { id: true },
+    })) {
+      const { due } = (await nurse.get(`/patients/${id}/vaccines`)).body;
       for (const one of due)
         if (one.state === 'late' && names.has(one.vaccine))
           cards.push(`${id} ${one.vaccine} ${one.doseNumber} ${one.dueOn}`);
@@ -235,14 +238,14 @@ describe('phase 5: vaccines, stock and growth', () => {
 
   it('P5-09 ignores a schedule until it is approved, then closes it', async () => {
     const { id } = await vaccine({ approve: false });
-    const child = await born(300);
+    const patient = await born(300);
     const mine = async () =>
-      (await nurse.get(`/children/${child}/vaccines`)).body.due.filter(
+      (await nurse.get(`/patients/${patient}/vaccines`)).body.due.filter(
         ({ vaccineId }: { vaccineId: number }) => vaccineId === id,
       );
     expect(await mine()).toEqual([]);
     expect((await desk.get(`/vaccines/late?vaccineId=${id}`)).body).toEqual([]);
-    expect((await give(child, await receive(id, 1))).body.checked).toBe(false);
+    expect((await give(patient, await receive(id, 1))).body.checked).toBe(false);
 
     const approve = (client: Client, validFrom = '2025-01-01') =>
       client.post(`/vaccines/${id}/schedule/approve`, { validFrom });
@@ -321,13 +324,13 @@ describe('phase 5: vaccines, stock and growth', () => {
     expect(zScore({ ageDays: 0, l: 0, m: 5, s: 0.1 }, 5)).toBe(0);
   });
 
-  it('P5-12 places a point by the age and sex of the child', async () => {
+  it('P5-12 places a point by the age and sex of the patient', async () => {
     // CDC's own example: a boy of 9.5 months at 9.7 kg is near the middle, z about 0.21.
     const birthDate = addDays(today, -Math.round(9.5 * 30.4375));
     const points = async (sex: string) => {
-      const { visitId, childId } = await make.waiting({ birthDate, sex });
+      const { visitId, patientId } = await make.waiting({ birthDate, sex });
       await nurse.put(`/visits/${visitId}/measurement`, { weightKg: 9.7 });
-      const growth = (await nurse.get(`/children/${childId}/growth`)).body;
+      const growth = (await nurse.get(`/patients/${patientId}/growth`)).body;
       expect(growth.source.name).toContain('CDC');
       return growth.charts.find(({ indicator }: { indicator: string }) => indicator === 'WEIGHT_FOR_AGE').points[0];
     };
@@ -335,7 +338,7 @@ describe('phase 5: vaccines, stock and growth', () => {
     expect(boy.z).toBeCloseTo(0.21, 1);
     expect(boy).toMatchObject({ ageDays: 289, value: 9.7 });
     expect(girl.percentile).toBeGreaterThan(boy.percentile);
-    expect((await desk.get('/children/1/growth')).status).toBe(403);
+    expect((await desk.get('/patients/1/growth')).status).toBe(403);
   });
 
   it('P5-13 lists low, expiring and expired stock', async () => {

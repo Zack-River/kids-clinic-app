@@ -52,25 +52,25 @@ describe('phase 7: reminders and the parent portal', () => {
     }
     throw new Error('It never happened');
   };
-  const allow = (child: { id: number; guardianId: number }) =>
-    desk.post(`/children/${child.id}/consents`, { guardianId: child.guardianId, purpose: 'REMINDERS' });
+  const allow = (patient: { id: number; guardianId: number }) =>
+    desk.post(`/patients/${patient.id}/consents`, { guardianId: patient.guardianId, purpose: 'REMINDERS' });
   const phoneOf = async (guardianId: number) =>
     (await clinic.database.guardian.findUniqueOrThrow({ where: { id: guardianId } })).phone!;
   /** A confirmed visit at noon tomorrow, whatever day the doctor works. */
   async function tomorrow(consent = true) {
-    const child = await make.child();
-    if (consent) expect((await allow(child)).status).toBe(201);
+    const patient = await make.patient();
+    if (consent) expect((await allow(patient)).status).toBe(201);
     const startsAt = momentAt(addDays(today(), 1), 720, clinic.config.timezone);
     const visit = await clinic.database.visit.create({
       data: {
-        childId: child.id,
+        patientId: patient.id,
         doctorId: 1,
         createdById: 5,
         startsAt,
         endsAt: new Date(startsAt.getTime() + 900_000),
       },
     });
-    return { ...child, visitId: visit.id };
+    return { ...patient, visitId: visit.id };
   }
   const about = (visitId: number) => clinic.database.message.findMany({ where: { visitId } });
   /** Makes a message ready to go now. */
@@ -100,21 +100,21 @@ describe('phase 7: reminders and the parent portal', () => {
     await doctor.put(`/vaccines/${vaccineId}/schedule`, { validFrom: '2025-01-01', source: 'Test', doses });
     await doctor.post(`/vaccines/${vaccineId}/schedule/approve`, { validFrom: '2025-01-01' });
     const born = async (daysAgo: number) => {
-      const child = await make.child({ birthDate: addDays(today(), -daysAgo) });
-      await allow(child);
-      return child.id;
+      const patient = await make.patient({ birthDate: addDays(today(), -daysAgo) });
+      await allow(patient);
+      return patient.id;
     };
     const [early, soon, late] = [await born(96), await born(97), await born(101)];
     await reminders.prepare();
     const schedule = { schedule: { vaccineId } };
     const found = await clinic.database.message.findMany({
-      where: { childId: { in: [early, soon, late] }, ...schedule },
+      where: { patientId: { in: [early, soon, late] }, ...schedule },
     });
-    expect(found.map(({ childId, template }) => [childId, template])).toEqual([[soon, 'vaccine_due']]);
+    expect(found.map(({ patientId, template }) => [patientId, template])).toEqual([[soon, 'vaccine_due']]);
     expect(found[0].dedupeKey).toContain(addDays(today(), 3));
 
     // Given meanwhile, so nothing goes out.
-    await nurse.post(`/children/${soon}/vaccines/elsewhere`, { vaccineId, doseNumber: 1, givenOn: today() });
+    await nurse.post(`/patients/${soon}/vaccines/elsewhere`, { vaccineId, doseNumber: 1, givenOn: today() });
     await messages.send(found[0].id, true);
     expect(sent).toEqual([]);
     expect((await clinic.database.message.findUniqueOrThrow({ where: { id: found[0].id } })).status).toBe('CANCELLED');
@@ -131,14 +131,14 @@ describe('phase 7: reminders and the parent portal', () => {
     const [first, second, third] = [await tomorrow(), await tomorrow(), await tomorrow()];
     await reminders.prepare();
     const status = async (visitId: number) => (await about(visitId))[0].status;
-    const consents = (await desk.get(`/children/${first.id}/consents`)).body;
+    const consents = (await desk.get(`/patients/${first.id}/consents`)).body;
     await desk.post(
       `/consents/${consents.find(({ purpose }: { purpose: string }) => purpose === 'REMINDERS').id}/withdraw`,
     );
     await make.step(desk, second.visitId, 'CANCELLED', 'Called');
     expect([await status(first.visitId), await status(second.visitId)]).toEqual(['CANCELLED', 'CANCELLED']);
     // Changed by a road that did not cancel the message: the last look catches it.
-    await clinic.database.child.update({ where: { id: third.id }, data: { archivedAt: new Date() } });
+    await clinic.database.patient.update({ where: { id: third.id }, data: { archivedAt: new Date() } });
     await messages.send((await about(third.visitId))[0].id, false);
     expect([sent, await status(third.visitId)]).toEqual([[], 'CANCELLED']);
   });
@@ -147,14 +147,14 @@ describe('phase 7: reminders and the parent portal', () => {
     const { visitId, id, guardianId } = await tomorrow();
     await reminders.prepare();
     await messages.send((await about(visitId))[0].id, false);
-    const child = await clinic.database.child.findUniqueOrThrow({ where: { id } });
+    const patient = await clinic.database.patient.findUniqueOrThrow({ where: { id } });
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe(await phoneOf(guardianId));
     expect(sent[0].text).toMatch(/١٢:٠٠/);
-    const secrets = [child.fullName, 'طفل مولد', 'تطعيم', 'لقاح', 'MMR', 'طبيب', 'د.'];
+    const secrets = [patient.fullName, 'طفل مولد', 'تطعيم', 'لقاح', 'MMR', 'طبيب', 'د.'];
     for (const word of secrets) expect(sent[0].text).not.toContain(word);
     const listed = (await desk.get('/messages?status=SENT')).body.messages[0];
-    expect(listed).toMatchObject({ text: sent[0].text, child: child.fullName, status: 'SENT' });
+    expect(listed).toMatchObject({ text: sent[0].text, patient: patient.fullName, status: 'SENT' });
     expect((await nurse.get('/messages')).status).toBe(403);
   });
 
@@ -185,7 +185,7 @@ describe('phase 7: reminders and the parent portal', () => {
   });
 
   it('P7-07 signs a parent in with a code that works once', async () => {
-    const { guardianId } = await make.child();
+    const { guardianId } = await make.patient();
     const phone = await phoneOf(guardianId);
     const visitor = clinic.visitor('10.7.1.1');
     // Typed the local way, 011… instead of +2011…
@@ -201,7 +201,7 @@ describe('phase 7: reminders and the parent portal', () => {
   });
 
   it('P7-07 expires a code and locks after five wrong tries', async () => {
-    const { guardianId } = await make.child();
+    const { guardianId } = await make.patient();
     const phone = await phoneOf(guardianId);
     const enter = (code: string) => clinic.visitor('10.7.1.3').post('/portal/sign-in', { phone, code });
     const make1 = async () => (await desk.post(`/guardians/${guardianId}/portal-code`)).body.code as string;
@@ -219,15 +219,15 @@ describe('phase 7: reminders and the parent portal', () => {
     expect((await enter(second)).status).toBe(401);
   });
 
-  it('P7-08 shows a parent only their own children', async () => {
-    const [mine, other] = [await make.child(), await make.child()];
+  it('P7-08 shows a parent only their own patients', async () => {
+    const [mine, other] = [await make.patient(), await make.patient()];
     const me = await parent(mine.guardianId);
-    expect((await me.get('/portal/me')).body.children.map(({ id }: { id: number }) => id)).toEqual([mine.id]);
-    expect((await me.get(`/portal/children/${mine.id}`)).body).toMatchObject({ id: mine.id, visits: [] });
-    expect((await me.get(`/portal/children/${other.id}`)).status).toBe(404);
-    expect((await me.post(`/portal/children/${other.id}/reminders`)).status).toBe(404);
+    expect((await me.get('/portal/me')).body.patients.map(({ id }: { id: number }) => id)).toEqual([mine.id]);
+    expect((await me.get(`/portal/patients/${mine.id}`)).body).toMatchObject({ id: mine.id, visits: [] });
+    expect((await me.get(`/portal/patients/${other.id}`)).status).toBe(404);
+    expect((await me.post(`/portal/patients/${other.id}/reminders`)).status).toBe(404);
     const visit = (
-      await desk.post('/visits', { childId: other.id, doctorId: 3, startsAt: (await make.freeTimes(make.day(0)))[0] })
+      await desk.post('/visits', { patientId: other.id, doctorId: 3, startsAt: (await make.freeTimes(make.day(0)))[0] })
     ).body.id;
     expect((await me.post(`/portal/visits/${visit}/cancel`)).status).toBe(404);
     // Changing the phone ends the session that the old phone opened.
@@ -240,21 +240,21 @@ describe('phase 7: reminders and the parent portal', () => {
 
   it('P7-08 leaves notes and diagnoses out of the portal', async () => {
     await make.emptyRoom();
-    const { visitId, childId, guardianId } = await make.waiting();
+    const { visitId, patientId, guardianId } = await make.waiting();
     await make.step(doctor, visitId, 'WITH_DOCTOR');
     await doctor.put(`/visits/${visitId}/consultation`, {
       symptoms: 'Private words',
       diagnoses: [{ label: 'Private label' }],
     });
-    const page = JSON.stringify((await (await parent(guardianId)).get(`/portal/children/${childId}`)).body);
+    const page = JSON.stringify((await (await parent(guardianId)).get(`/portal/patients/${patientId}`)).body);
     expect(page).toContain('WITH_DOCTOR');
     expect(page).not.toMatch(/Private|fee|note/);
   });
 
   it('P7-14 asks for no visit from home while the clinic has booking closed', async () => {
     const owner = await clinic.as('OWNER');
-    const child = await make.child();
-    const me = await parent(child.guardianId);
+    const patient = await make.patient();
+    const me = await parent(patient.guardianId);
     const free = `/portal/doctors/3/free-times?day=${make.day(1)}`;
     const [startsAt] = (await me.get(free)).body;
     const say = (body: object) => owner.patch('/clinic/settings', body);
@@ -264,21 +264,21 @@ describe('phase 7: reminders and the parent portal', () => {
       notice: 'Closed for the feast',
     });
     expect((await me.get(free)).body).toEqual([]);
-    const ask = () => me.post('/portal/visits', { childId: child.id, doctorId: 3, startsAt });
+    const ask = () => me.post('/portal/visits', { patientId: patient.id, doctorId: 3, startsAt });
     expect((await ask()).body.code).toBe('booking_closed');
     await say({ online_booking: true, notice: '' });
     expect((await ask()).status).toBe(201);
   });
 
   it('P7-09 asks for a free time, and reception answers', async () => {
-    const child = await make.child();
-    await allow(child);
-    const me = await parent(child.guardianId);
+    const patient = await make.patient();
+    await allow(patient);
+    const me = await parent(patient.guardianId);
     const [doctorId, day] = [3, make.day(1)];
     const times = (await me.get(`/portal/doctors/${doctorId}/free-times?day=${day}`)).body;
     expect((await me.get('/portal/doctors')).body.map(({ id }: { id: number }) => id)).toContain(doctorId);
     const ask = (startsAt: string) =>
-      me.post('/portal/visits', { childId: child.id, doctorId, startsAt, note: 'Cough' });
+      me.post('/portal/visits', { patientId: patient.id, doctorId, startsAt, note: 'Cough' });
     const first = (await ask(times[0])).body.id;
     expect((await me.get(`/portal/doctors/${doctorId}/free-times?day=${day}`)).body).not.toContain(times[0]);
     const asked = (await desk.get('/visits/requests')).body.find(({ id }: { id: number }) => id === first);
@@ -287,7 +287,7 @@ describe('phase 7: reminders and the parent portal', () => {
 
     const second = (await ask(times[1])).body.id;
     await make.step(desk, second, 'CANCELLED', 'The doctor is away');
-    const { visits } = (await me.get(`/portal/children/${child.id}`)).body;
+    const { visits } = (await me.get(`/portal/patients/${patient.id}`)).body;
     expect(Object.fromEntries(visits.map(({ id, status }: { id: number; status: string }) => [id, status]))).toEqual({
       [first]: 'SCHEDULED',
       [second]: 'CANCELLED',
@@ -303,24 +303,27 @@ describe('phase 7: reminders and the parent portal', () => {
   });
 
   it('P7-10 gives and withdraws reminder consent', async () => {
-    const child = await make.child();
-    const me = await parent(child.guardianId);
-    const state = async () => (await me.get(`/portal/children/${child.id}`)).body.reminders;
+    const patient = await make.patient();
+    const me = await parent(patient.guardianId);
+    const state = async () => (await me.get(`/portal/patients/${patient.id}`)).body.reminders;
     expect((await state()).consent).toBeNull();
     const { canConsent } = await state();
     if (!canConsent)
-      await clinic.database.childGuardian.updateMany({ where: { childId: child.id }, data: { canConsent: true } });
-    expect((await me.post(`/portal/children/${child.id}/reminders`)).status).toBe(201);
+      await clinic.database.patientGuardian.updateMany({
+        where: { patientId: patient.id },
+        data: { canConsent: true },
+      });
+    expect((await me.post(`/portal/patients/${patient.id}/reminders`)).status).toBe(201);
     expect((await state()).consent).toBeTruthy();
-    expect(await clinic.database.consent.findFirst({ where: { childId: child.id } })).toMatchObject({
+    expect(await clinic.database.consent.findFirst({ where: { patientId: patient.id } })).toMatchObject({
       recordedById: null,
     });
-    expect((await me.post(`/portal/children/${child.id}/reminders/stop`)).status).toBe(204);
+    expect((await me.post(`/portal/patients/${patient.id}/reminders/stop`)).status).toBe(204);
     expect((await state()).consent).toBeNull();
   });
 
   it('P7-11 answers an unknown phone like a known one', async () => {
-    const { guardianId } = await make.child();
+    const { guardianId } = await make.patient();
     const visitor = clinic.visitor('10.7.2.1');
     const known = await visitor.post('/portal/code', { phone: await phoneOf(guardianId) });
     const unknown = await visitor.post('/portal/code', { phone: '01099999999' });
@@ -333,7 +336,7 @@ describe('phase 7: reminders and the parent portal', () => {
   });
 
   it('P7-13 keeps parents out of every staff endpoint, and staff out of the portal', async () => {
-    const { guardianId } = await make.child();
+    const { guardianId } = await make.patient();
     const me = await parent(guardianId);
     const { paths } = (await me.get('/docs.json')).body as {
       paths: Record<string, Record<string, { description?: string }>>;
@@ -391,25 +394,25 @@ describe('phase 7: reminders and the parent portal', () => {
 
   it('P7-12 loads the dummy data into an empty clinic, and replaces a full one only when told to', async () => {
     const options = { password: 'a password for tests', timezone: clinic.config.timezone };
-    await make.child();
-    const before = await clinic.database.child.count();
+    await make.patient();
+    const before = await clinic.database.patient.count();
     await expect(loadDummyData(clinic.database, options)).rejects.toThrow('already holds data');
-    expect(await clinic.database.child.count()).toBe(before);
+    expect(await clinic.database.patient.count()).toBe(before);
 
     await loadDummyData(clinic.database, { ...options, replace: true });
-    const children = await clinic.database.child.count();
-    expect(children).toBeGreaterThan(6);
+    const patients = await clinic.database.patient.count();
+    expect(patients).toBeGreaterThan(6);
     expect(await clinic.database.growthReference.count()).toBe(1048);
 
     await emptyDatabase(clinic.database);
     await loadDummyData(clinic.database, options);
-    expect(await clinic.database.child.count()).toBe(children);
+    expect(await clinic.database.patient.count()).toBe(patients);
 
     for (const username of ['owner', 'manager', 'doctor', 'nurse', 'reception']) {
       const visitor = clinic.visitor('10.7.4.1');
       expect((await visitor.post('/auth/sign-in', { username, password: options.password })).status).toBe(200);
       expect((await visitor.get('/auth/me')).body).toMatchObject({ username, mustChangePassword: false });
     }
-    expect((await (await clinic.asParent()).get('/portal/me')).body.children.length).toBeGreaterThan(0);
+    expect((await (await clinic.asParent()).get('/portal/me')).body.patients.length).toBeGreaterThan(0);
   }, 60_000);
 });

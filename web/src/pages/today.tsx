@@ -27,7 +27,7 @@ export function TodayPage() {
   const isToday = day === today();
   const { data: predicted = [] } = useDay(isToday);
   const about = new Map(predicted.flatMap(({ people }) => people.map((one) => [one.visitId, one])));
-  /** A walk-in has no booked time. An extra child does, beside another one. */
+  /** A walk-in has no booked time. An extra patient does, beside another one. */
   const timeOf = (visit: Visit) => {
     if (!visit.isWalkIn) return time(visit.startsAt);
     return visit.startsAt === visit.checkedInAt ? t('walk-in.short') : `${time(visit.startsAt)} · ${t('extra.short')}`;
@@ -58,12 +58,12 @@ export function TodayPage() {
         ]
       : []),
     {
-      title: t('child'),
+      title: t('patient'),
       phone: 'head',
       show: (visit) => (
-        <PersonLine name={visit.child.fullName} id={visit.child.id} note={age(visit.child.birthDate)}>
+        <PersonLine name={visit.patient.fullName} id={visit.patient.id} note={age(visit.patient.birthDate)}>
           <Link to={`/visits/${visit.id}`}>
-            <strong>{visit.child.fullName}</strong>
+            <strong>{visit.patient.fullName}</strong>
           </Link>
         </PersonLine>
       ),
@@ -97,9 +97,9 @@ export function TodayPage() {
             columns={[
               { title: t('date'), show: (visit) => `${show(visit.startsAt)} ${time(visit.startsAt)}` },
               {
-                title: t('child'),
+                title: t('patient'),
                 phone: 'head',
-                show: (visit) => <Link to={`/children/${visit.child.id}`}>{visit.child.fullName}</Link>,
+                show: (visit) => <Link to={`/patients/${visit.patient.id}`}>{visit.patient.fullName}</Link>,
               },
               { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
               { title: t('note'), phone: 'whole', show: (visit) => visit.note ?? '–' },
@@ -148,7 +148,7 @@ function Room({ visits }: { visits: Visit[] }) {
       <b>{visit.queueNumber ?? '–'}</b>
       <p>
         {title}
-        <strong>{visit.child.fullName}</strong>
+        <strong>{visit.patient.fullName}</strong>
         {doctorName(visit.doctor)}
       </p>
     </div>

@@ -10,18 +10,18 @@ import { useParent } from './shell.tsx';
 
 export function ParentHome() {
   const { t, age } = useText();
-  const { name, children } = useParent();
+  const { name, patients } = useParent();
   return (
     <Page title={t('parent.hello', { name })}>
       <MyTurns />
-      <ul className="children">
-        {children.map((child) => (
-          <li key={child.id}>
-            <Link to={`/parent/children/${child.id}`}>
-              <Face name={child.fullName} id={child.id} big />
+      <ul className="patients">
+        {patients.map((patient) => (
+          <li key={patient.id}>
+            <Link to={`/parent/patients/${patient.id}`}>
+              <Face name={patient.fullName} id={patient.id} big />
               <span>
-                <strong>{child.fullName}</strong>
-                <small>{age(child.birthDate)}</small>
+                <strong>{patient.fullName}</strong>
+                <small>{age(patient.birthDate)}</small>
               </span>
             </Link>
           </li>
@@ -34,14 +34,14 @@ export function ParentHome() {
           <Link to="/play">{t('play.open')}</Link>
         </span>
       </p>
-      {!children.length && <p className="muted">{t('none')}</p>}
+      {!patients.length && <p className="muted">{t('none')}</p>}
     </Page>
   );
 }
 
 interface MyVisit {
   visitId: number;
-  child: string;
+  patient: string;
   doctor: string;
   queueNumber: number | null;
   status: VisitStatus;
@@ -57,11 +57,11 @@ function MyTurns() {
   return (
     <Card title={t('my-turns')}>
       <ul className="turns">
-        {data.map(({ visitId, child, doctor, queueNumber, status, startsAt, turn }) => (
+        {data.map(({ visitId, patient, doctor, queueNumber, status, startsAt, turn }) => (
           <li key={visitId}>
             {queueNumber && <span className="turn">{number(queueNumber)}</span>}
             <span>
-              <strong>{child}</strong>
+              <strong>{patient}</strong>
               {doctor} · {time(startsAt)}
               <TurnTime turn={turn} />
             </span>

@@ -20,17 +20,17 @@ describe('phase 11: the entrance', () => {
 
   let family = 0;
   const born = '2023-05-17';
-  const child = async () => {
+  const patient = async () => {
     const phone = `0100${String(7_000_000 + ++family)}`;
-    const made = await make.child({
+    const made = await make.patient({
       birthDate: born,
       guardian: { relationship: 'MOTHER', person: { fullName: 'أم عند الباب', phone } },
     });
     return { ...made, phone };
   };
   const find = async (phone: string) => (await gate('POST', '/gate/find', { phone, birthDate: born })).body;
-  const book = async (childId: number, minute: number) =>
-    (await desk.post('/visits', { childId, doctorId: make.doctorId, startsAt: at(minute).toISOString() })).body.id;
+  const book = async (patientId: number, minute: number) =>
+    (await desk.post('/visits', { patientId, doctorId: make.doctorId, startsAt: at(minute).toISOString() })).body.id;
 
   beforeAll(async () => {
     clinic = await TestClinic.open();
@@ -84,7 +84,7 @@ describe('phase 11: the entrance', () => {
 
     const side = cookieOf(opened);
     expect((await gate('GET', '/gate', undefined, side)).body.name).toBe('Side door');
-    for (const path of ['/visits', '/children', '/gate-calls', '/portal/me'])
+    for (const path of ['/visits', '/patients', '/gate-calls', '/portal/me'])
       expect((await gate('GET', path, undefined, side)).status).toBe(401);
     const stored = await clinic.database.gate.findUniqueOrThrow({ where: { id: opened.body.id } });
     expect(side).not.toContain(stored.keyHash);
@@ -101,9 +101,9 @@ describe('phase 11: the entrance', () => {
   });
 
   it('P11-02 needs the phone and the date of birth together, and shows the first name only', async () => {
-    const { phone } = await child();
+    const { phone } = await patient();
     const found = await find(phone);
-    expect(found.children).toEqual([{ pass: expect.any(String), name: 'طفل', visit: null }]);
+    expect(found.patients).toEqual([{ pass: expect.any(String), name: 'طفل', visit: null }]);
     const wrongDate = await gate('POST', '/gate/find', { phone, birthDate: '2023-05-18' });
     const wrongPhone = await gate('POST', '/gate/find', { phone: '01099999999', birthDate: born });
     expect(wrongDate).toMatchObject({ status: 404, body: { code: 'gate_unknown' } });
@@ -114,26 +114,26 @@ describe('phase 11: the entrance', () => {
   });
 
   it('P11-02 stops guessing the date for one phone, and guessing at one screen', async () => {
-    const { phone } = await child();
+    const { phone } = await patient();
     const guess = (day: number, to = phone) =>
       gate('POST', '/gate/find', { phone: to, birthDate: `2022-01-${String(day).padStart(2, '0')}` });
     for (let day = 1; day <= 5; day++) expect((await guess(day)).status).toBe(404);
     expect((await guess(6)).status).toBe(429);
     expect((await gate('POST', '/gate/find', { phone, birthDate: born })).status).toBe(429);
-    const other = await child();
-    expect((await find(other.phone)).children).toHaveLength(1);
+    const other = await patient();
+    expect((await find(other.phone)).patients).toHaveLength(1);
     for (let one = 0; one < 25; one++) await guess(1, `0100600${String(1000 + one)}`);
     expect((await gate('POST', '/gate/find', { phone: other.phone, birthDate: born })).status).toBe(429);
   });
 
-  it('P11-03 checks a booked child in once, also when it is pressed many times at once', async () => {
-    const { id, phone } = await child();
+  it('P11-03 checks a booked patient in once, also when it is pressed many times at once', async () => {
+    const { id, phone } = await patient();
     const visitId = await book(id, 615);
-    const { children, doctors } = await find(phone);
+    const { patients, doctors } = await find(phone);
     expect(doctors).toEqual([]);
-    expect(children[0].visit).toMatchObject({ isHere: false, startsAt: at(615).toISOString() });
+    expect(patients[0].visit).toMatchObject({ isHere: false, startsAt: at(615).toISOString() });
     const answers = await Promise.all(
-      Array.from({ length: 6 }, () => gate('POST', '/gate/arrive', { pass: children[0].pass })),
+      Array.from({ length: 6 }, () => gate('POST', '/gate/arrive', { pass: patients[0].pass })),
     );
     expect(answers.map(({ status }) => status)).toEqual(Array(6).fill(201));
     expect(new Set(answers.map(({ body }) => body.number)).size).toBe(1);
@@ -143,43 +143,43 @@ describe('phase 11: the entrance', () => {
     });
     const log = await clinic.database.auditLog.findMany({ where: { subjectType: 'Visit', subjectId: visitId } });
     expect(log.filter(({ action }) => action === 'gate_arrival')).toHaveLength(1);
-    expect((await find(phone)).children[0].visit.isHere).toBe(true);
+    expect((await find(phone)).patients[0].visit.isHere).toBe(true);
   });
 
   it('P11-03 does not let a family pass the others by coming hours early', async () => {
-    const { id, phone } = await child();
+    const { id, phone } = await patient();
     await book(id, 675);
-    const { pass, visit } = (await find(phone)).children[0];
+    const { pass, visit } = (await find(phone)).patients[0];
     expect(visit.opensAt).toBe(at(615).toISOString());
     expect((await gate('POST', '/gate/arrive', { pass })).body.code).toBe('gate_too_early');
     const walkIn = await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId });
-    expect(walkIn.body.code).toBe('child_has_visit');
+    expect(walkIn.body.code).toBe('patient_has_visit');
     vi.setSystemTime(at(616));
-    const again = (await find(phone)).children[0].pass;
+    const again = (await find(phone)).patients[0].pass;
     expect((await gate('POST', '/gate/arrive', { pass: again })).status).toBe(201);
   });
 
   it('P11-04 gives a turn with a doctor who has room, and records the family who took it', async () => {
-    const { id, phone, guardianId } = await child();
-    const { children, doctors } = await find(phone);
+    const { id, phone, guardianId } = await patient();
+    const { patients, doctors } = await find(phone);
     expect(doctors).toEqual([{ id: make.doctorId, name: expect.any(String), wait: expect.any(Number), isFull: false }]);
-    const { pass } = children[0];
+    const { pass } = patients[0];
     expect((await gate('POST', '/gate/arrive', { pass })).body.code).toBe('no_visit_today');
     expect((await gate('POST', '/gate/arrive', { pass, doctorId: 1 })).body.code).toBe('gate_turns_closed');
     const taken = await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId });
     expect(taken).toMatchObject({ status: 201, body: { status: 'CHECKED_IN', before: 0 } });
-    const visit = await clinic.database.visit.findFirstOrThrow({ where: { childId: id }, orderBy: { id: 'desc' } });
+    const visit = await clinic.database.visit.findFirstOrThrow({ where: { patientId: id }, orderBy: { id: 'desc' } });
     expect(visit).toMatchObject({ isWalkIn: true, requestedById: guardianId, createdById: null });
     expect((await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId })).body.code).toBe('already_waiting');
   });
 
   it('P11-04 takes no turns when the day is full, when nobody works or when the owner says so', async () => {
-    const { phone } = await child();
+    const { phone } = await patient();
     vi.setSystemTime(at(930));
     for (let one = 0; one < 5; one++) await make.waiting();
     const full = await find(phone);
     expect(full.doctors[0].isFull).toBe(true);
-    const { pass } = full.children[0];
+    const { pass } = full.patients[0];
     expect((await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId })).body.code).toBe('doctor_full');
 
     vi.setSystemTime(at(1000));
@@ -191,33 +191,33 @@ describe('phase 11: the entrance', () => {
     await owner.patch('/clinic/settings', { gate_turns: false });
     const off = await find(phone);
     expect(off.doctors).toEqual([]);
-    const refused = await gate('POST', '/gate/arrive', { pass: off.children[0].pass, doctorId: make.doctorId });
+    const refused = await gate('POST', '/gate/arrive', { pass: off.patients[0].pass, doctorId: make.doctorId });
     expect(refused.body.code).toBe('gate_turns_closed');
     await owner.patch('/clinic/settings', { gate_turns: true });
   });
 
-  it('P11-05 the code on the screen serves a parent for a few minutes, and only their own children', async () => {
+  it('P11-05 the code on the screen serves a parent for a few minutes, and only their own patients', async () => {
     const parent = await clinic.asParent('10.11.0.2');
     const link: string = (await gate('GET', '/gate')).body.code.link;
     const code = link.split('/').at(-1)!;
     const scan = (value: string) => parent.get(`/portal/arrival?code=${value}`);
-    const own = (await parent.get('/portal/me')).body.children;
-    const { children } = (await scan(code)).body;
-    expect(children).toHaveLength(own.length);
+    const own = (await parent.get('/portal/me')).body.patients;
+    const { patients } = (await scan(code)).body;
+    expect(patients).toHaveLength(own.length);
     expect((await clinic.visitor().get(`/portal/arrival?code=${code}`)).status).toBe(401);
 
     const arrive = (pass: string, value = code) =>
       parent.post('/portal/arrive', { pass, code: value, doctorId: make.doctorId });
-    const stranger = (await find((await child()).phone)).children[0].pass;
+    const stranger = (await find((await patient()).phone)).patients[0].pass;
     expect((await arrive(stranger)).status).toBe(404);
-    expect((await arrive(children[0].pass, `${code.slice(0, -1)}${code.endsWith('A') ? 'B' : 'A'}`)).body.code).toBe(
+    expect((await arrive(patients[0].pass, `${code.slice(0, -1)}${code.endsWith('A') ? 'B' : 'A'}`)).body.code).toBe(
       'gate_code_old',
     );
-    expect((await arrive(children[0].pass)).status).toBe(201);
+    expect((await arrive(patients[0].pass)).status).toBe(201);
 
     vi.setSystemTime(at(611));
     expect((await scan(code)).body.code).toBe('gate_code_old');
-    expect((await gate('POST', '/gate/arrive', { pass: children[0].pass })).body.code).toBe('gate_start_again');
+    expect((await gate('POST', '/gate/arrive', { pass: patients[0].pass })).body.code).toBe('gate_start_again');
     for (const wrong of ['1', '1.2.3', 'x'.repeat(40)]) expect((await scan(wrong)).body.code).toBe('gate_code_old');
   });
 
@@ -231,8 +231,8 @@ describe('phase 11: the entrance', () => {
 
   it('P11-06 follows one turn from the entrance to the end, without a name', async () => {
     const first = await make.waiting();
-    const { phone } = await child();
-    const { pass } = (await find(phone)).children[0];
+    const { phone } = await patient();
+    const { pass } = (await find(phone)).patients[0];
     const ticket = (await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId })).body;
     const visitor = clinic.visitor('10.11.0.3');
     const read = async () => (await visitor.get(`/turns/${ticket.key}`)).body;
@@ -254,8 +254,8 @@ describe('phase 11: the entrance', () => {
 
   it('P11-06 a link cannot be guessed from another one', async () => {
     const { visitId } = await make.waiting();
-    const { phone } = await child();
-    const { pass } = (await find(phone)).children[0];
+    const { phone } = await patient();
+    const { pass } = (await find(phone)).patients[0];
     const { key } = (await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId })).body;
     const mark = key.split('.')[1];
     for (const wrong of [`${visitId}.${mark}`, `${visitId}.`, `${visitId}`, `${visitId}.${'A'.repeat(22)}`])
@@ -264,8 +264,8 @@ describe('phase 11: the entrance', () => {
 
   it('P11-06 tells a family with a long wait until when they may step out', async () => {
     for (let one = 0; one < 9; one++) await make.waiting();
-    const { phone } = await child();
-    const { pass } = (await find(phone)).children[0];
+    const { phone } = await patient();
+    const { pass } = (await find(phone)).patients[0];
     const { turn, backBy } = (await gate('POST', '/gate/arrive', { pass, doctorId: make.doctorId })).body;
     expect(new Date(turn.from).getTime() - new Date(backBy).getTime()).toBe(15 * 60_000);
     expect(new Date(backBy).getTime()).toBeGreaterThan(at(620).getTime());

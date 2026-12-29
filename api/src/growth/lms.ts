@@ -25,7 +25,7 @@ export const zScore = ({ l, m, s }: Lms, value: number): number =>
 export const valueAt = ({ l, m, s }: Lms, z: number): number =>
   l === 0 ? m * Math.exp(s * z) : m * (1 + l * s * z) ** (1 / l);
 
-/** The share of children below a z-score, from 0 to 100 (Abramowitz and Stegun 26.2.17). */
+/** The share of patients below a z-score, from 0 to 100 (Abramowitz and Stegun 26.2.17). */
 export function percentile(z: number): number {
   const t = 1 / (1 + 0.2316419 * Math.abs(z));
   const tail =

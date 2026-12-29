@@ -9,7 +9,7 @@ import { DatabaseService, type Tx } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { VisitStatus } from '../generated/prisma/enums.js';
-import type { Archive, ChildInput, ChildSearch, ChildUpdate, HealthUpdate } from './families.schemas.js';
+import type { Archive, PatientInput, PatientSearch, PatientUpdate, HealthUpdate } from './families.schemas.js';
 import { GuardiansService } from './guardians.service.js';
 import { idsByName, phoneStart } from './search.js';
 
@@ -21,10 +21,10 @@ const summary = {
   sex: true,
   archivedAt: true,
   primaryGuardian: { select: { relationship: true, guardian: contact } },
-} as const satisfies Prisma.ChildSelect;
+} as const satisfies Prisma.PatientSelect;
 
 @Injectable()
-export class ChildrenService {
+export class PatientsService {
   constructor(
     private readonly config: AppConfig,
     private readonly database: DatabaseService,
@@ -33,9 +33,9 @@ export class ChildrenService {
     private readonly guardians: GuardiansService,
   ) {}
 
-  async search({ q, archived, before, size }: ChildSearch) {
+  async search({ q, archived, before, size }: PatientSearch) {
     const ids = q ? await this.idsMatching(q) : undefined;
-    return this.database.child.findMany({
+    return this.database.patient.findMany({
       where: { id: { in: ids, lt: before }, archivedAt: archived === 'true' ? { not: null } : null },
       select: summary,
       orderBy: { id: 'desc' },
@@ -43,7 +43,7 @@ export class ChildrenService {
     });
   }
 
-  /** Finds a file number, a phone, a child's name or a guardian's name. */
+  /** Finds a file number, a phone, a patient's name or a guardian's name. */
   private async idsMatching(q: string): Promise<number[]> {
     const typed = latinDigits(q);
     const phone = phoneStart(q, this.config.phoneCountry);
@@ -58,52 +58,52 @@ export class ChildrenService {
 
     // Each lookup has its own index. One condition over both tables would read every family.
     const [byName, guardianIds, first, second] = await Promise.all([
-      idsByName(this.database, 'children', q),
+      idsByName(this.database, 'patients', q),
       idsByName(this.database, 'guardians', q),
       byPhone('phone'),
       byPhone('secondPhone'),
     ]);
     const guardians = [...guardianIds, ...first.map(({ id }) => id), ...second.map(({ id }) => id)];
     const linked = guardians.length
-      ? await this.database.childGuardian.findMany({
+      ? await this.database.patientGuardian.findMany({
           where: { guardianId: { in: guardians } },
-          select: { childId: true },
+          select: { patientId: true },
           take: 200,
         })
       : [];
     const number = /^\d{1,9}$/.test(typed) ? [Number(typed)] : [];
-    return [...new Set([...number, ...byName, ...linked.map(({ childId }) => childId)])];
+    return [...new Set([...number, ...byName, ...linked.map(({ patientId }) => patientId)])];
   }
 
-  async create(actor: StaffActor, input: ChildInput) {
+  async create(actor: StaffActor, input: PatientInput) {
     const { guardian, evenIfRegistered, ...fields } = input;
     this.checkBirthDate(fields.birthDate);
     if (!evenIfRegistered) await this.warnIfRegistered(fields.fullName, fields.birthDate);
 
     return this.database.write(async (tx) => {
-      const child = await tx.child.create({ data: { ...fields, searchName: searchable(fields.fullName) } });
-      await this.audit.record(tx, actor, { action: 'created', type: 'Child', id: child.id, after: fields });
-      const guardianId = await this.guardians.link(tx, actor, child.id, guardian);
-      await tx.child.update({ where: { id: child.id }, data: { primaryGuardianId: guardianId } });
-      return { id: child.id };
+      const patient = await tx.patient.create({ data: { ...fields, searchName: searchable(fields.fullName) } });
+      await this.audit.record(tx, actor, { action: 'created', type: 'Patient', id: patient.id, after: fields });
+      const guardianId = await this.guardians.link(tx, actor, patient.id, guardian);
+      await tx.patient.update({ where: { id: patient.id }, data: { primaryGuardianId: guardianId } });
+      return { id: patient.id };
     });
   }
 
   /** Medical background is left out for anyone who may not see it. */
   async open(actor: StaffActor, id: number) {
-    const child = await this.database.child.findUnique({
+    const patient = await this.database.patient.findUnique({
       where: { id },
       include: {
         guardians: { include: { guardian: true }, orderBy: { guardianId: 'asc' } },
       },
     });
-    if (!child) throw notFound();
+    if (!patient) throw notFound();
     // One line per sitting is enough to know who looked.
     if ((await this.redis.set(`opened:${actor.id}:${id}`, 1, 'EX', 600, 'NX')) === 'OK') {
-      await this.audit.record(this.database, actor, { action: 'opened', type: 'Child', id });
+      await this.audit.record(this.database, actor, { action: 'opened', type: 'Patient', id });
     }
 
-    const { searchName: _, chronicConditions, currentMedicines, allergiesReviewedAt, guardians, ...rest } = child;
+    const { searchName: _, chronicConditions, currentMedicines, allergiesReviewedAt, guardians, ...rest } = patient;
     return {
       ...rest,
       guardians: guardians.map(({ guardian, relationship, canConsent }) => ({
@@ -115,13 +115,13 @@ export class ChildrenService {
         version: guardian.version,
         relationship,
         canConsent,
-        primary: guardian.id === child.primaryGuardianId,
+        primary: guardian.id === patient.primaryGuardianId,
       })),
       health: actor.can.has('allergy') ? { chronicConditions, currentMedicines, allergiesReviewedAt } : undefined,
     };
   }
 
-  async update(actor: StaffActor, id: number, { version, ...input }: ChildUpdate) {
+  async update(actor: StaffActor, id: number, { version, ...input }: PatientUpdate) {
     if (input.birthDate) this.checkBirthDate(input.birthDate);
     const data = { ...input, ...(input.fullName ? { searchName: searchable(input.fullName) } : {}) };
     return this.database.write((tx) => this.save(tx, actor, id, version, data, 'changed'));
@@ -134,7 +134,7 @@ export class ChildrenService {
   async archive(actor: StaffActor, id: number, { archived, version }: Archive) {
     return this.database.write(async (tx) => {
       const open: VisitStatus[] = ['REQUESTED', 'SCHEDULED', 'CHECKED_IN', 'WITH_DOCTOR'];
-      if (archived && (await tx.visit.count({ where: { childId: id, status: { in: open } } }))) {
+      if (archived && (await tx.visit.count({ where: { patientId: id, status: { in: open } } }))) {
         throw new Problem('has_open_visits', 409);
       }
       const data = { archivedAt: archived ? new Date() : null };
@@ -148,14 +148,14 @@ export class ChildrenService {
     actor: StaffActor,
     id: number,
     version: number,
-    data: Prisma.ChildUncheckedUpdateManyInput,
+    data: Prisma.PatientUncheckedUpdateManyInput,
     action: string,
   ) {
-    const before = await tx.child.findUnique({ where: { id } });
+    const before = await tx.patient.findUnique({ where: { id } });
     if (!before) throw notFound();
-    const saved = await tx.child.updateMany({ where: { id, version }, data: { ...data, version: { increment: 1 } } });
+    const saved = await tx.patient.updateMany({ where: { id, version }, data: { ...data, version: { increment: 1 } } });
     if (!saved.count) throw outdated();
-    await this.audit.record(tx, actor, { action, type: 'Child', id, before, after: data });
+    await this.audit.record(tx, actor, { action, type: 'Patient', id, before, after: data });
     return { version: version + 1 };
   }
 
@@ -168,10 +168,10 @@ export class ChildrenService {
     }
   }
 
-  /** Same birthday and same first name: probably the same child. */
+  /** Same birthday and same first name: probably the same patient. */
   private async warnIfRegistered(fullName: string, birthDate: Date): Promise<void> {
     const [first] = searchable(fullName).split(' ');
-    const matches = await this.database.child.findMany({
+    const matches = await this.database.patient.findMany({
       where: { birthDate, OR: [{ searchName: first }, { searchName: { startsWith: `${first} ` } }] },
       select: summary,
       take: 5,

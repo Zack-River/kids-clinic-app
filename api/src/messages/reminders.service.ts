@@ -38,12 +38,12 @@ export class RemindersService {
           lt: dayBounds(addDays(localDay(now, zone), 1), zone).to,
         },
       },
-      select: { id: true, childId: true, startsAt: true },
+      select: { id: true, patientId: true, startsAt: true },
     });
     return this.write(
       'visit_tomorrow',
-      visits.map(({ id, childId, startsAt }) => ({
-        childId,
+      visits.map(({ id, patientId, startsAt }) => ({
+        patientId,
         visitId: id,
         sendAt: momentAt(addDays(localDay(startsAt, zone), -1), visitHour, zone),
         // The time is part of the key, so a moved visit gets a new reminder.
@@ -63,45 +63,45 @@ export class RemindersService {
     });
     return this.write(
       'vaccine_due',
-      doses.map(({ childId, scheduleId, dueOn }) => ({
-        childId,
+      doses.map(({ patientId, scheduleId, dueOn }) => ({
+        patientId,
         scheduleId,
         sendAt: momentAt(addDays(dueOn, -vaccineNoticeDays), vaccineHour, zone),
-        dedupeKey: `vaccine:${childId}:${scheduleId}:${dueOn}`,
+        dedupeKey: `vaccine:${patientId}:${scheduleId}:${dueOn}`,
       })),
     );
   }
 
-  /** Only for a child with a guardian who agreed and has a phone. The primary guardian comes first. */
+  /** Only for a patient with a guardian who agreed and has a phone. The primary guardian comes first. */
   private async write(
     template: Template,
-    wanted: { childId: number; visitId?: number; scheduleId?: number; sendAt: Date; dedupeKey: string }[],
+    wanted: { patientId: number; visitId?: number; scheduleId?: number; sendAt: Date; dedupeKey: string }[],
   ): Promise<number> {
     if (!wanted.length) return 0;
     const consents = await this.database.consent.findMany({
       where: {
-        childId: { in: [...new Set(wanted.map(({ childId }) => childId))] },
+        patientId: { in: [...new Set(wanted.map(({ patientId }) => patientId))] },
         purpose: 'REMINDERS',
         withdrawnAt: null,
-        link: { guardian: { phone: { not: null }, archivedAt: null }, child: { archivedAt: null } },
+        link: { guardian: { phone: { not: null }, archivedAt: null }, patient: { archivedAt: null } },
       },
       select: {
         id: true,
-        childId: true,
+        patientId: true,
         guardianId: true,
-        link: { select: { child: { select: { primaryGuardianId: true } } } },
+        link: { select: { patient: { select: { primaryGuardianId: true } } } },
       },
       orderBy: { id: 'asc' },
     });
     const chosen = new Map<number, (typeof consents)[number]>();
     for (const consent of consents) {
-      const isPrimary = consent.link.child.primaryGuardianId === consent.guardianId;
-      if (isPrimary || !chosen.has(consent.childId)) chosen.set(consent.childId, consent);
+      const isPrimary = consent.link.patient.primaryGuardianId === consent.guardianId;
+      if (isPrimary || !chosen.has(consent.patientId)) chosen.set(consent.patientId, consent);
     }
 
     const now = new Date();
     const data = wanted.flatMap(({ sendAt, ...one }): Prisma.MessageCreateManyInput[] => {
-      const consent = chosen.get(one.childId);
+      const consent = chosen.get(one.patientId);
       if (!consent) return [];
       const at = sendAt > now ? sendAt : now;
       return [

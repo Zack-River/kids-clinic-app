@@ -7,7 +7,7 @@ const type = z.enum(['ROUTINE', 'FOLLOW_UP', 'EMERGENCY', 'VACCINATION']);
 const fee = z.number().min(0).max(100_000).multipleOf(0.01);
 
 export const Booking = z.object({
-  childId: id,
+  patientId: id,
   doctorId: id,
   type: type.default('ROUTINE'),
   startsAt: moment,
@@ -69,7 +69,7 @@ export const Absence = z
 export type Absence = z.infer<typeof Absence>;
 
 const measure = (min: number, max: number, step: number) => z.number().min(min).max(max).multipleOf(step).nullish();
-/** Wide limits: they catch a slipped decimal point, not an unusual child. */
+/** Wide limits: they catch a slipped decimal point, not an unusual patient. */
 export const MeasurementInput = z
   .object({
     weightKg: measure(0.3, 300, 0.01),

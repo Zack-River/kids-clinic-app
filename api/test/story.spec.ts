@@ -14,7 +14,7 @@ describe('the whole story', () => {
   let doctor: Client;
   let make: Make;
   let visitId: number;
-  let childId: number;
+  let patientId: number;
   let guardianId: number;
 
   beforeAll(async () => {
@@ -34,22 +34,22 @@ describe('the whole story', () => {
 
   it('phase 2: reception registers a family with its consent, and the nurse notes an allergy', async () => {
     const guardian = { relationship: 'MOTHER', person: { fullName: 'Story Mother', phone: '01011112222' } };
-    const child = { fullName: 'Story Child', birthDate: '2024-06-01', sex: 'FEMALE', guardian };
-    childId = (await reception.post('/children', child)).body.id;
-    guardianId = (await reception.get(`/children/${childId}`)).body.guardians[0].id;
+    const patient = { fullName: 'Story Patient', birthDate: '2024-06-01', sex: 'FEMALE', guardian };
+    patientId = (await reception.post('/patients', patient)).body.id;
+    guardianId = (await reception.get(`/patients/${patientId}`)).body.guardians[0].id;
     for (const purpose of ['CARE_RECORD', 'REMINDERS']) {
-      expect((await reception.post(`/children/${childId}/consents`, { guardianId, purpose })).status).toBe(201);
+      expect((await reception.post(`/patients/${patientId}/consents`, { guardianId, purpose })).status).toBe(201);
     }
     nurse = await clinic.as('NURSE');
     const { families } = (await nurse.get('/allergy-choices')).body;
-    await nurse.post(`/children/${childId}/allergies`, { substance: 'Penicillin', familyId: families[0].id });
-    expect((await owner.get(`/audit?type=Child&id=${childId}`)).body.length).toBeGreaterThan(4);
+    await nurse.post(`/patients/${patientId}/allergies`, { substance: 'Penicillin', familyId: families[0].id });
+    expect((await owner.get(`/audit?type=Patient&id=${patientId}`)).body.length).toBeGreaterThan(4);
   });
 
-  it('phase 3: the child arrives, is measured and is called', async () => {
+  it('phase 3: the patient arrives, is measured and is called', async () => {
     make = new Make(clinic, reception);
     await make.emptyRoom();
-    const visit = await reception.post('/visits/walk-in', { childId, doctorId: make.doctorId });
+    const visit = await reception.post('/visits/walk-in', { patientId, doctorId: make.doctorId });
     visitId = visit.body.id;
     expect(
       (await nurse.put(`/visits/${visitId}/measurement`, { weightKg: 12, heightCm: 86, temperatureC: 38.4 })).status,
@@ -81,7 +81,7 @@ describe('the whole story', () => {
     expect((await write({ medicineId: paracetamol, amountPerDose: 7.5 })).status).toBe(201);
     expect((await doctor.post(`/consultations/${note.body.id}/sign`, { version: 0 })).status).toBe(204);
     expect((await make.step(doctor, visitId, 'COMPLETED')).status).toBe(204);
-    expect((await reception.get(`/children/${childId}/history`)).status).toBe(403);
+    expect((await reception.get(`/patients/${patientId}/history`)).status).toBe(403);
   });
 
   it('phase 5: the nurse gives the missing vaccine and the weight shows on the chart', async () => {
@@ -89,11 +89,11 @@ describe('the whole story', () => {
       (await nurse.get(path)).body.find((one: { name: string }) => one.name === name);
     const mmr = await find('/stock', 'MMR');
     const next = async () =>
-      (await nurse.get(`/children/${childId}/vaccines`)).body.due.find(
+      (await nurse.get(`/patients/${patientId}/vaccines`)).body.due.find(
         (one: { vaccineId: number }) => one.vaccineId === mmr.id,
       );
     expect(await next()).toMatchObject({ doseNumber: 1, state: 'late' });
-    const given = await nurse.post(`/children/${childId}/vaccines`, {
+    const given = await nurse.post(`/patients/${patientId}/vaccines`, {
       batchId: mmr.batches[0].id,
       doseNumber: 1,
       visitId,
@@ -101,7 +101,7 @@ describe('the whole story', () => {
     expect(given.status).toBe(201);
     expect(await next()).toMatchObject({ doseNumber: 2, state: 'later' });
     expect((await find('/stock', 'MMR')).usable).toBe(mmr.usable - 1);
-    const { charts } = (await doctor.get(`/children/${childId}/growth`)).body;
+    const { charts } = (await doctor.get(`/patients/${patientId}/growth`)).body;
     expect(charts[0].points).toMatchObject([{ visitId, value: 12 }]);
   });
 
@@ -125,13 +125,13 @@ describe('the whole story', () => {
     const { code } = (await reception.post(`/guardians/${guardianId}/portal-code`)).body;
     const mother = clinic.visitor('10.9.0.2');
     expect((await mother.post('/portal/sign-in', { phone: '01011112222', code })).status).toBe(204);
-    const page = (await mother.get(`/portal/children/${childId}`)).body;
+    const page = (await mother.get(`/portal/patients/${patientId}`)).body;
     expect(page.visits).toMatchObject([{ id: visitId, status: 'COMPLETED' }]);
     expect(page.vaccines.given).toMatchObject([{ vaccine: 'MMR', doseNumber: 1 }]);
     expect(page.reminders.consent).toBeTruthy();
     const [startsAt] = await make.freeTimes(make.day(2));
-    const asked = await mother.post('/portal/visits', { childId, doctorId: make.doctorId, startsAt });
+    const asked = await mother.post('/portal/visits', { patientId, doctorId: make.doctorId, startsAt });
     expect((await make.step(reception, asked.body.id, 'SCHEDULED')).status).toBe(204);
-    expect((await mother.get(`/children/${childId}`)).status).toBe(403);
+    expect((await mother.get(`/patients/${patientId}`)).status).toBe(403);
   });
 });

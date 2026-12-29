@@ -13,7 +13,7 @@ export interface DayToPlan {
 
 /** What a plan costs, in minutes of a family's time. */
 const costs = {
-  /** A minute the doctor sits without a child. */
+  /** A minute the doctor sits without a patient. */
   idle: 0.5,
   /** A minute past closing time, for the whole team. */
   overtime: 1.5,
@@ -48,7 +48,7 @@ function outcomeOf(days: Days, draws: Draws, day: DayToPlan, times: number[]): O
   return { waiting, overtime, cost: waiting + costs.idle * meanOf(days.idle) + costs.overtime * overtime + calls };
 }
 
-/** Moves one child later and pushes the ones after, only as far as they must go. */
+/** Moves one patient later and pushes the ones after, only as far as they must go. */
 function shifted(day: DayToPlan, order: number[], times: number[], place: number, by: number): number[] | undefined {
   const next = [...times];
   next[order[place]] += by;
@@ -90,7 +90,7 @@ export function replan(day: DayToPlan, lengths: Lengths, arrivals: Arrivals, see
     for (let place = 0; place < order.length; place++) {
       if (day.people[order[place]].at < notice) continue;
       for (const by of [-10, -grid, grid, 10, 15, 20, 30, 45]) {
-        // Never before the time the family has, and never into the child before.
+        // Never before the time the family has, and never into the patient before.
         const time = times[order[place]] + by;
         if (time < now[order[place]]) continue;
         if (by < 0 && place && time < times[order[place - 1]] + day.slotMinutes) continue;
@@ -124,7 +124,7 @@ export function replan(day: DayToPlan, lengths: Lengths, arrivals: Arrivals, see
 
 export interface Fit {
   at: number;
-  /** What the extra child would wait. */
+  /** What the extra patient would wait. */
   ownWait: number;
   /** Minutes it adds to the waiting of all the others together. */
   addedWait: number;
@@ -132,13 +132,13 @@ export interface Fit {
   lateChance: number;
 }
 
-/** What one more child at each of these times would mean for everyone, best first. */
+/** What one more patient at each of these times would mean for everyone, best first. */
 export function fits(day: DayToPlan, times: number[], lengths: Lengths, arrivals: Arrivals, seed = 1): Fit[] {
   const extra: Person = { id: -1, type: 'ROUTINE', state: 'coming', at: 0, miss: 0 };
   const people = [...day.people, extra];
   const last = people.length - 1;
   const draws = drawDays(people, day.doctorId, lengths, arrivals, 300, randomFrom(seed));
-  // The same days, but the extra child never comes.
+  // The same days, but the extra patient never comes.
   const without = { ...draws, arrival: draws.arrival.map((by, cell) => (cell % people.length === last ? NaN : by)) };
   const booked = people.map(({ at }) => at);
   const usual = playDays(people, without, day.opens, booked);

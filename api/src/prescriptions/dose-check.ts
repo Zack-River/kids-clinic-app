@@ -115,7 +115,7 @@ export function checkItems(facts: {
       continue;
     }
 
-    // The same ingredient in two medicines is one dose for the child.
+    // The same ingredient in two medicines is one dose for the patient.
     const mgDay = doses
       .filter((dose) => dose.ingredient.id === ingredient.id && sharesTotal(dose.route, route))
       .reduce((total, dose) => total + dose.mgDay, 0);
@@ -131,7 +131,7 @@ export function checkItems(facts: {
     if (mgKgDay > rule.maxMgKgDay + slack) {
       findings.push({ ...about, code: 'over_dose', value: round(mgKgDay), limit: rule.maxMgKgDay });
     } else if (mgKgDay < rule.minMgKgDay - slack && mgDay < rule.maxMgDay - slack) {
-      // A heavy child on the daily limit is below the mg/kg range on purpose.
+      // A heavy patient on the daily limit is below the mg/kg range on purpose.
       findings.push({ ...about, code: 'under_dose', value: round(mgKgDay), limit: rule.minMgKgDay });
     }
   }

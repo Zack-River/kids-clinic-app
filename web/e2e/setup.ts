@@ -20,7 +20,7 @@ export default async function setup(config: FullConfig): Promise<void> {
   );
 
   // A parent has no password: reception reads a code out, and it works once.
-  const family = await (await must(await desk.get('/api/children/1'))).json();
+  const family = await (await must(await desk.get('/api/patients/1'))).json();
   const { id, phone } = family.guardians[0];
   const { code } = await (await must(await desk.post(`/api/guardians/${id}/portal-code`))).json();
   const parent = await visitor();

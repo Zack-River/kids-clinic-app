@@ -4,7 +4,7 @@ import { useText } from '../lib/language.tsx';
 import type { Finding, Medicine, Prescription } from '../lib/types.ts';
 import { Badge, Button, ButtonLink, Card, Loaded, Notice } from '../ui/basics.tsx';
 import { Check, Field, Form, Pick, ReasonButton } from '../ui/form.tsx';
-import type { Allergies } from './child-health.tsx';
+import type { Allergies } from './patient-health.tsx';
 
 export interface Item {
   medicineId?: number;
@@ -20,7 +20,15 @@ interface Checked {
   findings: Finding[];
 }
 
-export function Prescriptions({ noteId, childId, mayWrite }: { noteId: number; childId: number; mayWrite: boolean }) {
+export function Prescriptions({
+  noteId,
+  patientId,
+  mayWrite,
+}: {
+  noteId: number;
+  patientId: number;
+  mayWrite: boolean;
+}) {
   const { t, day, time, number } = useText();
   const send = useSend();
   const [writing, setWriting] = useState(false);
@@ -37,7 +45,7 @@ export function Prescriptions({ noteId, childId, mayWrite }: { noteId: number; c
         )
       }
     >
-      {writing && <Writer noteId={noteId} childId={childId} onClose={() => setWriting(false)} />}
+      {writing && <Writer noteId={noteId} patientId={patientId} onClose={() => setWriting(false)} />}
       <Loaded from={list}>
         {(rows) =>
           rows.length === 0 && !writing ? (
@@ -104,11 +112,11 @@ export function Prescriptions({ noteId, childId, mayWrite }: { noteId: number; c
   );
 }
 
-function Writer({ noteId, childId, onClose }: { noteId: number; childId: number; onClose: () => void }) {
+function Writer({ noteId, patientId, onClose }: { noteId: number; patientId: number; onClose: () => void }) {
   const { t, number } = useText();
   const send = useSend();
   const { data: medicines = [] } = useRead<Medicine[]>('/medicines');
-  const { data: allergies } = useRead<Allergies>(`/children/${childId}/allergies`);
+  const { data: allergies } = useRead<Allergies>(`/patients/${patientId}/allergies`);
   const { data: templates = [] } = useRead<{ id: number; name: string }[]>('/templates');
   const [lines, setLines] = useState<{ key: number; start: Item }[]>([{ key: 0, start: {} }]);
   const [checked, setChecked] = useState<Checked | null>(null);

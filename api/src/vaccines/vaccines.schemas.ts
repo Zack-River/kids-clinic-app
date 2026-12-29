@@ -55,7 +55,7 @@ export const Void = z.object({ reason: text(255), version });
 export type Void = z.infer<typeof Void>;
 
 export const LateFilter = z.object({
-  /** Older children are left out unless asked for. */
+  /** Older patients are left out unless asked for. */
   underYears: z.coerce.number().int().min(1).max(18).default(6),
   vaccineId: queryId.optional(),
   page: z.coerce.number().int().min(0).max(1000).default(0),

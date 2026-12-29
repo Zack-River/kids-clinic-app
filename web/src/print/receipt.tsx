@@ -2,13 +2,13 @@ import { useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
-import type { ChildLine, Payment, Person } from '../lib/types.ts';
+import type { PatientLine, Payment, Person } from '../lib/types.ts';
 import { Loaded } from '../ui/basics.tsx';
 import { Sheet } from './sheet.tsx';
 
 interface Receipt extends Payment {
   paidSoFar: number;
-  visit: { id: number; startsAt: string; fee: number; child: ChildLine; doctor: Person };
+  visit: { id: number; startsAt: string; fee: number; patient: PatientLine; doctor: Person };
 }
 
 export function PrintReceipt() {
@@ -23,9 +23,9 @@ export function PrintReceipt() {
             <dd>
               {day(row.paidAt)} {time(row.paidAt)}
             </dd>
-            <dt>{t('child')}</dt>
+            <dt>{t('patient')}</dt>
             <dd>
-              {row.visit.child.fullName} ({row.visit.child.id})
+              {row.visit.patient.fullName} ({row.visit.patient.id})
             </dd>
             <dt>{t('doctor')}</dt>
             <dd>{doctorName(row.visit.doctor)}</dd>

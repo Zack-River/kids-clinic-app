@@ -4,7 +4,7 @@ import { day, id, optionalText, paging, text, version } from '../common/input.js
 export const relationship = z.enum(['MOTHER', 'FATHER', 'GRANDPARENT', 'OTHER']);
 const phone = z.string().trim().min(5).max(30);
 
-const childFields = {
+const patientFields = {
   fullName: text(150),
   birthDate: day,
   sex: z.enum(['MALE', 'FEMALE']),
@@ -28,11 +28,11 @@ const guardian = z
   })
   .refine((value) => Boolean(value.guardianId) !== Boolean(value.person), { message: 'choose_one', path: ['person'] });
 
-export const ChildInput = z.object({ ...childFields, guardian, evenIfRegistered: z.boolean().default(false) });
-export type ChildInput = z.infer<typeof ChildInput>;
+export const PatientInput = z.object({ ...patientFields, guardian, evenIfRegistered: z.boolean().default(false) });
+export type PatientInput = z.infer<typeof PatientInput>;
 
-export const ChildUpdate = z.object(childFields).partial().extend({ version });
-export type ChildUpdate = z.infer<typeof ChildUpdate>;
+export const PatientUpdate = z.object(patientFields).partial().extend({ version });
+export type PatientUpdate = z.infer<typeof PatientUpdate>;
 
 export const HealthUpdate = z.object({
   chronicConditions: optionalText(2000),
@@ -63,12 +63,12 @@ export const ConsentInput = z.object({
 });
 export type ConsentInput = z.infer<typeof ConsentInput>;
 
-export const ChildSearch = z.object({
+export const PatientSearch = z.object({
   q: z.string().trim().max(100).default(''),
   archived: z.enum(['true', 'false']).default('false'),
   ...paging,
 });
-export type ChildSearch = z.infer<typeof ChildSearch>;
+export type PatientSearch = z.infer<typeof PatientSearch>;
 
 export const GuardianSearch = z.object({ q: z.string().trim().min(2).max(100) });
 export type GuardianSearch = z.infer<typeof GuardianSearch>;

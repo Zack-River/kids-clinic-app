@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 
 const areas = {
   'Staff, settings and the change log': ['User', 'DoctorHour', 'DoctorAbsence', 'Setting', 'AuditLog'],
-  Families: ['Guardian', 'Child', 'ChildGuardian', 'Consent', 'Attachment'],
+  Families: ['Guardian', 'Patient', 'PatientGuardian', 'Consent', 'Attachment'],
   'Visits and money': ['Visit', 'QueueDay', 'Measurement', 'Payment', 'LedgerEntry'],
   'Medical notes': ['Consultation', 'ConsultationAddendum', 'Diagnosis', 'Allergy'],
   'Medicines and prescriptions': [
@@ -81,7 +81,7 @@ ${Object.entries(areas).map(([title, names]) => `## ${title}\n\n${draw(names)}`)
 
 ## Frequent queries and their indexes
 
-Tested on every run in P0-09, and with 100,000 children in P9-05.
+Tested on every run in P0-09, and with 100,000 patients in P9-05.
 
 | Query | Index |
 | --- | --- |

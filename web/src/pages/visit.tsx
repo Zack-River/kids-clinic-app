@@ -8,8 +8,8 @@ import type { Balance, Consultation, Measurement, Visit } from '../lib/types.ts'
 import { Badge, ButtonLink, Card, Loaded, Notice, Page, StatusBadge, Table } from '../ui/basics.tsx';
 import { Area, DialogButton, Field, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
 import { Face } from '../ui/face.tsx';
-import { NoteText } from './child-history.tsx';
-import type { Allergies } from './child-health.tsx';
+import { NoteText } from './patient-history.tsx';
+import type { Allergies } from './patient-health.tsx';
 import { Prescriptions } from './prescriptions.tsx';
 import { useLiveVisits } from './queue.tsx';
 import { VisitSteps } from './steps.tsx';
@@ -26,11 +26,11 @@ export function VisitPage() {
         const isHere = ['CHECKED_IN', 'WITH_DOCTOR', 'COMPLETED'].includes(found.status);
         return (
           <Page
-            title={found.child.fullName}
-            face={<Face name={found.child.fullName} id={found.child.id} big />}
+            title={found.patient.fullName}
+            face={<Face name={found.patient.fullName} id={found.patient.id} big />}
             note={
               <>
-                {age(found.child.birthDate)} · {code('type', found.type)} · <bdi>{doctorName(found.doctor)}</bdi> ·{' '}
+                {age(found.patient.birthDate)} · {code('type', found.type)} · <bdi>{doctorName(found.doctor)}</bdi> ·{' '}
                 <bdi>
                   {day(found.startsAt)} {time(found.startsAt)}
                 </bdi>{' '}
@@ -40,11 +40,11 @@ export function VisitPage() {
             actions={<VisitSteps visit={found} />}
           >
             <p className="row">
-              <Link to={`/children/${found.child.id}`}>{t('child.file')}</Link>
+              <Link to={`/patients/${found.patient.id}`}>{t('patient.file')}</Link>
               {found.queueNumber && <span className="turn">{found.queueNumber}</span>}
               {found.note && <span className="muted">{found.note}</span>}
             </p>
-            {can('allergy') && <AllergyLine childId={found.child.id} />}
+            {can('allergy') && <AllergyLine patientId={found.patient.id} />}
             {can('measure') && isHere && <Measure visitId={found.id} />}
             {can('medical') && ['WITH_DOCTOR', 'COMPLETED'].includes(found.status) && <Note visit={found} />}
             {can('money.take') && !['REQUESTED', 'CANCELLED', 'NO_SHOW'].includes(found.status) && (
@@ -58,9 +58,9 @@ export function VisitPage() {
 }
 
 /** Always in sight while someone measures or prescribes. */
-function AllergyLine({ childId }: { childId: number }) {
+function AllergyLine({ patientId }: { patientId: number }) {
   const { t, code } = useText();
-  const { data } = useRead<Allergies>(`/children/${childId}/allergies`);
+  const { data } = useRead<Allergies>(`/patients/${patientId}/allergies`);
   if (!data) return null;
   const active = data.allergies.filter(({ endedAt }) => !endedAt);
   if (active.length) {
@@ -74,7 +74,7 @@ function AllergyLine({ childId }: { childId: number }) {
   if (data.reviewedAt) return <Notice tone="good">{t('allergy.none')}</Notice>;
   return (
     <Notice tone="warn">
-      {t('allergy.never')} <Link to={`/children/${childId}/health`}>{t('allergy.ask')}</Link>
+      {t('allergy.never')} <Link to={`/patients/${patientId}/health`}>{t('allergy.ask')}</Link>
     </Notice>
   );
 }
@@ -214,7 +214,7 @@ function Note({ visit }: { visit: Visit }) {
               )}
             </Card>
             {note ? (
-              <Prescriptions noteId={note.id} childId={visit.child.id} mayWrite={note.doctor.id === me.id} />
+              <Prescriptions noteId={note.id} patientId={visit.patient.id} mayWrite={note.doctor.id === me.id} />
             ) : (
               <p className="muted">{t('prescription.after-note')}</p>
             )}

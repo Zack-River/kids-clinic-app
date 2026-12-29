@@ -4,7 +4,7 @@ import { open, ready } from './clinic.ts';
 /** One visit, from the parent's request to the owner's numbers. Each person has their own browser. */
 test.describe.configure({ mode: 'serial' });
 test.describe('the story of a visit', () => {
-  const child = 'ياسين أحمد محمود';
+  const patient = 'ياسين أحمد محمود';
   let parent: Page, desk: Page, nurse: Page, doctor: Page, owner: Page, wall: Page;
   let visit = '';
   const finished = async () => Number(await owner.locator('dt:text-is("Finished") + dd').innerText());
@@ -25,7 +25,7 @@ test.describe('the story of a visit', () => {
 
   test('P8-03 a parent asks for a visit and reception confirms it', async () => {
     await ready(parent, '/parent');
-    await parent.getByRole('link', { name: child }).click();
+    await parent.getByRole('link', { name: patient }).click();
     await parent.getByRole('button', { name: 'Ask for a visit' }).click();
     const form = parent.getByRole('dialog');
     await form.getByLabel('Doctor').selectOption({ label: 'د. ليلى منصور' });
@@ -42,21 +42,21 @@ test.describe('the story of a visit', () => {
   });
 
   test('P8-04 the waiting-room screen shows an arrival without a refresh', async () => {
-    const line = desk.getByRole('row').filter({ hasText: child });
+    const line = desk.getByRole('row').filter({ hasText: patient });
     visit = (await line.getByRole('link').getAttribute('href'))!;
     await line.getByRole('button', { name: 'Arrived' }).click();
     const turn = await line.locator('.turn').innerText();
     await expect(wall.locator('.waiting b').filter({ hasText: new RegExp(`^${turn}$`) })).toHaveCount(1);
-    await expect(wall.locator('body')).not.toContainText(child);
+    await expect(wall.locator('body')).not.toContainText(patient);
 
     await ready(doctor, '/today');
-    // The doctor finishes with the child who is inside, then calls the next one.
+    // The doctor finishes with the patient who is inside, then calls the next one.
     await doctor
       .getByRole('row')
       .filter({ hasText: 'With the doctor' })
       .getByRole('button', { name: 'Finish' })
       .click();
-    await doctor.getByRole('row').filter({ hasText: child }).getByRole('button', { name: 'Call in' }).click();
+    await doctor.getByRole('row').filter({ hasText: patient }).getByRole('button', { name: 'Call in' }).click();
     await expect(wall.locator('.now b')).toHaveText(turn);
   });
 
@@ -160,10 +160,10 @@ test.describe('the story of a visit', () => {
     await expect(desk.getByText('Paid in full')).toBeVisible();
     await desk.getByRole('link', { name: 'Receipt' }).click();
     await expect(desk.locator('h1')).toHaveText(/^Receipt \d+$/);
-    await expect(desk.locator('.sheet')).toContainText(child);
+    await expect(desk.locator('.sheet')).toContainText(patient);
 
     await ready(owner, '/dashboard');
-    // The child who was inside before, and this one.
+    // The patient who was inside before, and this one.
     expect(await finished()).toBe(before + 2);
   });
 });

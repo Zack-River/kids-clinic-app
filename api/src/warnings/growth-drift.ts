@@ -21,7 +21,7 @@ export const oneCurve = 0.67;
 const outer = 1.88;
 const window = 400;
 const least = { points: 3, days: 60 };
-/** What a scale, clothes and a moving child add to one measurement, in z. */
+/** What a scale, clothes and a moving patient add to one measurement, in z. */
 const noise = 0.18;
 
 const median = (values: number[]): number => {
@@ -31,7 +31,7 @@ const median = (values: number[]): number => {
 };
 
 /**
- * Tells whether a child leaves their own curve. The line is the median of the slopes between
+ * Tells whether a patient leaves their own curve. The line is the median of the slopes between
  * every two points (Theil and Sen), so one wrong weight cannot make it or hide it. The change
  * counts when it is a whole curve, and more than the measuring itself could explain.
  */

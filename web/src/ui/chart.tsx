@@ -38,7 +38,7 @@ function ticks(from: number, to: number, about = 6): number[] {
   return list;
 }
 
-/** The child's points over the reference curves. Time runs left to right in both languages, as on paper charts. */
+/** The patient's points over the reference curves. Time runs left to right in both languages, as on paper charts. */
 export function GrowthChart({ chart }: { chart: Data }) {
   const { t, code, number, day } = useText();
   const id = useId();

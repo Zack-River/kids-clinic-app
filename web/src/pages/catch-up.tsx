@@ -15,9 +15,9 @@ interface CatchUp {
 const shown = 4;
 
 /** Every missing dose in the fewest visits, with the reason for each day. */
-export function CatchUpPlan({ childId }: { childId: number }) {
+export function CatchUpPlan({ patientId }: { patientId: number }) {
   const { t, code, day, today } = useText();
-  const plan = useRead<CatchUp>(`/children/${childId}/vaccines/plan`);
+  const plan = useRead<CatchUp>(`/patients/${patientId}/vaccines/plan`);
   const [all, setAll] = useState(false);
   return (
     <Loaded from={plan}>

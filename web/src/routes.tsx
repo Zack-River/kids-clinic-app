@@ -4,15 +4,15 @@ import { Allowed, StaffOnly, useCan } from './lib/session.tsx';
 import type { Permission } from './lib/types.ts';
 import { AccountPage } from './pages/account.tsx';
 import { AuditPage } from './pages/audit.tsx';
-import { ChildPage } from './pages/child.tsx';
-import { ChildFiles } from './pages/child-files.tsx';
-import { ChildGrowth } from './pages/child-growth.tsx';
-import { ChildHealth } from './pages/child-health.tsx';
-import { ChildHistory } from './pages/child-history.tsx';
-import { ChildOverview } from './pages/child-overview.tsx';
-import { ChildVaccines } from './pages/child-vaccines.tsx';
-import { ChildVisits } from './pages/child-visits.tsx';
-import { ChildrenPage } from './pages/children.tsx';
+import { PatientPage } from './pages/patient.tsx';
+import { PatientFiles } from './pages/patient-files.tsx';
+import { PatientGrowth } from './pages/patient-growth.tsx';
+import { PatientHealth } from './pages/patient-health.tsx';
+import { PatientHistory } from './pages/patient-history.tsx';
+import { PatientOverview } from './pages/patient-overview.tsx';
+import { PatientVaccines } from './pages/patient-vaccines.tsx';
+import { PatientVisits } from './pages/patient-visits.tsx';
+import { PatientsPage } from './pages/patients.tsx';
 import { DashboardPage } from './pages/dashboard.tsx';
 import { GatePage } from './pages/gate.tsx';
 import { MedicinesPage } from './pages/medicines.tsx';
@@ -30,7 +30,7 @@ import { VisitPage } from './pages/visit.tsx';
 import { WarningsPage } from './pages/warnings.tsx';
 import { PlayPage } from './play/page.tsx';
 import { ParentArrive } from './portal/arrive.tsx';
-import { ParentChildPage } from './portal/child.tsx';
+import { ParentPatientPage } from './portal/patient.tsx';
 import { ParentHome } from './portal/home.tsx';
 import { ParentShell } from './portal/shell.tsx';
 import { ParentSignIn } from './portal/sign-in.tsx';
@@ -56,7 +56,7 @@ export const router = createBrowserRouter([
     element: <ParentShell />,
     children: [
       { index: true, element: <ParentHome /> },
-      { path: 'children/:id', element: <ParentChildPage /> },
+      { path: 'patients/:id', element: <ParentPatientPage /> },
       { path: 'arrive/:code', element: <ParentArrive /> },
     ],
   },
@@ -84,18 +84,18 @@ export const router = createBrowserRouter([
       { path: 'dashboard/:tab?', element: only('report.read', <DashboardPage />) },
       { path: 'today', element: only('visit.read', <TodayPage />) },
       { path: 'visits/:id', element: only('visit.read', <VisitPage />) },
-      { path: 'children', element: only('family.read', <ChildrenPage />) },
+      { path: 'patients', element: only('family.read', <PatientsPage />) },
       {
-        path: 'children/:id',
-        element: only('family.read', <ChildPage />),
+        path: 'patients/:id',
+        element: only('family.read', <PatientPage />),
         children: [
-          { index: true, element: <ChildOverview /> },
-          { path: 'visits', element: <ChildVisits /> },
-          { path: 'health', element: only('allergy', <ChildHealth />) },
-          { path: 'vaccines', element: only('vaccine.read', <ChildVaccines />) },
-          { path: 'growth', element: only('measure', <ChildGrowth />) },
-          { path: 'history', element: only('medical', <ChildHistory />) },
-          { path: 'files', element: <ChildFiles /> },
+          { index: true, element: <PatientOverview /> },
+          { path: 'visits', element: <PatientVisits /> },
+          { path: 'health', element: only('allergy', <PatientHealth />) },
+          { path: 'vaccines', element: only('vaccine.read', <PatientVaccines />) },
+          { path: 'growth', element: only('measure', <PatientGrowth />) },
+          { path: 'history', element: only('medical', <PatientHistory />) },
+          { path: 'files', element: <PatientFiles /> },
         ],
       },
       { path: 'vaccines/:tab?', element: only('vaccine.read', <VaccinesPage />) },

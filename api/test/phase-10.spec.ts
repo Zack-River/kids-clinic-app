@@ -55,10 +55,10 @@ describe('phase 10: a clinic that thinks ahead', () => {
 
   let numbers = 200;
   const visit = async (minute: number, over: Partial<Prisma.VisitUncheckedCreateInput> = {}) => {
-    const child = await make.child();
+    const patient = await make.patient();
     const row = await clinic.database.visit.create({
       data: {
-        childId: child.id,
+        patientId: patient.id,
         doctorId: make.doctorId,
         createdById: 5,
         startsAt: at(minute),
@@ -67,7 +67,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
         ...over,
       },
     });
-    return { ...child, visitId: row.id };
+    return { ...patient, visitId: row.id };
   };
   const waiting = (minute: number, over = {}) =>
     visit(minute, {
@@ -99,7 +99,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
     expect(Date.parse(mine.closesAt)).toBe(at(900).getTime());
   });
 
-  it('P10-08 a parent sees the turn of their own children only', async () => {
+  it('P10-08 a parent sees the turn of their own patients only', async () => {
     const own = await waiting(570);
     await waiting(575);
     const { phone } = await clinic.database.guardian.findUniqueOrThrow({ where: { id: own.guardianId } });
@@ -158,7 +158,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
     expect((await nurse.post('/visits/move-all', { moves: [move(one.visitId, at(800))] })).status).toBe(403);
   });
 
-  it('P10-07 the best times come first, and one extra child fits beside a taken time', async () => {
+  it('P10-07 the best times come first, and one extra patient fits beside a taken time', async () => {
     for (const minute of [660, 675, 690]) await visit(minute);
     const { times, now } = (await desk.get(`/day/fits?doctorId=${make.doctorId}&day=${today}`)).body;
     expect(now.ownWait).toBeLessThan(5);
@@ -168,8 +168,8 @@ describe('phase 10: a clinic that thinks ahead', () => {
     expect(taken.addedWait).toBeGreaterThan(times[0].addedWait);
 
     const book = async (isExtra?: boolean) => {
-      const childId = (await make.child()).id;
-      return desk.post('/visits', { childId, doctorId: make.doctorId, startsAt: at(675).toISOString(), isExtra });
+      const patientId = (await make.patient()).id;
+      return desk.post('/visits', { patientId, doctorId: make.doctorId, startsAt: at(675).toISOString(), isExtra });
     };
     expect((await book()).body.code).toBe('time_taken');
     expect((await book(true)).status).toBe(201);
@@ -197,7 +197,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
     return id as number;
   };
 
-  it('P10-10 plans a late child around ages, gaps, live vaccines and closed days', async () => {
+  it('P10-10 plans a late patient around ages, gaps, live vaccines and closed days', async () => {
     await clinic.database.vaccine.updateMany({ data: { isActive: false } });
     const dead = await vaccine('Plan inactivated', false, [
       { dueAgeDays: 60, minAgeDays: 60 },
@@ -205,8 +205,8 @@ describe('phase 10: a clinic that thinks ahead', () => {
     ]);
     const live = await vaccine('Plan live', true, [{ dueAgeDays: 90, minAgeDays: 90 }]);
     const other = await vaccine('Plan live before', true, [{ dueAgeDays: 10, minAgeDays: 10 }]);
-    const child = await make.child({ birthDate: addDays(today, -400) });
-    await nurse.post(`/children/${child.id}/vaccines/elsewhere`, {
+    const patient = await make.patient({ birthDate: addDays(today, -400) });
+    await nurse.post(`/patients/${patient.id}/vaccines/elsewhere`, {
       vaccineId: other,
       doseNumber: 1,
       givenOn: addDays(today, -10),
@@ -214,7 +214,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
     await nurse.post('/stock', { vaccineId: live, batchNumber: 'P-1', expiresOn: addDays(today, 15), count: 5 });
     await nurse.post('/stock', { vaccineId: live, batchNumber: 'P-2', expiresOn: addDays(today, 90), count: 5 });
 
-    const plan = (await nurse.get(`/children/${child.id}/vaccines/plan`)).body;
+    const plan = (await nurse.get(`/patients/${patient.id}/vaccines/plan`)).body;
     const seen = plan.visits.map(({ on, doses }: { on: string; doses: { vaccineId: number; batch: string }[] }) => [
       on,
       doses.map(({ vaccineId, batch }) => [vaccineId, batch]),
@@ -229,7 +229,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
     expect(rest.find(({ vaccineId }: { vaccineId: number }) => vaccineId === live)).toMatchObject({ batch: 'P-2' });
 
     const [batch] = await clinic.database.vaccineBatch.findMany({ where: { vaccineId: live } });
-    const early = await nurse.post(`/children/${child.id}/vaccines`, { batchId: batch.id, doseNumber: 1 });
+    const early = await nurse.post(`/patients/${patient.id}/vaccines`, { batchId: batch.id, doseNumber: 1 });
     expect(early.body).toMatchObject({ code: 'live_too_close', details: { from: addDays(today, 18) } });
     await clinic.database.vaccine.updateMany({ data: { isActive: true } });
   });
@@ -243,22 +243,22 @@ describe('phase 10: a clinic that thinks ahead', () => {
       await nurse.post('/stock', { vaccineId: two, batchNumber: 'L', expiresOn: addDays(today, 90), count: 9 })
     ).body.id;
     const after = async (days: number) => {
-      const child = await make.child({ birthDate: addDays(today, -400) });
+      const patient = await make.patient({ birthDate: addDays(today, -400) });
       const givenOn = addDays(today, -days);
-      await nurse.post(`/children/${child.id}/vaccines/elsewhere`, { vaccineId: one, doseNumber: 1, givenOn });
-      return (await nurse.post(`/children/${child.id}/vaccines`, { batchId: batch, doseNumber: 1 })).status;
+      await nurse.post(`/patients/${patient.id}/vaccines/elsewhere`, { vaccineId: one, doseNumber: 1, givenOn });
+      return (await nurse.post(`/patients/${patient.id}/vaccines`, { batchId: batch, doseNumber: 1 })).status;
     };
     expect([await after(0), await after(1), await after(27), await after(28)]).toEqual([201, 409, 409, 201]);
   });
 
-  it('P10-12 a child who leaves the growth curve is on the list', async () => {
-    const child = await make.child({ birthDate: addDays(today, -900) });
+  it('P10-12 a patient who leaves the growth curve is on the list', async () => {
+    const patient = await make.patient({ birthDate: addDays(today, -900) });
     const weights = [12.8, 12.6, 12.3, 12, 11.6];
     for (const [index, weightKg] of weights.entries()) {
       const startsAt = momentAt(addDays(today, -240 + index * 55), 700, zone());
       await clinic.database.visit.create({
         data: {
-          childId: child.id,
+          patientId: patient.id,
           doctorId: make.doctorId,
           createdById: 5,
           status: 'COMPLETED',
@@ -270,7 +270,7 @@ describe('phase 10: a clinic that thinks ahead', () => {
       });
     }
     const found = (await nurse.get('/warnings/growth')).body;
-    const mine = found.find((one: { child: { id: number } }) => one.child.id === child.id);
+    const mine = found.find((one: { patient: { id: number } }) => one.patient.id === patient.id);
     expect(mine).toMatchObject({ indicator: 'WEIGHT_FOR_AGE', isFall: true, points: 5 });
     expect(mine.from).toBeGreaterThan(mine.to + 20);
   });
@@ -278,10 +278,10 @@ describe('phase 10: a clinic that thinks ahead', () => {
   it('P10-13 a rise in one illness is found, however it was typed', async () => {
     const write = async (label: string, daysAgo: number) => {
       const startsAt = momentAt(addDays(today, -daysAgo), 700, zone());
-      const child = await clinic.database.child.findFirstOrThrow();
+      const patient = await clinic.database.patient.findFirstOrThrow();
       await clinic.database.visit.create({
         data: {
-          childId: child.id,
+          patientId: patient.id,
           doctorId: make.doctorId,
           createdById: 5,
           status: 'COMPLETED',
@@ -303,14 +303,14 @@ describe('phase 10: a clinic that thinks ahead', () => {
 
   it('P10-14 the vaccines that will run short come first', async () => {
     const id = await vaccine('Short vaccine', false, [{ dueAgeDays: 100, minAgeDays: 100 }]);
-    for (let index = 0; index < 12; index++) await make.child({ birthDate: addDays(today, -95 + index) });
+    for (let index = 0; index < 12; index++) await make.patient({ birthDate: addDays(today, -95 + index) });
     const { comes, vaccines } = (await nurse.get('/warnings/vaccines')).body;
     const chances = vaccines.map(({ shortChance }: { shortChance: number }) => shortChance);
     expect(chances).toEqual(chances.toSorted((one: number, two: number) => two - one));
     const short = vaccines.find((one: { id: number }) => one.id === id);
     expect(short.usable).toBe(0);
     expect(short.due).toBeGreaterThanOrEqual(12);
-    // Nothing is in the fridge, so it runs short as soon as one child comes.
+    // Nothing is in the fridge, so it runs short as soon as one patient comes.
     expect(short.shortChance).toBeCloseTo(1 - (1 - comes) ** short.due, 1);
     expect(short.order).toBeGreaterThan(0);
   });

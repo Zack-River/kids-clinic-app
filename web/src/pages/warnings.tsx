@@ -19,7 +19,7 @@ export function WarningsPage() {
 }
 
 interface Drift {
-  child: { id: number; fullName: string; birthDate: string };
+  patient: { id: number; fullName: string; birthDate: string };
   indicator: string;
   isFall: boolean;
   from: number;
@@ -40,14 +40,14 @@ function GrowthDrift() {
           <Table
             label={t('drift')}
             empty={t('drift.none')}
-            rows={rows.map((row) => ({ ...row, id: `${row.child.id}${row.indicator}` }))}
+            rows={rows.map((row) => ({ ...row, id: `${row.patient.id}${row.indicator}` }))}
             columns={[
               {
-                title: t('child'),
-                show: ({ child }) => (
-                  <PersonLine name={child.fullName} id={child.id} note={age(child.birthDate)}>
-                    <Link to={`/children/${child.id}/growth`}>
-                      <strong>{child.fullName}</strong>
+                title: t('patient'),
+                show: ({ patient }) => (
+                  <PersonLine name={patient.fullName} id={patient.id} note={age(patient.birthDate)}>
+                    <Link to={`/patients/${patient.id}/growth`}>
+                      <strong>{patient.fullName}</strong>
                     </Link>
                   </PersonLine>
                 ),

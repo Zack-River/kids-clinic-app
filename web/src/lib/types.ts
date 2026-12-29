@@ -46,7 +46,7 @@ export interface Clinic {
   notice: string;
   timezone: string;
 }
-/** When a child will probably be called: eight of ten times between `from` and `to`. */
+/** When a patient will probably be called: eight of ten times between `from` and `to`. */
 export interface Turn {
   from: string;
   likely: string;
@@ -57,7 +57,7 @@ export interface Person {
   name: string;
   title: string | null;
 }
-export interface ChildLine {
+export interface PatientLine {
   id: number;
   fullName: string;
   birthDate: string;
@@ -76,7 +76,7 @@ export interface Guardian {
   canConsent: boolean;
   primary: boolean;
 }
-export interface Child extends ChildLine {
+export interface Patient extends PatientLine {
   bloodType: string | null;
   version: number;
   guardians: Guardian[];
@@ -95,7 +95,7 @@ export interface Visit {
   calledAt: string | null;
   cancelReason: string | null;
   version: number;
-  child: ChildLine;
+  patient: PatientLine;
   doctor: Person;
   measurement: { id: number } | null;
 }

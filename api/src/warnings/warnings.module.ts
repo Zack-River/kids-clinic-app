@@ -8,7 +8,7 @@ import { WarningsService } from './warnings.service.js';
 export class WarningsController {
   constructor(private readonly warnings: WarningsService) {}
 
-  @Can('measure', 'Children whose growth leaves their own curve')
+  @Can('measure', 'Patients whose growth leaves their own curve')
   @Get('growth')
   growth() {
     return this.warnings.growth();

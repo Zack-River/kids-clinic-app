@@ -42,9 +42,9 @@ export class FilesService {
     private readonly audit: AuditService,
   ) {}
 
-  list(actor: StaffActor, childId: number) {
+  list(actor: StaffActor, patientId: number) {
     return this.database.attachment.findMany({
-      where: { childId, kind: { in: kindsFor(actor) }, archivedAt: null },
+      where: { patientId, kind: { in: kindsFor(actor) }, archivedAt: null },
       select: {
         id: true,
         kind: true,
@@ -59,7 +59,7 @@ export class FilesService {
     });
   }
 
-  async add(actor: StaffActor, childId: number, request: FastifyRequest) {
+  async add(actor: StaffActor, patientId: number, request: FastifyRequest) {
     if (!request.isMultipart()) throw new Problem('wrong_type', 415);
     const { fields, bytes } = await this.read(request);
     if (!kindsFor(actor).includes(fields.kind)) throw forbidden();
@@ -74,7 +74,7 @@ export class FilesService {
     try {
       return await this.database.write(async (tx) => {
         const sha256 = createHash('sha256').update(bytes).digest('hex');
-        const data = { ...fields, childId, path, mimeType, sizeBytes: bytes.length, sha256, uploadedById: actor.id };
+        const data = { ...fields, patientId, path, mimeType, sizeBytes: bytes.length, sha256, uploadedById: actor.id };
         const file = await tx.attachment.create({ data });
         const after = { kind: fields.kind, title: fields.title };
         await this.audit.record(tx, actor, { action: 'created', type: 'Attachment', id: file.id, after });

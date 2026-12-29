@@ -150,12 +150,12 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       const families: {
         parent: string;
         relationship: 'MOTHER' | 'FATHER';
-        children: [string, 'MALE' | 'FEMALE', number][];
+        patients: [string, 'MALE' | 'FEMALE', number][];
       }[] = [
         {
           parent: 'هدى أحمد',
           relationship: 'MOTHER',
-          children: [
+          patients: [
             ['ياسين أحمد محمود', 'MALE', 2600],
             ['ليان أحمد محمود', 'FEMALE', 75],
           ],
@@ -163,12 +163,12 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
         {
           parent: 'مصطفى السيد',
           relationship: 'FATHER',
-          children: [['مريم مصطفى السيد', 'FEMALE', 1500]],
+          patients: [['مريم مصطفى السيد', 'FEMALE', 1500]],
         },
         {
           parent: 'رانيا حسن',
           relationship: 'MOTHER',
-          children: [
+          patients: [
             ['آدم كريم حسن', 'MALE', 410],
             ['جنى كريم حسن', 'FEMALE', 1100],
           ],
@@ -176,7 +176,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
         {
           parent: 'شريف إبراهيم',
           relationship: 'FATHER',
-          children: [['عمر شريف إبراهيم', 'MALE', 3700]],
+          patients: [['عمر شريف إبراهيم', 'MALE', 3700]],
         },
       ];
       const kids: { id: number; guardianId: number }[] = [];
@@ -189,8 +189,8 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
             address: 'عنوان تجريبي',
           },
         });
-        for (const [fullName, sex, ageDays] of family.children) {
-          const child = await tx.child.create({
+        for (const [fullName, sex, ageDays] of family.patients) {
+          const patient = await tx.patient.create({
             data: {
               fullName,
               searchName: searchable(fullName),
@@ -199,21 +199,21 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
               allergiesReviewedAt: daysFromNow(-30),
             },
           });
-          await tx.childGuardian.create({
+          await tx.patientGuardian.create({
             data: {
-              childId: child.id,
+              patientId: patient.id,
               guardianId: guardian.id,
               relationship: family.relationship,
               canConsent: true,
             },
           });
-          await tx.child.update({
-            where: { id: child.id },
+          await tx.patient.update({
+            where: { id: patient.id },
             data: { primaryGuardianId: guardian.id },
           });
           await tx.consent.createMany({
             data: (['CARE_RECORD', 'REMINDERS'] as const).map((purpose) => ({
-              childId: child.id,
+              patientId: patient.id,
               guardianId: guardian.id,
               purpose,
               wordingVersion: 'v1',
@@ -221,12 +221,12 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
               recordedById: desk.id,
             })),
           });
-          kids.push({ id: child.id, guardianId: guardian.id });
+          kids.push({ id: patient.id, guardianId: guardian.id });
         }
       }
       await tx.allergy.create({
         data: {
-          childId: kids[0].id,
+          patientId: kids[0].id,
           substance: 'بنسلين',
           familyId: penicillins.id,
           reaction: 'طفح جلدي',
@@ -238,7 +238,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       // A finished visit, from the waiting room to the receipt.
       const past = await tx.visit.create({
         data: {
-          childId: kids[0].id,
+          patientId: kids[0].id,
           doctorId: doctor.id,
           createdById: desk.id,
           status: 'COMPLETED',
@@ -311,7 +311,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       });
       const dose = await tx.vaccination.create({
         data: {
-          childId: kids[3].id,
+          patientId: kids[3].id,
           vaccineId: vaccines.MMR,
           doseNumber: 1,
           givenOn: daysFromNow(-30),
@@ -331,7 +331,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       });
       await tx.vaccination.create({
         data: {
-          childId: kids[1].id,
+          patientId: kids[1].id,
           vaccineId: vaccines.BCG,
           doseNumber: 1,
           givenOn: daysFromNow(-70),
@@ -343,7 +343,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       // Tomorrow: one visit booked by reception, one still waiting for approval.
       const next = await tx.visit.create({
         data: {
-          childId: kids[2].id,
+          patientId: kids[2].id,
           doctorId: doctor.id,
           createdById: desk.id,
           startsAt: daysFromNow(1, 9),
@@ -353,7 +353,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
       });
       await tx.visit.create({
         data: {
-          childId: kids[4].id,
+          patientId: kids[4].id,
           doctorId: doctor.id,
           requestedById: kids[4].guardianId,
           status: 'REQUESTED',
@@ -362,11 +362,11 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
         },
       });
       const consent = await tx.consent.findFirstOrThrow({
-        where: { childId: kids[2].id, purpose: 'REMINDERS' },
+        where: { patientId: kids[2].id, purpose: 'REMINDERS' },
       });
       await tx.message.create({
         data: {
-          childId: kids[2].id,
+          patientId: kids[2].id,
           guardianId: kids[2].guardianId,
           consentId: consent.id,
           visitId: next.id,

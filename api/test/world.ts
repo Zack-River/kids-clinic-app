@@ -38,7 +38,7 @@ export interface RealVisit extends PastVisit {
   length: number;
 }
 
-/** One day as it really went: the doctor takes the children in the order they come. */
+/** One day as it really went: the doctor takes the patients in the order they come. */
 export function realDay(world: World, index: number, random: () => number): RealVisit[] {
   const day = new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10);
   const base = index * 1440;
@@ -71,7 +71,7 @@ export function realDay(world: World, index: number, random: () => number): Real
   return visits;
 }
 
-/** Writes down when each child came, went in and left, for a doctor who is free from a given minute. */
+/** Writes down when each patient came, went in and left, for a doctor who is free from a given minute. */
 export function play(visits: RealVisit[], free: number): void {
   const present = visits.filter(({ comes }) => comes).toSorted((a, b) => a.booked + a.by - b.booked - b.by);
   for (const visit of present) {

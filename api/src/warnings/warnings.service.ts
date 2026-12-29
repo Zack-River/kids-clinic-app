@@ -29,12 +29,12 @@ export class WarningsService {
     private readonly vaccinations: VaccinationsService,
   ) {}
 
-  /** Children measured lately whose line leaves their own curve. The largest change comes first. */
+  /** Patients measured lately whose line leaves their own curve. The largest change comes first. */
   async growth() {
     const zone = this.config.timezone;
     const today = this.today();
     const lately = dayBounds(addDays(today, -60), zone).from;
-    const children = await this.database.child.findMany({
+    const patients = await this.database.patient.findMany({
       where: { archivedAt: null, visits: { some: { startsAt: { gte: lately }, measurement: { isNot: null } } } },
       select: {
         id: true,
@@ -49,7 +49,7 @@ export class WarningsService {
       },
       take: 5000,
     });
-    if (!children.length) return [];
+    if (!patients.length) return [];
     const curves = new Map<string, Lms[]>();
     for (const { indicator, sex, ageDays, l, m, s } of await this.database.growthReference.findMany({
       orderBy: { ageDays: 'asc' },
@@ -61,14 +61,14 @@ export class WarningsService {
       else curves.set(key, [row]);
     }
 
-    return children
-      .flatMap(({ visits, ...child }) =>
+    return patients
+      .flatMap(({ visits, ...patient }) =>
         (Object.keys(measured) as GrowthIndicator[]).flatMap((indicator) => {
-          const rows = curves.get(keyOf(indicator, child.sex)) ?? [];
+          const rows = curves.get(keyOf(indicator, patient.sex)) ?? [];
           const points = visits.flatMap(({ startsAt, measurement }) => {
             const value = measurement?.[measured[indicator]];
             if (value == null) return [];
-            const ageDays = daysBetween(child.birthDate, new Date(localDay(startsAt, zone)));
+            const ageDays = daysBetween(patient.birthDate, new Date(localDay(startsAt, zone)));
             const at = lmsAt(rows, ageDays);
             return at ? [{ ageDays, z: zScore(at, Number(value)) }] : [];
           });
@@ -77,7 +77,7 @@ export class WarningsService {
           const { reachesAtDays, from, to, days, change } = drift;
           return [
             {
-              child: { ...child, birthDate: isoDay(child.birthDate) },
+              patient: { ...patient, birthDate: isoDay(patient.birthDate) },
               indicator,
               isFall: change < 0,
               change,
@@ -85,7 +85,7 @@ export class WarningsService {
               to: Math.round(percentile(to)),
               days,
               points: drift.points,
-              reachesOn: reachesAtDays === undefined ? null : addDays(isoDay(child.birthDate), reachesAtDays),
+              reachesOn: reachesAtDays === undefined ? null : addDays(isoDay(patient.birthDate), reachesAtDays),
             },
           ];
         }),
