@@ -1,0 +1,258 @@
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import type { Actor, StaffActor } from '../auth/actor.js';
+import { dayBounds, localDay } from '../common/clock.js';
+import { forbidden, notFound, outdated, Problem } from '../common/problem.js';
+import { AppConfig } from '../config.js';
+import { DatabaseService, lock, type Tx } from '../database/database.service.js';
+import type { Prisma, Visit } from '../generated/prisma/client.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { QueueService } from './queue.service.js';
+import { active, ScheduleService } from './schedule.service.js';
+import { steps } from './steps.js';
+import type { Booking, DayFilter, Move, Step, WalkIn } from './visits.schemas.js';
+
+const shown = {
+  id: true,
+  type: true,
+  status: true,
+  isWalkIn: true,
+  startsAt: true,
+  endsAt: true,
+  note: true,
+  queueNumber: true,
+  checkedInAt: true,
+  calledAt: true,
+  completedAt: true,
+  cancelReason: true,
+  version: true,
+  child: { select: { id: true, fullName: true, birthDate: true, sex: true } },
+  doctor: { select: { id: true, name: true, title: true } },
+  measurement: { select: { id: true } },
+} as const satisfies Prisma.VisitSelect;
+
+@Injectable()
+export class VisitsService {
+  constructor(
+    private readonly config: AppConfig,
+    private readonly database: DatabaseService,
+    private readonly audit: AuditService,
+    private readonly settings: SettingsService,
+    private readonly schedule: ScheduleService,
+    private readonly queue: QueueService,
+  ) {}
+
+  /** One clinic day, in the order patients come. */
+  day({ day, doctorId }: DayFilter) {
+    const { from, to } = dayBounds(day ?? this.today(), this.config.timezone);
+    return this.database.visit.findMany({
+      where: { doctorId, startsAt: { gte: from, lt: to } },
+      select: shown,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: 500,
+    });
+  }
+
+  requests() {
+    return this.database.visit.findMany({
+      where: { status: 'REQUESTED' },
+      select: shown,
+      orderBy: { startsAt: 'asc' },
+      take: 100,
+    });
+  }
+
+  ofChild(childId: number) {
+    return this.database.visit.findMany({ where: { childId }, select: shown, orderBy: { startsAt: 'desc' }, take: 50 });
+  }
+
+  async one(id: number) {
+    const visit = await this.database.visit.findUnique({ where: { id }, select: shown });
+    if (!visit) throw notFound();
+    return visit;
+  }
+
+  /** Booked by staff, or requested by a guardian who must be linked to the child. */
+  async book(actor: Actor, { fee, ...input }: Booking) {
+    const byStaff = actor.kind === 'staff';
+    const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
+    return this.database.write(async (tx) => {
+      const endsAt = await this.place(tx, input);
+      const origin = byStaff ? { createdById: actor.id } : { requestedById: actor.id, status: 'REQUESTED' as const };
+      const visit = await tx.visit.create({ data: { ...input, ...origin, endsAt, fee: amount } });
+      const after = { childId: input.childId, doctorId: input.doctorId, startsAt: input.startsAt, type: input.type };
+      await this.audit.record(tx, actor, {
+        action: byStaff ? 'booked' : 'requested',
+        type: 'Visit',
+        id: visit.id,
+        after,
+      });
+      return { id: visit.id };
+    });
+  }
+
+  /** Someone at the door: no appointment time is used, and they join the queue now. */
+  async walkIn(actor: StaffActor, { fee, ...input }: WalkIn) {
+    const amount = fee ?? (await this.settings.read()).visit_fee;
+    const result = await this.database.write(async (tx) => {
+      await this.schedule.checkDoctor(tx, input.doctorId);
+      await this.lockChild(tx, input.childId);
+      await this.refuseIfWaiting(tx, input.childId);
+      const now = new Date();
+      const visit = await tx.visit.create({
+        data: {
+          ...input,
+          fee: amount,
+          isWalkIn: true,
+          status: 'CHECKED_IN',
+          startsAt: now,
+          endsAt: new Date(now.getTime() + 15 * 60_000),
+          checkedInAt: now,
+          createdById: actor.id,
+          ...(await this.nextNumber(tx)),
+        },
+      });
+      const after = { childId: input.childId, doctorId: input.doctorId, queueNumber: visit.queueNumber };
+      await this.audit.record(tx, actor, { action: 'walked_in', type: 'Visit', id: visit.id, after });
+      return { id: visit.id, queueNumber: visit.queueNumber };
+    });
+    this.queue.changed();
+    return result;
+  }
+
+  move(actor: StaffActor, id: number, input: Move) {
+    return this.database.write(async (tx) => {
+      const visit = await this.find(tx, id);
+      if (visit.status !== 'REQUESTED' && visit.status !== 'SCHEDULED') throw new Problem('wrong_step', 409);
+      const target = { childId: visit.childId, doctorId: input.doctorId ?? visit.doctorId, startsAt: input.startsAt };
+      const data = { doctorId: target.doctorId, startsAt: target.startsAt, endsAt: await this.place(tx, target, id) };
+      await this.save(tx, visit, input.version, data);
+      await tx.message.updateMany({ where: { visitId: id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
+      await this.audit.record(tx, actor, { action: 'moved', type: 'Visit', id, before: visit, after: data });
+    });
+  }
+
+  /** Moves a visit along its allowed path. */
+  async step(actor: StaffActor, id: number, { to, reason, version }: Step): Promise<void> {
+    const forDesk = to === 'SCHEDULED' || to === 'CANCELLED' || to === 'NO_SHOW';
+    if (!actor.can.has('visit.write') && (forDesk || !actor.can.has('visit.call'))) throw forbidden();
+
+    await this.database.write(async (tx) => {
+      const seen = await this.find(tx, id);
+      await lock(tx, 'users', seen.doctorId);
+      await this.lockChild(tx, seen.childId);
+      const visit = await this.find(tx, id);
+      if (!steps[visit.status].includes(to))
+        throw new Problem('wrong_step', 409, undefined, { from: visit.status, to });
+      const data = await this.enter(tx, actor, visit, to, reason);
+      await this.save(tx, visit, version, { status: to, ...data });
+      await this.audit.record(tx, actor, {
+        action: 'step',
+        type: 'Visit',
+        id,
+        before: { status: visit.status },
+        after: { status: to, ...(reason ? { reason } : {}) },
+      });
+    });
+    this.queue.changed();
+  }
+
+  /** What else changes when a visit enters a state, and what that state demands. */
+  private async enter(
+    tx: Tx,
+    actor: StaffActor,
+    visit: Visit,
+    to: Step['to'],
+    reason?: string,
+  ): Promise<Prisma.VisitUncheckedUpdateManyInput> {
+    const now = new Date();
+    switch (to) {
+      case 'SCHEDULED':
+        if (visit.startsAt <= now) throw new Problem('time_has_passed', 409);
+        return {};
+      case 'CHECKED_IN':
+        if (visit.status === 'WITH_DOCTOR') return { calledAt: null };
+        if (localDay(visit.startsAt, this.config.timezone) !== this.today()) throw new Problem('not_today', 409);
+        await this.refuseIfWaiting(tx, visit.childId);
+        return { checkedInAt: now, ...(visit.queueNumber ? {} : await this.nextNumber(tx)) };
+      case 'WITH_DOCTOR':
+        if (await tx.visit.count({ where: { doctorId: visit.doctorId, status: 'WITH_DOCTOR' } })) {
+          throw new Problem('doctor_busy', 409);
+        }
+        return { calledAt: now };
+      case 'COMPLETED':
+        return { completedAt: now };
+      case 'NO_SHOW':
+        if (visit.startsAt > now) throw new Problem('not_started_yet', 409);
+        return {};
+      case 'CANCELLED':
+        if (!reason) throw new Problem('check_fields', 422, { reason: 'needed' });
+        await tx.message.updateMany({ where: { visitId: visit.id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
+        return { cancelledAt: now, cancelledById: actor.id, cancelReason: reason };
+    }
+  }
+
+  /**
+   * Checks that doctor and child are both free. Both rows are held first, always in
+   * this order, so of many bookings at once only the first finds the time free.
+   */
+  private async place(
+    tx: Tx,
+    input: { childId: number; doctorId: number; startsAt: Date },
+    self?: number,
+  ): Promise<Date> {
+    await lock(tx, 'users', input.doctorId);
+    await this.lockChild(tx, input.childId);
+    await this.schedule.checkDoctor(tx, input.doctorId);
+    const endsAt = await this.schedule.endOf(tx, input.doctorId, input.startsAt);
+    const clash = await tx.visit.findFirst({
+      where: {
+        id: { not: self },
+        isWalkIn: false,
+        status: { in: active },
+        startsAt: { lt: endsAt, gt: new Date(input.startsAt.getTime() - 24 * 3_600_000) },
+        endsAt: { gt: input.startsAt },
+        OR: [{ doctorId: input.doctorId }, { childId: input.childId }],
+      },
+      select: { doctorId: true },
+    });
+    if (clash) throw new Problem(clash.doctorId === input.doctorId ? 'time_taken' : 'child_has_visit', 409);
+    return endsAt;
+  }
+
+  private async lockChild(tx: Tx, id: number): Promise<void> {
+    if (!(await lock(tx, 'children', id))) throw notFound();
+    const child = await tx.child.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
+    if (child.archivedAt) throw new Problem('child_archived', 409);
+  }
+
+  private async refuseIfWaiting(tx: Tx, childId: number): Promise<void> {
+    if (await tx.visit.count({ where: { childId, status: { in: ['CHECKED_IN', 'WITH_DOCTOR'] } } })) {
+      throw new Problem('already_waiting', 409);
+    }
+  }
+
+  /** One counter row a day. Changing it holds it, so two arrivals never share a number. */
+  private async nextNumber(tx: Tx): Promise<{ queueDate: Date; queueNumber: number }> {
+    const queueDate = new Date(this.today());
+    await tx.$executeRaw`INSERT INTO queue_days (day, last_number) VALUES (${queueDate}, 1) ON DUPLICATE KEY UPDATE last_number = last_number + 1`;
+    const { lastNumber } = await tx.queueDay.findUniqueOrThrow({ where: { day: queueDate } });
+    return { queueDate, queueNumber: lastNumber };
+  }
+
+  private async save(tx: Tx, visit: Visit, version: number, data: Prisma.VisitUncheckedUpdateManyInput): Promise<void> {
+    const saved = await tx.visit.updateMany({
+      where: { id: visit.id, version },
+      data: { ...data, version: { increment: 1 } },
+    });
+    if (!saved.count) throw outdated();
+  }
+
+  private async find(tx: Tx, id: number): Promise<Visit> {
+    const visit = await tx.visit.findUnique({ where: { id } });
+    if (!visit) throw notFound();
+    return visit;
+  }
+
+  private today = (): string => localDay(new Date(), this.config.timezone);
+}

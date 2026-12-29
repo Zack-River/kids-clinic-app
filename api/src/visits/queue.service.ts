@@ -1,0 +1,75 @@
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import type { Redis } from 'ioredis';
+import { debounceTime, from, interval, map, merge, type Observable, share, startWith, Subject, switchMap } from 'rxjs';
+import { localDay } from '../common/clock.js';
+import { AppConfig } from '../config.js';
+import { DatabaseService } from '../database/database.service.js';
+import { RedisService } from '../database/redis.service.js';
+
+const channel = 'queue-changed';
+
+/** The waiting-room screen: numbers and doctors, never a child's name. */
+@Injectable()
+export class QueueService implements OnModuleInit, OnModuleDestroy {
+  private readonly changes = new Subject<void>();
+  private listener?: Redis;
+  /** One read serves every open screen. */
+  private readonly boards = this.changes.pipe(
+    debounceTime(50),
+    switchMap(() => from(this.board())),
+    share(),
+  );
+
+  constructor(
+    private readonly config: AppConfig,
+    private readonly database: DatabaseService,
+    private readonly redis: RedisService,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    this.listener = this.redis.duplicate();
+    this.listener.on('error', (error) => new Logger('Queue').error(error.message));
+    this.listener.on('message', () => this.changes.next());
+    await this.listener.subscribe(channel);
+  }
+
+  onModuleDestroy(): void {
+    this.changes.complete();
+    this.listener?.disconnect();
+  }
+
+  /** Through Redis, so every copy of the server hears it. A lost message only delays a screen. */
+  changed(): void {
+    this.redis.publish(channel, '1').catch(() => undefined);
+  }
+
+  async board() {
+    const day = localDay(new Date(), this.config.timezone);
+    const visits = await this.database.visit.findMany({
+      where: { queueDate: new Date(day), status: { in: ['CHECKED_IN', 'WITH_DOCTOR'] } },
+      select: { queueNumber: true, status: true, doctor: { select: { name: true, title: true } } },
+      orderBy: { queueNumber: 'asc' },
+    });
+    const row = ({ queueNumber, doctor }: (typeof visits)[number]) => ({
+      number: queueNumber,
+      doctor: [doctor.title, doctor.name].filter(Boolean).join(' '),
+    });
+    return {
+      day,
+      now: visits.filter(({ status }) => status === 'WITH_DOCTOR').map(row),
+      waiting: visits.filter(({ status }) => status === 'CHECKED_IN').map(row),
+    };
+  }
+
+  /** The board now, each time it changes, and a sign of life that keeps the line open. */
+  live(): Observable<{ type?: string; data: object }> {
+    const boards = this.boards.pipe(
+      startWith(null),
+      switchMap((board) => (board ? [board] : from(this.board()))),
+    );
+    return merge(
+      boards.pipe(map((data) => ({ data }))),
+      interval(25_000).pipe(map(() => ({ type: 'ping', data: {} }))),
+    );
+  }
+}

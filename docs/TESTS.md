@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-121 tests, 0 failed. Checked up to phase 2.
+137 tests, 0 failed. Checked up to phase 3.
 
 ## Phase 0
 
@@ -58,3 +58,20 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P2-11 | Opening a child's file or a document is logged | 1 | Passed |
 | P2-12 | Allergies are added, ended with a reason, or marked none known | 1 | Passed |
 | P2-13 | Each role changes only what it may | 1 | Passed |
+
+## Phase 3
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P3-01 | Free times follow the doctor's hours, time off and bookings | 2 | Passed |
+| P3-02 | Twelve bookings for one time at once: exactly one is accepted | 1 | Passed |
+| P3-03 | A child cannot be in two visits at once | 1 | Passed |
+| P3-04 | Booking in the past or outside working hours is refused, but a walk-in is taken | 1 | Passed |
+| P3-05 | A visit moves only through its allowed steps | 2 | Passed |
+| P3-06 | Queue numbers follow arrival and never repeat in a day | 1 | Passed |
+| P3-07 | Cancelling needs a reason, and a visit is missed only after its start | 1 | Passed |
+| P3-08 | The nurse records measurements, and impossible values are refused | 2 | Passed |
+| P3-09 | The waiting-room screen updates by itself and shows no names | 1 | Passed |
+| P3-10 | The waiting time is measured | 1 | Passed |
+| P3-11 | Moving a visit keeps every booking rule | 1 | Passed |
+| P3-12 | Overlapping working hours are refused | 1 | Passed |

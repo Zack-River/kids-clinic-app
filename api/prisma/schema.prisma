@@ -1,4 +1,4 @@
-// Kids Clinic database. 34 tables, MySQL 8.4.
+// Kids Clinic database. 35 tables, MySQL 8.4.
 // Rules Prisma cannot express (checks and triggers) are in the first migration.
 // Nothing is deleted by a link: every foreign key refuses instead.
 
@@ -356,6 +356,8 @@ model Visit {
   doctorId      Int            @map("doctor_id") @db.UnsignedInt
   type          VisitType      @default(ROUTINE)
   status        VisitStatus    @default(SCHEDULED)
+  /// Came without a booking, so it takes no appointment time.
+  isWalkIn      Boolean        @default(false) @map("is_walk_in")
   startsAt      DateTime       @map("starts_at") @db.DateTime(0)
   endsAt        DateTime       @map("ends_at") @db.DateTime(0)
   fee           Decimal        @default(0) @db.Decimal(10, 2)
@@ -395,6 +397,14 @@ model Visit {
   @@index([status, startsAt])
   @@index([startsAt])
   @@map("visits")
+}
+
+/// The last number given out each day. Changing the row holds it, so no number repeats.
+model QueueDay {
+  day        DateTime @id @db.Date
+  lastNumber Int      @map("last_number") @db.UnsignedSmallInt
+
+  @@map("queue_days")
 }
 
 /// Taken by the nurse before the doctor sees the child.
