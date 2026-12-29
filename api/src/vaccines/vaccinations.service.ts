@@ -1,0 +1,215 @@
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import type { StaffActor } from '../auth/actor.js';
+import { addDays, isoDay, localDay } from '../common/clock.js';
+import { notFound, outdated, Problem } from '../common/problem.js';
+import { AppConfig } from '../config.js';
+import { DatabaseService, lock, type Tx } from '../database/database.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { dueDoses, gapOf, usualGapDays } from './due.js';
+import { VaccineScheduleService } from './schedule.service.js';
+import { StockService } from './stock.service.js';
+import type { Elsewhere, Give, LateFilter, Void } from './vaccines.schemas.js';
+
+const pageSize = 50;
+
+@Injectable()
+export class VaccinationsService {
+  constructor(
+    private readonly config: AppConfig,
+    private readonly database: DatabaseService,
+    private readonly audit: AuditService,
+    private readonly schedule: VaccineScheduleService,
+    private readonly stock: StockService,
+  ) {}
+
+  /** The vaccine card: what was given, and what comes next. */
+  async card(childId: number) {
+    const child = await this.database.child.findUnique({ where: { id: childId }, select: { birthDate: true } });
+    if (!child) throw notFound();
+    const today = this.today();
+    const [rows, plan] = await Promise.all([
+      this.database.vaccination.findMany({
+        where: { childId },
+        include: {
+          vaccine: { select: { name: true } },
+          batch: { select: { batchNumber: true } },
+          givenBy: { select: { name: true } },
+        },
+        orderBy: [{ givenOn: 'asc' }, { id: 'asc' }],
+      }),
+      this.schedule.current(this.database, today),
+    ]);
+    const names = new Map(plan.map(({ vaccineId, vaccine }) => [vaccineId, vaccine.name]));
+    const given = rows.map((row) => ({ ...row, givenOn: isoDay(row.givenOn) }));
+    const due = dueDoses(isoDay(child.birthDate), today, plan, given).map((dose) => ({
+      ...dose,
+      vaccine: names.get(dose.vaccineId)!,
+    }));
+    return { given, due };
+  }
+
+  give(actor: StaffActor, childId: number, { batchId, doseNumber, visitId, note }: Give) {
+    return this.database.write(async (tx) => {
+      const child = await this.hold(tx, childId);
+      const batch = await this.stock.hold(tx, batchId);
+      const today = this.today();
+      if (batch.expiresOn < today) throw new Problem('batch_expired', 409);
+      if (batch.left < 1) throw new Problem('batch_empty', 409);
+      const { vaccineId } = batch;
+      await this.refuseRepeat(tx, childId, vaccineId, doseNumber);
+      const checked = await this.checkTiming(tx, childId, child.birthDate, vaccineId, doseNumber, today);
+
+      const data = { childId, vaccineId, doseNumber, batchId, visitId, note, givenOn: new Date(today) };
+      const dose = await tx.vaccination.create({ data: { ...data, givenById: actor.id, recordedById: actor.id } });
+      await tx.stockMove.create({
+        data: { batchId, changeBy: -1, reason: 'GIVEN', vaccinationId: dose.id, userId: actor.id },
+      });
+      const after = { vaccineId, doseNumber, batchId };
+      await this.audit.record(tx, actor, { action: 'vaccine_given', type: 'Child', id: childId, after });
+      return { id: dose.id, checked };
+    });
+  }
+
+  /** Copied from the family's card, so only the date itself can be checked. */
+  recordElsewhere(actor: StaffActor, childId: number, input: Elsewhere) {
+    return this.database.write(async (tx) => {
+      const child = await this.hold(tx, childId);
+      if (input.givenOn > this.today() || input.givenOn < isoDay(child.birthDate)) {
+        throw new Problem('check_fields', 422, { givenOn: 'impossible' });
+      }
+      if (!(await tx.vaccine.count({ where: { id: input.vaccineId } }))) {
+        throw new Problem('check_fields', 422, { vaccineId: 'not_available' });
+      }
+      await this.refuseRepeat(tx, childId, input.vaccineId, input.doseNumber);
+      const data = {
+        ...input,
+        childId,
+        givenOn: new Date(input.givenOn),
+        givenElsewhere: true,
+        recordedById: actor.id,
+      };
+      const dose = await tx.vaccination.create({ data });
+      await this.audit.record(tx, actor, { action: 'vaccine_copied', type: 'Child', id: childId, after: input });
+      return { id: dose.id };
+    });
+  }
+
+  /** Keeps the wrong row, crossed out. Its number can be used again. */
+  void(actor: StaffActor, id: number, { reason, version }: Void) {
+    return this.database.write(async (tx) => {
+      const seen = await tx.vaccination.findUnique({ where: { id } });
+      if (!seen) throw notFound();
+      await lock(tx, 'children', seen.childId);
+      const dose = await tx.vaccination.findUniqueOrThrow({ where: { id } });
+      if (dose.voidedAt) throw new Problem('already_closed', 409);
+      if (dose.version !== version) throw outdated();
+      const data = { voidedAt: new Date(), voidReason: reason, doseNumber: null, version: { increment: 1 } };
+      await tx.vaccination.update({ where: { id }, data });
+      if (dose.batchId) {
+        const back = {
+          batchId: dose.batchId,
+          changeBy: 1,
+          reason: 'RETURNED' as const,
+          vaccinationId: id,
+          userId: actor.id,
+        };
+        await tx.stockMove.create({ data: back });
+      }
+      const before = { vaccineId: dose.vaccineId, doseNumber: dose.doseNumber };
+      await this.audit.record(tx, actor, {
+        action: 'vaccine_voided',
+        type: 'Child',
+        id: dose.childId,
+        before,
+        after: { reason },
+      });
+    });
+  }
+
+  /** Children whose next dose has passed its date, longest wait first, with a number to call. */
+  async late({ underYears, vaccineId, page }: LateFilter) {
+    const today = this.today();
+    const plan = (await this.schedule.current(this.database, today)).filter(
+      (dose) => !vaccineId || dose.vaccineId === vaccineId,
+    );
+    if (!plan.length) return [];
+    const oldest = addDays(today, -Math.round(underYears * 365.25));
+    // Only the first missing dose is late: a later one waits for it.
+    const rows = await this.database.$queryRaw<
+      {
+        childId: bigint;
+        fullName: string;
+        birthDate: Date;
+        phone: string | null;
+        vaccine: string;
+        doseNumber: number;
+        dueOn: Date;
+      }[]
+    >`
+      SELECT * FROM (
+        SELECT c.id AS childId, c.full_name AS fullName, c.birth_date AS birthDate, g.phone, x.name AS vaccine, s.dose_number AS doseNumber,
+          CAST(GREATEST(
+            DATE_ADD(c.birth_date, INTERVAL s.due_age_days DAY),
+            COALESCE(DATE_ADD(p.given_on, INTERVAL COALESCE(s.min_gap_days, ${usualGapDays}) DAY), c.birth_date)
+          ) AS DATE) AS dueOn
+        FROM vaccine_schedule s
+        JOIN vaccines x ON x.id = s.vaccine_id
+        JOIN children c ON c.archived_at IS NULL AND c.birth_date > ${oldest} AND c.birth_date < DATE_SUB(${today}, INTERVAL s.due_age_days DAY)
+        LEFT JOIN guardians g ON g.id = c.primary_guardian_id
+        LEFT JOIN vaccinations v ON v.child_id = c.id AND v.vaccine_id = s.vaccine_id AND v.dose_number = s.dose_number
+        LEFT JOIN vaccinations p ON p.child_id = c.id AND p.vaccine_id = s.vaccine_id AND p.dose_number = s.dose_number - 1
+        WHERE s.id IN (${Prisma.join(plan.map(({ id }) => id))}) AND v.id IS NULL AND (s.dose_number = 1 OR p.id IS NOT NULL)
+      ) AS waiting
+      WHERE dueOn < ${today}
+      ORDER BY dueOn, childId, vaccine
+      LIMIT ${pageSize} OFFSET ${page * pageSize}`;
+    return rows.map((row) => ({
+      ...row,
+      childId: Number(row.childId),
+      birthDate: isoDay(row.birthDate),
+      dueOn: isoDay(row.dueOn),
+    }));
+  }
+
+  /** Refuses a dose that is too early to count. Without an approved schedule it cannot tell. */
+  private async checkTiming(
+    tx: Tx,
+    childId: number,
+    birth: Date,
+    vaccineId: number,
+    doseNumber: number,
+    today: string,
+  ): Promise<boolean> {
+    const doses = (await this.schedule.current(tx, today)).filter((dose) => dose.vaccineId === vaccineId);
+    if (!doses.length) return false;
+    const dose = doses.find((one) => one.doseNumber === doseNumber);
+    if (!dose) throw new Problem('check_fields', 422, { doseNumber: 'not_in_schedule' });
+    const oldEnough = addDays(isoDay(birth), dose.minAgeDays);
+    if (today < oldEnough) throw new Problem('too_early', 409, undefined, { from: oldEnough });
+    if (doseNumber > 1) {
+      const before = await tx.vaccination.findFirst({ where: { childId, vaccineId, doseNumber: doseNumber - 1 } });
+      if (!before) throw new Problem('dose_before_missing', 409);
+      const earliest = addDays(isoDay(before.givenOn), gapOf(dose));
+      if (today < earliest) throw new Problem('too_soon', 409, undefined, { from: earliest });
+    }
+    return true;
+  }
+
+  private async refuseRepeat(tx: Tx, childId: number, vaccineId: number, doseNumber: number): Promise<void> {
+    if (await tx.vaccination.count({ where: { childId, vaccineId, doseNumber } }))
+      throw new Problem('already_given', 409);
+  }
+
+  private async hold(tx: Tx, childId: number) {
+    if (!(await lock(tx, 'children', childId))) throw notFound();
+    const child = await tx.child.findUniqueOrThrow({
+      where: { id: childId },
+      select: { birthDate: true, archivedAt: true },
+    });
+    if (child.archivedAt) throw new Problem('child_archived', 409);
+    return child;
+  }
+
+  private today = (): string => localDay(new Date(), this.config.timezone);
+}

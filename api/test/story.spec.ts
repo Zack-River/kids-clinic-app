@@ -82,4 +82,25 @@ describe('the whole story', () => {
     expect((await make.step(doctor, visitId, 'COMPLETED')).status).toBe(204);
     expect((await reception.get(`/children/${childId}/history`)).status).toBe(403);
   });
+
+  it('phase 5: the nurse gives the missing vaccine and the weight shows on the chart', async () => {
+    const find = async (path: string, name: string) =>
+      (await nurse.get(path)).body.find((one: { name: string }) => one.name === name);
+    const mmr = await find('/stock', 'MMR');
+    const next = async () =>
+      (await nurse.get(`/children/${childId}/vaccines`)).body.due.find(
+        (one: { vaccineId: number }) => one.vaccineId === mmr.id,
+      );
+    expect(await next()).toMatchObject({ doseNumber: 1, state: 'late' });
+    const given = await nurse.post(`/children/${childId}/vaccines`, {
+      batchId: mmr.batches[0].id,
+      doseNumber: 1,
+      visitId,
+    });
+    expect(given.status).toBe(201);
+    expect(await next()).toMatchObject({ doseNumber: 2, state: 'later' });
+    expect((await find('/stock', 'MMR')).usable).toBe(mmr.usable - 1);
+    const { charts } = (await doctor.get(`/children/${childId}/growth`)).body;
+    expect(charts[0].points).toMatchObject([{ visitId, value: 12 }]);
+  });
 });

@@ -13,6 +13,10 @@ const fields = {
   visit_fee: z.coerce.number().min(0).max(100_000).multipleOf(0.01),
   /** How far ahead a parent may ask for a visit. */
   booking_days: z.coerce.number().int().min(1).max(180),
+  /** This many usable doses or fewer is called low. */
+  low_stock: z.coerce.number().int().min(0).max(1000),
+  /** A batch that ends within this many days is shown as expiring. */
+  expiry_days: z.coerce.number().int().min(1).max(365),
 };
 const defaults = {
   clinic_name: 'Kids Clinic',
@@ -21,6 +25,8 @@ const defaults = {
   print_footer: '',
   visit_fee: 0,
   booking_days: 30,
+  low_stock: 5,
+  expiry_days: 60,
 };
 
 const ClinicSettings = z.object(fields);

@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-174 tests, 0 failed. Checked up to phase 4.
+195 tests, 0 failed. Checked up to phase 5.
 
 ## Phase 0
 
@@ -94,3 +94,21 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P4-12 | A prescription is given out or cancelled, and kept | 1 | Passed |
 | P4-13 | An antibiotic needs a reason, and each doctor sees only their own rate | 1 | Passed |
 | P4-14 | A dose rule counts only after a doctor approves it | 1 | Passed |
+
+## Phase 5
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P5-01 | Due dates match a hand-checked list | 6 | Passed |
+| P5-02 | A late dose moves the doses after it | 1 | Passed |
+| P5-03 | Giving a dose takes it from stock | 1 | Passed |
+| P5-04 | An expired or empty batch is refused, even for two nurses at once | 2 | Passed |
+| P5-05 | A dose too early or too soon is refused | 1 | Passed |
+| P5-06 | A dose given elsewhere is recorded without stock | 1 | Passed |
+| P5-07 | A voided dose returns to stock and frees its number | 1 | Passed |
+| P5-08 | The late list holds the right children | 2 | Passed |
+| P5-09 | An unapproved schedule is ignored | 1 | Passed |
+| P5-10 | Stock is received, wasted and counted, with its history | 1 | Passed |
+| P5-11 | Percentiles match the published reference | 2 | Passed |
+| P5-12 | Growth points are placed by age and sex | 1 | Passed |
+| P5-13 | Low and expiring stock is listed | 1 | Passed |

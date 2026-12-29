@@ -118,8 +118,8 @@ await db.$transaction(
       ],
     });
 
-    // As described in PMC12831249. Not approved, so the app must not use it yet.
-    const source = 'BMC Infect Dis 2025, PMC12831249';
+    // As described in PMC12831249. Approved here only so the demo can show due dates.
+    const source = 'Demo schedule, after BMC Infect Dis 2025 (PMC12831249). A doctor must confirm it before real use';
     const plan: [string, number[]][] = [
       ['BCG', [0]],
       ['Hepatitis B (birth dose)', [0]],
@@ -143,6 +143,8 @@ await db.$transaction(
                 isCompulsory: true,
                 source,
                 validFrom: new Date('2025-01-01'),
+                approvedAt: daysFromNow(-60),
+                approvedById: doctor.id,
               };
             }),
           },

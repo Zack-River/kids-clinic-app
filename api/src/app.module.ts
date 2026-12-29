@@ -9,10 +9,12 @@ import { ConsultationsModule } from './consultations/consultations.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FamiliesModule } from './families/families.module.js';
 import { FilesModule } from './files/files.module.js';
+import { GrowthModule } from './growth/growth.module.js';
 import { HealthController } from './health/health.controller.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { StaffModule } from './staff/staff.module.js';
+import { VaccinesModule } from './vaccines/vaccines.module.js';
 import { VisitsModule } from './visits/visits.module.js';
 
 @Module({
@@ -29,6 +31,8 @@ import { VisitsModule } from './visits/visits.module.js';
     ConsultationsModule,
     CatalogueModule,
     PrescriptionsModule,
+    VaccinesModule,
+    GrowthModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
