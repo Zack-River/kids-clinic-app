@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-528 tests, 0 failed. Checked up to phase 16.
+543 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -10,13 +10,13 @@ Written by `scripts/phase.mjs`. Do not edit.
 | --- | --- | --- | --- |
 | P0-01 | The API runs on Fastify | 1 | Passed |
 | P0-02 | The health page reports the database and Redis, and fails when one is away | 2 | Passed |
-| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 88 | Passed |
+| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 91 | Passed |
 | P0-04 | Wrong input is answered with the name of each wrong field | 2 | Passed |
 | P0-05 | An unknown address gets the same error shape as every other error | 1 | Passed |
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 39 | Passed |
+| P0-09 | Each frequent query uses an index | 42 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -253,6 +253,10 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P13-12 | A bed under repair, broken or removed takes nobody, and a reserved one is not counted as free | 1 | Passed |
 | P13-13 | A bed is marked when its patient is at risk or has late signs or a late medicine, and only for those who give care | 1 | Passed |
 | P13-14 | The beds offered to a patient are exactly those that a move accepts | 1 | Passed |
+| P13-15 | A bed remembers everyone who lay in it, the major diseases they had then, and what was done to it | 1 | Passed |
+| P13-16 | Everyone who shared a room with a contagious patient, or took the bed next, is found through every move | 2 | Passed |
+| P13-17 | A room with more cases than chance explains is named, and chance alone names almost none | 3 | Passed |
+| P13-18 | Only a doctor records or takes back a major disease, and reception never sees one | 1 | Passed |
 
 ## Phase 14
 
@@ -297,3 +301,5 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P16-10 | The map shows rooms, a room shows its beds in the colour of their state, and a bed opens its patient | 1 | Passed |
 | P16-11 | A patient who gets worse is marked on the room and the bed, and reception sees no mark | 1 | Passed |
 | P16-12 | A patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident | 1 | Passed |
+| P16-13 | The timeline shows who is in each bed, who comes next, and where two stays clash | 1 | Passed |
+| P16-14 | A doctor records a major disease, and the bed's history leads to everyone who was exposed | 1 | Passed |

@@ -9,6 +9,7 @@ import { Badge, Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.t
 import { Face } from '../ui/face.tsx';
 import { Area, DialogButton, Field, Form, Pick, ReasonButton, useOptions, When } from '../ui/form.tsx';
 import { roomKinds } from './beds.tsx';
+import { type StayDisease, StayDiseases } from './diseases.tsx';
 import { Findings } from './findings.tsx';
 import { Questions } from './questions.tsx';
 import { type Signs, SignsFields, SignsTable } from './signs.tsx';
@@ -36,6 +37,7 @@ interface Care {
   weightKg: string | null;
   isScored: boolean;
   allergies: { id: number; substance: string; severity: string }[];
+  diseases: StayDisease[];
   vitals: Signs[];
   nextSigns: string | null;
   notes: { id: number; note: string; createdAt: string; author: { name: string } }[];
@@ -138,6 +140,9 @@ export function StayPage() {
                 isInside={isInside}
                 reviewed={Boolean(found.patient.allergiesReviewedAt)}
               />
+            )}
+            {found.care && found.admittedAt && (
+              <StayDiseases admissionId={found.id} admittedAt={found.admittedAt} diseases={found.care.diseases} />
             )}
             {can('test.read') && (
               <Card

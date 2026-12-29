@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { searchable } from '../common/arabic.js';
+import { localDay } from '../common/clock.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 const day = 86_400_000;
@@ -9,8 +10,9 @@ export const inventedFooter = 'بيانات غير حقيقية، وليست ن�
 export const clinicName = 'عيادة الزرافة للأطفال';
 
 /** An invented clinic for trying the app. No person here is real. */
-export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<void> {
-  const today = new Date(new Date().toISOString().slice(0, 10));
+export async function fillClinic(db: PrismaClient, passwordHash = '!', timezone = 'Africa/Cairo'): Promise<void> {
+  // The clinic's day, as in the month that follows. Just after midnight the world's is still yesterday.
+  const today = new Date(localDay(new Date(), timezone));
   const daysFromNow = (days: number, hour = 0, minute = 0) =>
     new Date(today.getTime() + days * day + (hour * 60 + minute) * 60_000);
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { type ApiError, search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
@@ -13,8 +13,10 @@ import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions, When } from '../ui/form.tsx';
 import { Numbers } from '../ui/numbers.tsx';
 import { PatientPicker } from './booking.tsx';
+import { Diseases } from './diseases.tsx';
 import { dangerTone } from './signs.tsx';
 import { type StayLine, StaySteps } from './stay-steps.tsx';
+import { Timeline } from './timeline.tsx';
 
 export const bedStates = ['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED'] as const;
 export interface InBed {
@@ -61,19 +63,33 @@ export function BedsPage() {
   const { t } = useText();
   const can = useCan();
   const { tab } = useParams();
-  if (tab === 'work' && !can('ward')) return <Navigate to="/beds" replace />;
+  if ((tab === 'work' || tab === 'diseases') && !can('ward')) return <Navigate to="/beds" replace />;
   return (
     <Page title={t('nav.beds')} actions={can('admit') && <AskBed />}>
       <Tabs
         label={t('nav.beds')}
         items={[
           { to: '/beds', title: t('beds.map') },
+          { to: '/beds/timeline', title: t('beds.timeline') },
           { to: '/beds/waiting', title: t('beds.waiting') },
           ...(can('ward') ? [{ to: '/beds/work', title: t('beds.work') }] : []),
           { to: '/beds/outlook', title: t('beds.outlook') },
+          ...(can('ward') ? [{ to: '/beds/diseases', title: t('diseases') }] : []),
         ]}
       />
-      {tab === 'waiting' ? <Waiting /> : tab === 'work' ? <Work /> : tab === 'outlook' ? <Outlook /> : <Map />}
+      {tab === 'timeline' ? (
+        <Timeline />
+      ) : tab === 'waiting' ? (
+        <Waiting />
+      ) : tab === 'work' ? (
+        <Work />
+      ) : tab === 'outlook' ? (
+        <Outlook />
+      ) : tab === 'diseases' ? (
+        <Diseases />
+      ) : (
+        <Map />
+      )}
     </Page>
   );
 }
@@ -97,7 +113,15 @@ export function StateKey({ marks }: { marks: readonly Alarm[] }) {
   );
 }
 
-function WardPick({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function WardPick({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  children?: ReactNode;
+}) {
   const { t, named } = useText();
   const { data = [] } = useList('departments');
   return (
@@ -115,6 +139,7 @@ function WardPick({ value, onChange }: { value: string; onChange: (value: string
             ))}
         </select>
       </label>
+      {children}
     </div>
   );
 }

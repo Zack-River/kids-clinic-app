@@ -61,7 +61,7 @@ export class SetupController {
     return this.setup.changePosition(me, id, input);
   }
 
-  @AnyStaff('One list: departments, services, rooms, theatres, equipment, procedures, tests or insurers')
+  @AnyStaff('One list: departments, services, rooms, theatres, equipment, procedures, tests, diseases or insurers')
   @ApiParam({ name: 'list', enum: listNames })
   @Get('lists/:list')
   list(@Param('list') list: string) {

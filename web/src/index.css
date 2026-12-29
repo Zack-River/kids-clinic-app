@@ -2088,6 +2088,118 @@ button.bed {
   }
 }
 
+.bed-past {
+  justify-self: center;
+  font-size: 0.9rem;
+}
+
+/* The next days of each bed */
+.dots i:is(.stay-in, .stay-next, .stay-clash, .stay-stopped) {
+  border-radius: 4px;
+}
+.stay-in {
+  --strip: #c71f48;
+  color: #fff;
+}
+.stay-next {
+  --strip: #fbdde3;
+  color: var(--ink);
+}
+.stay-stopped {
+  --strip: #f2b600;
+}
+:is(.stay-in, .stay-next, .stay-stopped) {
+  background: var(--strip) !important;
+}
+.stay-clash {
+  background: repeating-linear-gradient(135deg, #ffe2a8 0 7px, #ffc65c 7px 14px) !important;
+  color: var(--ink);
+}
+.dots .stay-clash {
+  background-size: 200%;
+}
+.timeline {
+  margin-top: 0.75rem;
+}
+.timeline ul {
+  display: grid;
+  gap: 0.35rem;
+}
+.timeline li,
+.dates {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+.dates > span:last-child {
+  display: grid;
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+  margin-bottom: 0.4rem;
+  text-align: center;
+  line-height: 1.2;
+}
+.dates > span > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.dates small {
+  display: block;
+  color: var(--muted);
+}
+.timeline li > div {
+  position: relative;
+  height: 2.1rem;
+  overflow: hidden;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(100% / var(--days) - 1px),
+      var(--line) 0 calc(100% / var(--days))
+    ),
+    var(--page);
+}
+.timeline li > div > :is(a, .stopped) {
+  position: absolute;
+  inset-block: 2px;
+  min-width: 1.75rem;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: calc(2.1rem - 4px);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline li > div > a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.timeline .stopped {
+  inset-inline: 0;
+  background: #e1e6e8;
+  color: var(--ink);
+}
+.timeline .stopped:is(.cleaning, .repair) {
+  background: #f9dc7a;
+}
+.timeline .stopped.cleaning {
+  inset-inline-end: auto;
+}
+@media (max-width: 40rem) {
+  .timeline li,
+  .dates {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    gap: 0.4rem;
+    font-size: 0.9rem;
+  }
+  .dates small {
+    font-size: 0.65rem;
+  }
+}
+
 /* The day in each theatre */
 .lanes {
   display: grid;

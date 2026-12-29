@@ -15,6 +15,7 @@ import { PatientVisits } from './pages/patient-visits.tsx';
 import { PatientsPage } from './pages/patients.tsx';
 import { PatientCare } from './pages/patient-care.tsx';
 import { BedsPage } from './pages/beds.tsx';
+import { BedHistoryPage, DiseaseCasePage } from './pages/diseases.tsx';
 import { RoomPage } from './pages/room.tsx';
 import { BillPage, BillsPage } from './pages/bills.tsx';
 import { CasePage, EmergencyPage } from './pages/emergency.tsx';
@@ -119,6 +120,8 @@ export const router = createBrowserRouter([
           { path: 'emergency/case/:id', element: only('er.care', <CasePage />) },
           { path: 'beds/:tab?', element: only('bed.read', <BedsPage />) },
           { path: 'beds/room/:id', element: only('bed.read', <RoomPage />) },
+          { path: 'beds/bed/:id', element: only('ward', <BedHistoryPage />) },
+          { path: 'beds/case/:id', element: only('ward', <DiseaseCasePage />) },
           { path: 'stays/:id', element: only('bed.read', <StayPage />) },
           { path: 'surgery/:tab?', element: only('surgery.read', <SurgeriesPage />) },
           { path: 'surgeries/:id', element: only('surgery.read', <SurgeryPage />) },

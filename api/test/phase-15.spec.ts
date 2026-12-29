@@ -207,6 +207,7 @@ describe('phase 15: emergency, tests and bills', () => {
       '/beds',
       '/ward/work',
       '/ward/alerts',
+      '/ward/diseases',
       '/surgeries',
       '/surgeries/plan',
       '/emergency',
@@ -221,8 +222,16 @@ describe('phase 15: emergency, tests and bills', () => {
       return open;
     };
     expect(await reach(desk)).toEqual(['/beds', '/surgeries', '/emergency', '/bills']);
-    expect(await reach(nurse)).toEqual(['/beds', '/ward/work', '/ward/alerts', '/surgeries', '/emergency', '/tests']);
-    expect(await reach(doctor)).toEqual(paths.slice(0, 8));
+    expect(await reach(nurse)).toEqual([
+      '/beds',
+      '/ward/work',
+      '/ward/alerts',
+      '/ward/diseases',
+      '/surgeries',
+      '/emergency',
+      '/tests',
+    ]);
+    expect(await reach(doctor)).toEqual(paths.slice(0, 9));
     expect(await reach(await clinic.as('MANAGER'))).toEqual([
       '/beds',
       '/surgeries',

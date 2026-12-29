@@ -25,6 +25,7 @@ const tables = {
   equipment: 'equipment',
   procedures: 'procedure',
   tests: 'testType',
+  diseases: 'disease',
   insurers: 'insurer',
 } as const satisfies Record<ListName, string>;
 const more: Partial<Record<ListName, object>> = {
@@ -114,6 +115,7 @@ export class ListsService {
         throw new Problem('check_fields', 422, { [high]: 'ends_before_start' });
     };
     ordered('low', 'high');
+    ordered('hiddenDays', 'watchDays');
     ordered('criticalLow', 'criticalHigh');
     if (name === 'theatres' && Number(data.openMinute) >= Number(data.closeMinute))
       throw new Problem('check_fields', 422, { closeMinute: 'ends_before_start' });

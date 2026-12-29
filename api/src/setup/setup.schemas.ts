@@ -58,6 +58,15 @@ export const lists = {
     price: money,
     isActive,
   }),
+  diseases: z.object({
+    nameAr: text(100),
+    nameEn: text(100),
+    spread: z.enum(['CONTACT', 'DROPLET', 'AIR']),
+    hiddenDays: z.number().int().min(1).max(365),
+    watchDays: z.number().int().min(1).max(365),
+    surfaceDays: z.number().int().min(0).max(365),
+    isActive,
+  }),
   insurers: z.object({ name: text(100), phone: optionalText(50), isActive }),
 };
 export type ListName = keyof typeof lists;
@@ -71,6 +80,7 @@ export const starts: Partial<Record<ListName, Record<string, unknown>>> = {
   theatres: { openMinute: 480, closeMinute: 960, turnoverMinutes: 20, isActive: true },
   procedures: { price: 0, hasSide: false, isActive: true },
   tests: { kind: 'LAB', low: null, high: null, criticalLow: null, criticalHigh: null, price: 0, isActive: true },
+  diseases: { spread: 'CONTACT', hiddenDays: 2, surfaceDays: 0, isActive: true },
   insurers: { isActive: true },
 };
 

@@ -67,7 +67,7 @@ export class WardService {
       stays: rest.stays.map(({ nightPrice, ...one }) => ({ ...one, nightPrice: Number(nightPrice) })),
     };
     if (!actor.can.has('ward')) return stay;
-    const [vitals, notes, medicines, allergies] = await Promise.all([
+    const [vitals, notes, medicines, allergies, diseases] = await Promise.all([
       this.database.vitalSign.findMany({
         where: { admissionId: id },
         include: { takenBy: author },
@@ -93,6 +93,18 @@ export class WardService {
         where: { patientId: found.patientId, endedAt: null },
         select: { id: true, substance: true, severity: true },
       }),
+      this.database.diseaseCase.findMany({
+        where: { admissionId: id, withdrawnAt: null },
+        select: {
+          id: true,
+          foundAt: true,
+          contagiousFrom: true,
+          note: true,
+          disease: { select: { id: true, nameAr: true, nameEn: true, spread: true } },
+          recordedBy: author,
+        },
+        orderBy: { foundAt: 'desc' },
+      }),
     ]);
     const isScored = yearsOld(found.patient.birthDate) >= scoredFrom;
     return {
@@ -103,6 +115,7 @@ export class WardService {
         weightKg: weightKg === null ? null : Number(weightKg),
         isScored,
         allergies,
+        diseases,
         vitals: vitals.map(signsOf),
         nextSigns: this.nextSigns(vitals[0], found.admittedAt, isScored),
         notes,

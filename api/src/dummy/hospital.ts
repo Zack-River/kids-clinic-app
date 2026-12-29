@@ -597,7 +597,7 @@ export async function fillHospital(
     .filter(({ isChild }) => !isChild)
     .slice(0, 7 * size.wards)
     .concat(idle.filter(({ isChild }) => isChild).slice(0, 2 * size.wards));
-  await add2(
+  const waitingIds = await add(
     db.admission,
     waitingFor.map((patient, index) => {
       const place = patient.isChild ? wardKinds[2] : wardKinds[index % 2];
@@ -617,6 +617,69 @@ export async function fillHospital(
       };
     }),
   );
+
+  // A few of them have a bed already, once the patient in it has left.
+  const promised = new Set<number>();
+  await add2(
+    db.bedStay,
+    waitingFor.flatMap((patient, index) => {
+      if (index % 3) return [];
+      const place = patient.isChild ? wardKinds[2] : wardKinds[index % 2];
+      const next = inside.find(
+        ({ stay: { bed, patient: other } }) =>
+          bed.departmentId === departmentOf.get(place.department) &&
+          (bed.kind === 'WARD' || bed.kind === 'PRIVATE') &&
+          other.sex === patient.sex &&
+          !promised.has(bed.id),
+      );
+      if (!next) return [];
+      const { bed, from, ward: kind } = next.stay;
+      promised.add(bed.id);
+      const startsAt = Math.max(from + kind.days * day, now + 0.4 * day) + 6 * hour;
+      return [
+        {
+          admissionId: waitingIds[index],
+          openAdmissionId: waitingIds[index],
+          bedId: bed.id,
+          status: 'RESERVED' as const,
+          startsAt: at(startsAt),
+          endsAt: at(startsAt + place.days * day),
+          nightPrice: bed.nightPrice,
+          placedById: desk.id,
+        },
+      ];
+    }),
+  );
+
+  // Major diseases: a few by chance, and one room where the same one keeps coming back.
+  const diseaseIds = (await db.disease.findMany({ orderBy: { id: 'asc' }, select: { id: true, nameEn: true } })).filter(
+    ({ nameEn }) => nameEn !== 'Measles',
+  );
+  const returning = diseaseIds.find(({ nameEn }) => nameEn === 'Clostridioides difficile') ?? diseaseIds[0];
+  if (returning) {
+    const long = stays
+      .map((stay, index) => ({ stay, admissionId: admissionIds[index], until: Math.min(stay.to, now - hour) }))
+      .filter(({ stay, until }) => stay.bed.kind === 'WARD' && until - stay.from > 2.5 * day);
+    const [busiest = []] = [...Map.groupBy(long, ({ stay }) => stay.bed.roomId).values()].toSorted(
+      (one, two) => two.length - one.length,
+    );
+    const again = new Set(busiest.slice(-6));
+    const spread = long.filter((one, index) => !again.has(one) && index % 14 === 3);
+    await add2(
+      db.diseaseCase,
+      [...again, ...spread].map((one, index) => {
+        const foundAt = one.stay.from + (2.1 + 0.3 * (index % 2)) * day;
+        return {
+          admissionId: one.admissionId,
+          diseaseId: again.has(one) ? returning.id : diseaseIds[index % diseaseIds.length].id,
+          contagiousFrom: at(foundAt - day),
+          foundAt: at(foundAt),
+          recordedById: doctorFor.get(one.stay)!,
+          createdAt: at(foundAt),
+        };
+      }),
+    );
+  }
 
   // Theatres and what is done in them.
   await db.equipment.createMany({

@@ -160,6 +160,24 @@ export const frequent: { name: string; table: string; index: string; sql: string
     sql: `SELECT * FROM bed_stays WHERE bed_id = 1 AND status = 'RESERVED' ORDER BY starts_at`,
   },
   {
+    name: 'everyone who lay in a bed',
+    table: 'bed_stays',
+    index: 'bed_stays_bed_id_status_starts_at_idx',
+    sql: `SELECT * FROM bed_stays WHERE bed_id = 1 AND status IN ('OCCUPIED', 'ENDED') ORDER BY starts_at DESC LIMIT 200`,
+  },
+  {
+    name: 'the major diseases of a stay',
+    table: 'disease_cases',
+    index: 'disease_cases_admission_id_idx',
+    sql: `SELECT * FROM disease_cases WHERE admission_id = 1`,
+  },
+  {
+    name: 'the major diseases of the last months',
+    table: 'disease_cases',
+    index: 'disease_cases_found_at_idx',
+    sql: `SELECT * FROM disease_cases WHERE found_at >= '2026-03-02' AND found_at < '2026-03-04'`,
+  },
+  {
     name: 'the last signs of a stay',
     table: 'vital_signs',
     index: 'vital_signs_admission_id_taken_at_idx',

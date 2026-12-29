@@ -20,6 +20,7 @@ const tabs: { tab: string; title: Word; part?: Module; ownerOnly?: boolean }[] =
   { tab: 'questions', title: 'questions' },
   { tab: 'positions', title: 'positions', ownerOnly: true },
   { tab: 'rooms', title: 'rooms', part: 'beds' },
+  { tab: 'diseases', title: 'diseases', part: 'beds' },
   { tab: 'theatres', title: 'theatres', part: 'surgery' },
   { tab: 'procedures', title: 'procedures', part: 'surgery' },
   { tab: 'equipment', title: 'equipment', part: 'surgery' },
@@ -257,6 +258,14 @@ const parts: Record<keyof Lists, Part[]> = {
     price,
     active,
   ],
+  diseases: [
+    ...both,
+    { name: 'spread', title: 'spread', kind: 'pick', group: 'spread', values: ['CONTACT', 'DROPLET', 'AIR'] },
+    { name: 'hiddenDays', title: 'disease.hidden-days', kind: 'number', start: 2 },
+    { name: 'watchDays', title: 'disease.watch-days', kind: 'number', start: 14 },
+    { name: 'surfaceDays', title: 'disease.surface-days', kind: 'number', start: 0 },
+    active,
+  ],
   insurers: [{ name: 'name', title: 'name', isHidden: true }, { name: 'phone', title: 'phone', clears: true }, active],
 };
 const titles: Record<keyof Lists, Word> = {
@@ -267,6 +276,7 @@ const titles: Record<keyof Lists, Word> = {
   equipment: 'equipment',
   procedures: 'procedures',
   tests: 'nav.tests',
+  diseases: 'diseases',
   insurers: 'insurers',
 };
 
@@ -358,6 +368,7 @@ function ListTab({ list }: { list: keyof Lists }) {
         </DialogButton>
       }
     >
+      {list === 'diseases' && <Notice tone="warn">{t('disease.list-note')}</Notice>}
       {list === 'tests' && <Notice tone="warn">{t('test.limits-note')}</Notice>}
       <Loaded from={rows}>
         {(all) => <Table label={t(titles[list])} rows={all} empty={t('none')} columns={columns} />}

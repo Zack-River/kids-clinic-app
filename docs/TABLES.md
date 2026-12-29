@@ -2,7 +2,7 @@
 
 Written by `scripts/tables.mjs` from the schema file. Do not edit. The reasons are in [DATABASE.md](DATABASE.md).
 
-66 tables. PK is the key, FK a link, UK a value that cannot repeat.
+68 tables. PK is the key, FK a link, UK a value that cannot repeat.
 Most tables also name the staff member who wrote the row. Those links are drawn only where they matter.
 
 ## Staff, settings and the change log
@@ -692,6 +692,30 @@ erDiagram
     int done_by_id FK
     datetime done_at
   }
+  diseases {
+    int id PK
+    string name_ar
+    string name_en UK
+    diseasespread spread
+    int hidden_days
+    int watch_days
+    int surface_days
+    boolean is_active
+  }
+  admissions ||--o{ disease_cases : admission
+  diseases ||--o{ disease_cases : disease
+  disease_cases {
+    int id PK
+    int admission_id FK
+    int disease_id FK
+    datetime contagious_from
+    datetime found_at
+    string note
+    int recorded_by_id FK
+    datetime withdrawn_at
+    string withdraw_reason
+    datetime created_at
+  }
 ```
 
 ## Surgery
@@ -927,6 +951,9 @@ Tested on every run in P0-09, and with 100,000 patients in P9-05.
 | Who waits for a bed | `admissions_status_priority_expected_from_idx` |
 | A patient's stays | `admissions_patient_id_created_at_idx` |
 | The plans of a bed | `bed_stays_bed_id_status_starts_at_idx` |
+| Everyone who lay in a bed | `bed_stays_bed_id_status_starts_at_idx` |
+| The major diseases of a stay | `disease_cases_admission_id_idx` |
+| The major diseases of the last months | `disease_cases_found_at_idx` |
 | The last signs of a stay | `vital_signs_admission_id_taken_at_idx` |
 | The medicines of a stay | `ward_medicines_admission_id_ends_at_idx` |
 | The doses already given | `ward_doses_ward_medicine_id_due_at_key` |

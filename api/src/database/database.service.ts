@@ -47,6 +47,7 @@ export async function lock(
     | 'beds'
     | 'rooms'
     | 'ward_medicines'
+    | 'disease_cases'
     | 'theatres'
     | 'surgeries'
     | 'equipment'

@@ -257,6 +257,10 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P13-12 A bed under repair, broken or removed takes nobody, and a reserved one is not counted as free
 - P13-13 A bed is marked when its patient is at risk or has late signs or a late medicine, and only for those who give care
 - P13-14 The beds offered to a patient are exactly those that a move accepts
+- P13-15 A bed remembers everyone who lay in it, the major diseases they had then, and what was done to it
+- P13-16 Everyone who shared a room with a contagious patient, or took the bed next, is found through every move
+- P13-17 A room with more cases than chance explains is named, and chance alone names almost none
+- P13-18 Only a doctor records or takes back a major disease, and reception never sees one
 
 ## Phase 14: surgery
 
@@ -295,3 +299,5 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-10 The map shows rooms, a room shows its beds in the colour of their state, and a bed opens its patient
 - P16-11 A patient who gets worse is marked on the room and the bed, and reception sees no mark
 - P16-12 A patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident
+- P16-13 The timeline shows who is in each bed, who comes next, and where two stays clash
+- P16-14 A doctor records a major disease, and the bed's history leads to everyone who was exposed

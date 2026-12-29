@@ -122,6 +122,39 @@ range for eight of ten days, and the chance that the ward runs out of beds.
 
 Code: [`occupancy.ts`](../api/src/beds/occupancy.ts).
 
+## Major diseases, from bed to bed
+
+**Questions.** Who may have caught it? Is a room itself part of the problem?
+
+**Who was exposed.** The patient is followed through every bed, from the first contagious moment. Two kinds of people are found:
+those who lay in the same room at the same time, with the hours they shared, and the next person in each bed, while the
+germ may still be on it. A pooled study of seven found about twice the odds of catching a germ after a patient who carried it
+([Mitchell 2015](https://pubmed.ncbi.nlm.nih.gov/26365827/)). Other studies found less, or nothing.
+
+**Where cases gather.** Each room is expected to have its share of the ward's cases, by the nights that patients spent in it.
+A room is named when chance alone would rarely give it so many (binomial), stricter as more rooms are tested
+(Benjamini–Hochberg, 5%), and never below 3 cases.
+
+- Only cases found late enough to have been caught here count: two days after coming in, or more for a disease that takes longer to show, such as 10 days for chickenpox.
+- Rooms are compared inside their own ward, and isolation rooms are left out, since the sick are sent there.
+- In 1,000 invented wards of 12 equal rooms and 20 cases, 1% had a false name. A room with eight times the risk was named in 81%, and one with four times in 26%.
+
+**The starting list** is a start, not advice. Each place checks it with its infection control team, and changes it under Set up.
+
+| Disease | Watch contacts | From |
+| --- | --- | --- |
+| Measles, chickenpox | 21 days | The longest usual time to fall ill, [CDC](https://www.cdc.gov/infection-control/media/pdfs/Guideline-IC-HCP-H.pdf) |
+| Influenza | 4 days | [CDC](https://www.cdc.gov/infection-control/hcp/healthcare-personnel-epidemiology-control/viral-respiratory-infections.html) |
+| Norovirus | 2 days | [CDC](https://www.cdc.gov/infection-control/media/pdfs/Guideline-Isolation-H.pdf) |
+| COVID-19 | 7 days | Our choice, above the 2 to 5.6 days that CDC gives |
+| Tuberculosis, C. difficile, MRSA, Acinetobacter | 28 to 70 days | Our choice, with no single official figure behind it |
+
+The days on a bed follow a review of germs on dry surfaces ([Kramer 2006](https://pmc.ncbi.nlm.nih.gov/articles/PMC1564025/)): months for
+C. difficile, MRSA and Acinetobacter, about two for stomach viruses, a few days for viruses of the airways. The exact numbers are our choice, and
+full disinfection ends them early.
+
+Code: [`outbreak.ts`](../api/src/ward/outbreak.ts), [`disease.service.ts`](../api/src/ward/disease.service.ts).
+
 ## The plan of the theatres
 
 **Question.** Which surgery goes where and when, so that the fewest wait past their day?
@@ -151,6 +184,8 @@ Code: `rank` in [`emergency.service.ts`](../api/src/emergency/emergency.service.
 - **In a steady ward, the forecast of beds is no better than "as many as today",** 3.4 beds off against 3.3. It gains where stays are short or uneven. Its use is the range and the chance of running out.
 - **The emergency order is a trade.** Against "the most urgent level first, always", the last of the least urgent waited 233 minutes instead of 419, but fewer of level 3 were seen within their hour: 72% instead of 97%. Level 2 was the same.
 - **One plan looks at 80 patients who wait for a bed, or 200 surgeries, at once,** the most urgent first. The rest come in the next plan.
+- **A room that is a little worse is not named.** The list of rooms needs several cases before it speaks. It says where to look, not why.
+- **Exposure is only what beds can show.** Staff, corridors, visitors and shared equipment are not followed.
 - **The surgery planner knows only what is entered.** It cannot see a missing instrument or a patient who has eaten. A person confirms every plan.
 - **A new clinic has no past,** so for the first weeks it mostly uses the booked lengths.
 - Illnesses are matched by their ICD code, or else by the written name. Without a code, two names for one illness count apart.

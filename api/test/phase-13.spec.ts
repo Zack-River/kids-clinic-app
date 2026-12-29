@@ -289,6 +289,95 @@ describe('phase 13: beds', () => {
     expect((await desk.get('/ward/alerts')).status).toBe(403);
   });
 
+  it('P13-15 a bed remembers its patients, their major diseases, and what was done to it', async () => {
+    const [bedId, other] = await room(2);
+    const [first, now] = [await inBed(bedId), Date.now()];
+    const [disease] = await clinic.database.disease.findMany({ where: { nameEn: 'MRSA' } });
+    const found = await doctor.post(`/admissions/${first.id}/diseases`, { diseaseId: disease.id, note: 'مزرعة' });
+    expect(found.status).toBe(201);
+    expect((await doctor.post(`/admissions/${first.id}/diseases`, { diseaseId: disease.id })).body.code).toBe(
+      'disease_known',
+    );
+    expect((await act(desk, first.id, 'move', { bedId: other })).status).toBe(204);
+
+    const history = async (id = bedId) => (await nurse.get(`/beds/${id}/history`)).body;
+    const seen = await history();
+    expect(seen.stays[0]).toMatchObject({ status: 'ENDED', admission: { id: first.id } });
+    expect(seen.stays[0].cases[0].disease.nameEn).toBe('MRSA');
+    // Empty now, so the next patient is told what may still be on it.
+    const until = new Date(seen.caution[0].until).getTime();
+    expect(Math.abs(until - now - disease.surfaceDays * day)).toBeLessThan(60_000);
+    expect((await desk.put(`/beds/${bedId}/state`, { state: 'READY' })).status).toBe(204);
+    expect((await history()).changes[0].state).toBe('READY');
+    expect((await history(other)).stays[0].endsAt).toBeNull();
+    expect((await history(other)).caution).toEqual([]);
+
+    // A mistake disappears from the bed and stays in the log.
+    expect((await doctor.post(`/disease-cases/${found.body.id}/withdraw`, { reason: 'عينة خاطئة' })).status).toBe(204);
+    expect((await history()).stays[0].cases).toEqual([]);
+    expect((await doctor.post(`/disease-cases/${found.body.id}/withdraw`, { reason: 'x' })).status).toBe(409);
+    const kept = { subjectType: 'Admission', subjectId: first.id, action: 'disease_withdrawn' };
+    expect(await clinic.database.auditLog.count({ where: kept })).toBe(1);
+  });
+
+  it('P13-16 finds everyone who was exposed, through every move', async () => {
+    const [one, two] = await room(2);
+    const [three] = await room(1);
+    const source = await inBed(one);
+    const beside = await inBed(two);
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    const place = { status: 'OCCUPIED' as const };
+    for (const { id } of [source, beside]) {
+      await clinic.database.bedStay.updateMany({
+        where: { admissionId: id, ...place },
+        data: { startsAt: hoursAgo(10) },
+      });
+      await clinic.database.admission.update({ where: { id }, data: { admittedAt: hoursAgo(10) } });
+    }
+    const { id: diseaseId } = await clinic.database.disease.findFirstOrThrow({ where: { nameEn: 'MRSA' } });
+    const times = { contagiousFrom: hoursAgo(4).toISOString(), foundAt: hoursAgo(1).toISOString() };
+    const { id } = (await doctor.post(`/admissions/${source.id}/diseases`, { diseaseId, ...times })).body;
+    await act(desk, source.id, 'move', { bedId: three });
+    await desk.put(`/beds/${one}/state`, { state: 'READY' });
+    const next = await inBed(one);
+    await inBed((await room(1))[0]);
+
+    const { exposed } = (await nurse.get(`/disease-cases/${id}`)).body;
+    expect(exposed.map((row: { id: number }) => row.id)).toEqual([next.id, beside.id]);
+    expect(exposed[0]).toMatchObject({ nextInBed: true, isWatched: true, bed: { id: one } });
+    // Only from the first contagious hour on.
+    expect(exposed[1]).toMatchObject({ nextInBed: false, hours: 4 });
+    const early = { diseaseId: diseaseId + 1, foundAt: hoursAgo(5).toISOString(), contagiousFrom: hoursAgo(1) };
+    expect((await doctor.post(`/admissions/${beside.id}/diseases`, early)).status).toBe(422);
+  });
+
+  it('P13-18 only a doctor records a major disease, and reception never sees one', async () => {
+    const [bedId] = await room(1);
+    const { id } = await inBed(bedId);
+    const { id: diseaseId } = await clinic.database.disease.findFirstOrThrow({ where: { nameEn: 'COVID-19' } });
+    for (const client of [desk, nurse])
+      expect((await client.post(`/admissions/${id}/diseases`, { diseaseId })).status).toBe(403);
+    const made = await doctor.post(`/admissions/${id}/diseases`, { diseaseId });
+    expect((await nurse.post(`/disease-cases/${made.body.id}/withdraw`, { reason: 'x' })).status).toBe(403);
+    expect((await nurse.get(`/admissions/${id}`)).body.care.diseases[0].disease.nameEn).toBe('COVID-19');
+    expect((await desk.get(`/admissions/${id}`)).raw).not.toContain('COVID');
+    for (const path of [`/beds/${bedId}/history`, '/ward/diseases', `/disease-cases/${made.body.id}`])
+      expect((await desk.get(path)).status).toBe(403);
+    // Five days inside is enough for one disease, and too soon for another.
+    const long = await inBed((await room(1))[0]);
+    const admittedAt = new Date(Date.now() - 5 * day);
+    await clinic.database.admission.update({ where: { id: long.id }, data: { admittedAt } });
+    for (const nameEn of ['Influenza', 'Chickenpox']) {
+      const { id: found } = await clinic.database.disease.findFirstOrThrow({ where: { nameEn } });
+      expect((await doctor.post(`/admissions/${long.id}/diseases`, { diseaseId: found })).status).toBe(201);
+    }
+    const { cases, spots } = (await nurse.get('/ward/diseases')).body;
+    expect(cases.find((one: { id: number }) => one.id === made.body.id)).toMatchObject({ caughtHere: false });
+    const mine = cases.filter((one: { admission: { id: number } }) => one.admission.id === long.id);
+    expect(mine.map((one: { caughtHere: boolean }) => one.caughtHere)).toEqual([false, true]);
+    expect(spots).toEqual([]);
+  });
+
   it('P13-11 reception sees the place and the dates, and nothing medical', async () => {
     const [bedId] = await room(1);
     const { id } = await inBed(bedId);

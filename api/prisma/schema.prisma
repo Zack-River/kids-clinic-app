@@ -191,6 +191,7 @@ model User {
   wardNotes            WardNote[]
   wardMedicines        WardMedicine[]
   wardDoses            WardDose[]
+  diseasesRecorded     DiseaseCase[]
   surgeries            Surgery[]              @relation("Surgeon")
   surgeriesCreated     Surgery[]              @relation("SurgeryCreator")
   surgeryTeams         SurgeryMember[]
@@ -1193,15 +1194,16 @@ model Admission {
   doctor        User              @relation("AdmissionDoctor", fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   createdBy     User              @relation("AdmissionCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  stays     BedStay[]
-  vitals    VitalSign[]
-  notes     WardNote[]
-  medicines WardMedicine[]
-  surgeries Surgery[]
-  orders    TestOrder[]
-  answers   CustomAnswer[]
-  emergency EmergencyCase?
-  bill      Bill?
+  stays        BedStay[]
+  vitals       VitalSign[]
+  notes        WardNote[]
+  medicines    WardMedicine[]
+  surgeries    Surgery[]
+  orders       TestOrder[]
+  answers      CustomAnswer[]
+  emergency    EmergencyCase?
+  bill         Bill?
+  diseaseCases DiseaseCase[]
 
   @@unique([id, patientId])
   @@index([status, priority, expectedFrom])
@@ -1328,6 +1330,52 @@ model WardDose {
 
   @@unique([wardMedicineId, dueAt])
   @@map("ward_doses")
+}
+
+enum DiseaseSpread {
+  CONTACT
+  DROPLET
+  AIR
+}
+
+/// Major diseases that the place follows from bed to bed.
+model Disease {
+  id          Int           @id @default(autoincrement()) @db.UnsignedInt
+  nameAr      String        @map("name_ar") @db.VarChar(100)
+  nameEn      String        @unique @map("name_en") @db.VarChar(100)
+  spread      DiseaseSpread
+  /// The soonest it shows after being caught. Found earlier, it was brought along.
+  hiddenDays  Int           @map("hidden_days") @db.UnsignedSmallInt
+  /// How long someone who was near the patient is followed.
+  watchDays   Int           @map("watch_days") @db.UnsignedSmallInt
+  /// How long it may stay on a bed.
+  surfaceDays Int           @map("surface_days") @db.UnsignedSmallInt
+  isActive    Boolean       @default(true) @map("is_active")
+
+  cases DiseaseCase[]
+
+  @@map("diseases")
+}
+
+model DiseaseCase {
+  id             Int       @id @default(autoincrement()) @db.UnsignedInt
+  admissionId    Int       @map("admission_id") @db.UnsignedInt
+  diseaseId      Int       @map("disease_id") @db.UnsignedInt
+  contagiousFrom DateTime  @map("contagious_from") @db.DateTime(0)
+  foundAt        DateTime  @map("found_at") @db.DateTime(0)
+  note           String?   @db.VarChar(500)
+  recordedById   Int       @map("recorded_by_id") @db.UnsignedInt
+  /// Recorded by mistake. The row stays, and counts for nothing.
+  withdrawnAt    DateTime? @map("withdrawn_at") @db.DateTime(0)
+  withdrawReason String?   @map("withdraw_reason") @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  admission      Admission @relation(fields: [admissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  disease        Disease   @relation(fields: [diseaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy     User      @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([admissionId])
+  @@index([foundAt])
+  @@map("disease_cases")
 }
 
 // ---------------------------------------------------------------- Surgery

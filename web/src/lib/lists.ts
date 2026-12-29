@@ -57,6 +57,13 @@ export interface TestType extends Named {
   price: string;
   isActive: boolean;
 }
+export interface Disease extends Named {
+  spread: 'CONTACT' | 'DROPLET' | 'AIR';
+  hiddenDays: number;
+  watchDays: number;
+  surfaceDays: number;
+  isActive: boolean;
+}
 export interface Insurer {
   id: number;
   name: string;
@@ -72,6 +79,7 @@ export interface Lists {
   equipment: Equipment;
   procedures: Procedure;
   tests: TestType;
+  diseases: Disease;
   insurers: Insurer;
 }
 

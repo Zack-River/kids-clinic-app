@@ -59,6 +59,8 @@ const stay = (values: string) =>
 const open = [...ward, stay("'2030-01-03', 'ADMITTED', 1, NOW(), NULL, NULL"), 'SET @a = LAST_INSERT_ID()'];
 const bedStay = (values: string) =>
   `INSERT INTO bed_stays (admission_id, bed_id, night_price, placed_by_id, starts_at, ends_at, status, occupied_bed_id, open_admission_id) VALUES (@a, @b, 0, 5, '2030-01-01', ${values})`;
+const disease = (values: string) =>
+  `INSERT INTO disease_cases (admission_id, disease_id, recorded_by_id, contagious_from, found_at, withdrawn_at, withdraw_reason) VALUES (@a, 1, 3, ${values})`;
 const signs = (place: string, oxygen = 98) =>
   `INSERT INTO vital_signs (admission_id, emergency_id, oxygen, respiration, systolic, pulse, temperature_c, taken_by_id) VALUES (${place}, ${oxygen}, 16, 120, 80, 37, 4)`;
 const theatre = (hours: string) =>
@@ -513,6 +515,24 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     [...open, bedStay("'2030-01-02', 'ENDED', NULL, NULL")],
     [...open, bedStay("'2029-01-02', 'ENDED', NULL, NULL")],
     /bed_stays_order/,
+  ],
+  [
+    'a disease is followed for a possible number of days',
+    'UPDATE diseases SET watch_days = 10 WHERE id = 1',
+    'UPDATE diseases SET watch_days = 0 WHERE id = 1',
+    /diseases_days/,
+  ],
+  [
+    'a disease is found after it could spread',
+    [...open, disease("'2030-01-01', '2030-01-02', NULL, NULL")],
+    [...open, disease("'2030-01-03', '2030-01-02', NULL, NULL")],
+    /disease_cases_times/,
+  ],
+  [
+    'a disease is taken back with a reason',
+    [...open, disease("'2030-01-01', '2030-01-02', NOW(), 'x'")],
+    [...open, disease("'2030-01-01', '2030-01-02', NOW(), NULL")],
+    /disease_cases_withdrawn/,
   ],
   ['signs belong to one place', [...open, signs('@a, NULL')], signs('NULL, NULL'), /vital_signs_one_place/],
   ['signs are possible numbers', [...open, signs('@a, NULL')], [...open, signs('@a, NULL', 120)], /vital_signs_range/],

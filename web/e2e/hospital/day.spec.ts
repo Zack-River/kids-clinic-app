@@ -310,8 +310,75 @@ test.describe('a patient through the hospital', () => {
     expect((await where(admission)).id).toBe(bed.id);
   });
 
+  test('P16-13 the timeline shows who is in each bed, who comes next, and where two stays clash', async () => {
+    type InBed = { startsAt: string; endsAt: string; admission: { id: number } };
+    type Bed = { id: number; now: InBed | null; next: InBed[] };
+    const wards = await (await nurse.request.get('/api/beds')).json();
+    const beds: Bed[] = wards.flatMap((one: { rooms: { beds: Bed[] }[] }) => one.rooms.flatMap((room) => room.beds));
+    const { now, next } = beds.find((one) => one.now && one.next.length)!;
+    const strip = (id: number) => nurse.locator(`.timeline a[href="/stays/${id}"]`);
+    await ready(nurse, '/beds/timeline');
+    await expect(strip(now!.admission.id)).toHaveClass('stay-in');
+    await expect(strip(next[0].admission.id)).toHaveClass('stay-next');
+    // Strips stand in the order of time, one after the other.
+    const [one, two] = [
+      (await strip(now!.admission.id).boundingBox())!,
+      (await strip(next[0].admission.id).boundingBox())!,
+    ];
+    expect(two.x).toBeGreaterThanOrEqual(one.x + one.width - 1);
+
+    const stayUntil = async (expectedTo: string) => {
+      const path = `/api/admissions/${now!.admission.id}`;
+      const { version } = await (await nurse.request.get(path)).json();
+      expect((await nurse.request.patch(path, { data: { expectedTo, version } })).status()).toBe(204);
+      await ready(nurse, '/beds/timeline');
+    };
+    await stayUntil(new Date(Date.parse(next[0].startsAt) + 2 * 86_400_000).toISOString());
+    await expect(strip(next[0].admission.id)).toHaveClass('stay-clash');
+    await expect(nurse.getByText(/^Beds promised before the present patient leaves: 1/)).toBeVisible();
+    await stayUntil(now!.endsAt);
+    await expect(strip(next[0].admission.id)).toHaveClass('stay-next');
+    await strip(now!.admission.id).click();
+    await expect(nurse).toHaveURL(new RegExp(`/stays/${now!.admission.id}$`));
+  });
+
+  test("P16-14 a doctor records a major disease, and the bed's history leads to everyone who was exposed", async () => {
+    type InBed = { admission: { id: number; patient: { fullName: string } } };
+    type Bed = { id: number; now: InBed | null };
+    const wards = await (await nurse.request.get('/api/beds')).json();
+    const rooms: { id: number; beds: Bed[] }[] = wards.flatMap((one: { rooms: object[] }) => one.rooms);
+    const room = rooms.find(({ beds }) => beds.filter(({ now }) => now).length > 1)!;
+    const [ill, beside] = room.beds.filter(({ now }) => now);
+    await ready(doctor, `/stays/${ill.now!.admission.id}`);
+    await press(doctor, 'Record a major disease');
+    await box(doctor).getByLabel('Disease').selectOption({ label: 'COVID-19 (Through the air)' });
+    await press(box(doctor), 'Save');
+    await expect(box(doctor)).toHaveCount(0);
+
+    await ready(nurse, `/beds/room/${room.id}`);
+    await nurse.locator(`a[href="/beds/bed/${ill.id}"]`).click();
+    await nurse.getByRole('link', { name: 'COVID-19' }).first().click();
+    await expect(nurse.getByRole('heading', { level: 1 })).toContainText(ill.now!.admission.patient.fullName);
+    const exposed = nurse.getByRole('table', { name: 'Who may have caught it' });
+    await expect(exposed.getByText(beside.now!.admission.patient.fullName, { exact: true })).toBeVisible();
+
+    await ready(nurse, '/beds/diseases');
+    // The invented hospital has one room where the same disease keeps coming back.
+    await expect(nurse.locator('.rooms .home')).toContainText(['Clostridioides difficile']);
+    await ready(desk, `/beds/room/${room.id}`);
+    await expect(desk.getByText('Bed history')).toHaveCount(0);
+    await desk.goto('/beds/diseases');
+    await expect(desk).toHaveURL(/\/beds$/);
+
+    await press(doctor, 'Recorded by mistake');
+    await box(doctor).getByLabel('Reason').fill('عينة خاطئة');
+    await press(box(doctor), 'Recorded by mistake');
+    await expect(doctor.getByText('No major disease recorded')).toBeVisible();
+  });
+
   test('P16-06 a surgery gets a time, and nobody passes the theatre door before the checklist is complete', async () => {
-    const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    // Tomorrow by the clinic's clock, also near midnight.
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(Date.now() + 86_400_000);
     const busy = await (await owner.request.get('/api/surgeries?status=IN_THEATRE')).json();
     const free = (await (await owner.request.get('/api/lists/theatres')).json()).find(
       ({ id }: { id: number }) => !busy.some((one: { theatre: { id: number } }) => one.theatre.id === id),

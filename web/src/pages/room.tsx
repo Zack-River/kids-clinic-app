@@ -112,6 +112,12 @@ function Beds({ roomId, beds }: { roomId: number; beds: Bed[] }) {
                   {t('bed.move-short')}
                 </Button>
               )}
+              {can('ward') && (
+                <Link className="bed-past" to={`/beds/bed/${bed.id}`}>
+                  {t('bed.history')}
+                  <span className="unseen"> {bed.label}</span>
+                </Link>
+              )}
             </li>
           ))}
         </ul>

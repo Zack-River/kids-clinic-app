@@ -8,12 +8,13 @@ async function pagesOf(role: Role, request: APIRequestContext): Promise<string[]
   const rooms = async () => (await read('/beds')).flatMap((ward: { rooms: { id: number }[] }) => ward.rooms);
   if (role === 'OWNER') {
     const [[surgery], [bill]] = [await read('/surgeries?status=REQUESTED'), await read('/bills?status=ISSUED')];
-    const tabs = 'departments services questions positions rooms theatres procedures equipment tests insurers';
+    const tabs = 'departments services questions positions rooms theatres procedures equipment tests diseases insurers';
     return [
       '/setup',
       ...tabs.split(' ').map((tab) => `/setup/${tab}`),
       '/beds',
       ...(await rooms()).slice(0, 2).map(({ id }: { id: number }) => `/beds/room/${id}`),
+      '/beds/timeline',
       '/beds/waiting',
       '/beds/outlook',
       '/surgery',
@@ -34,7 +35,17 @@ async function pagesOf(role: Role, request: APIRequestContext): Promise<string[]
   }
   if (role === 'RECEPTION') return ['/emergency', '/beds', '/patients'];
   const [stay] = await read('/admissions?status=ADMITTED');
-  if (role === 'NURSE') return ['/beds/work', '/tests', '/emergency', `/stays/${stay.id}`];
+  const { cases } = await read('/ward/diseases');
+  if (role === 'NURSE')
+    return [
+      '/beds/diseases',
+      `/beds/bed/${cases[0].bed.id}`,
+      `/beds/case/${cases[0].id}`,
+      '/beds/work',
+      '/tests',
+      '/emergency',
+      `/stays/${stay.id}`,
+    ];
   const { waiting } = await read('/emergency');
   return [
     `/stays/${stay.id}`,

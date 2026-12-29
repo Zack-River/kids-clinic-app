@@ -17,7 +17,7 @@ const areas = {
   'What each place sets up itself': [
     'Department', 'Service', 'Position', 'PositionPermission', 'CustomField', 'CustomOption', 'CustomAnswer',
   ],
-  'Beds and the ward': ['Room', 'Bed', 'Admission', 'BedStay', 'VitalSign', 'WardNote', 'WardMedicine', 'WardDose'],
+  'Beds and the ward': ['Room', 'Bed', 'Admission', 'BedStay', 'VitalSign', 'WardNote', 'WardMedicine', 'WardDose', 'Disease', 'DiseaseCase'],
   Surgery: [
     'Theatre', 'Equipment', 'Procedure', 'ProcedureEquipment', 'Surgery', 'SurgeryMember', 'SafetyCheck',
   ],

@@ -37,7 +37,7 @@ export async function loadDummyData(
     throw new Error('This clinic already holds data. Add --replace to DELETE all of it and load the dummy data.');
   }
   await emptyDatabase(database);
-  await fillClinic(database, passwordHash);
+  await fillClinic(database, passwordHash, timezone);
   await fillMonth(database, timezone);
   if (hospital) await fillHospital(database, { timezone, passwordHash, size });
 }
