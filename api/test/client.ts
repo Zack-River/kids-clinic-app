@@ -1,6 +1,8 @@
+import type { FastifyReply } from 'fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createApp } from '../src/app.js';
-import { COOKIE } from '../src/auth/session.service.js';
+import type { Actor } from '../src/auth/actor.js';
+import { COOKIE, SessionService } from '../src/auth/session.service.js';
 import { AppConfig } from '../src/config.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { RedisService } from '../src/database/redis.service.js';
@@ -71,18 +73,24 @@ export class TestClinic {
   close = () => this.app.close();
   visitor = (address?: string) => new Client(this.app, address);
 
+  /** A session of that role, opened without the slow password check. The sign-in itself has its own tests. */
   async as(role: Role): Promise<Client> {
-    const client = this.visitor();
-    await this.inDemo(() => client.post('/auth/demo', { role }));
-    return client;
+    const user = await this.database.user.findFirstOrThrow({ where: { role, isActive: true }, orderBy: { id: 'asc' } });
+    return this.open('staff', user.id, user.passwordHash);
   }
 
-  async inDemo<T>(work: () => Promise<T>): Promise<T> {
-    this.config.demo = true;
-    try {
-      return await work();
-    } finally {
-      this.config.demo = false;
-    }
+  async asParent(address?: string): Promise<Client> {
+    const { id, phone } = await this.database.guardian.findFirstOrThrow({
+      where: { phone: { not: null } },
+      orderBy: { id: 'asc' },
+    });
+    return this.open('guardian', id, phone!, address);
+  }
+
+  private async open(kind: Actor['kind'], id: number, secret: string, address?: string): Promise<Client> {
+    const client = this.visitor(address);
+    const reply = { setCookie: (_name: string, value: string) => void (client.cookie = value) };
+    await this.app.get(SessionService).open(reply as unknown as FastifyReply, kind, id, secret);
+    return client;
   }
 }

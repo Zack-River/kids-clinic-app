@@ -55,13 +55,6 @@ export class PortalController {
     return this.access.signIn(reply, ip, phone, code);
   }
 
-  @Public('Enters the invented clinic as a parent, in demo mode only')
-  @Post('portal/demo')
-  @HttpCode(204)
-  demo(@Ip() ip: string, @Res({ passthrough: true }) reply: FastifyReply) {
-    return this.access.enterDemo(reply, ip);
-  }
-
   @Can('family.write', 'Makes a sign-in code to read out to a parent')
   @Post('guardians/:id/portal-code')
   codeAtDesk(@Id() guardianId: number, @Me() me: StaffActor) {

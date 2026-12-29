@@ -5,6 +5,7 @@ import { useCan } from '../lib/session.tsx';
 import type { Child, Permission } from '../lib/types.ts';
 import type { Word } from '../lib/words.ts';
 import { Badge, Loaded, Page, Tabs } from '../ui/basics.tsx';
+import { Face } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
 
 const tabs: [string, Word, Permission][] = [
@@ -26,6 +27,7 @@ export function ChildPage() {
       {(found) => (
         <Page
           title={found.fullName}
+          face={<Face name={found.fullName} id={found.id} big />}
           note={
             <>
               {t('file.number')} {found.id} · {code('sex', found.sex)} · {age(found.birthDate)} ({day(found.birthDate)}){' '}

@@ -6,12 +6,9 @@ import { useCan, useMe } from './lib/session.tsx';
 import type { Clinic, Permission } from './lib/types.ts';
 import type { Word } from './lib/words.ts';
 import { Button } from './ui/basics.tsx';
-
-export function DemoBar() {
-  const { data } = useRead<Clinic>('/clinic');
-  const { t } = useText();
-  return data?.demo ? <p className="demo-bar">{t('demo.bar')}</p> : null;
-}
+import { Face } from './ui/face.tsx';
+import { Mark } from './ui/giraffe.tsx';
+import { Icon } from './ui/icons.tsx';
 
 type Item =
   'dashboard' | 'today' | 'children' | 'vaccines' | 'medicines' | 'money' | 'messages' | 'staff' | 'settings' | 'log';
@@ -37,8 +34,8 @@ export function Shell() {
   const can = useCan();
   const [open, setOpen] = useState(false);
   const [chosen, setStep] = useState<number | null>();
-  // The first visit to a demo starts the tour by itself.
-  const step = chosen === undefined ? (clinic?.demo && !localStorage.getItem(tourKey) ? 0 : null) : chosen;
+  // The first visit on a device starts the tour by itself.
+  const step = chosen === undefined ? (localStorage.getItem(tourKey) ? null : 0) : chosen;
   const mine = items.filter(([, permission]) => can(permission));
 
   function endTour() {
@@ -50,7 +47,7 @@ export function Shell() {
     queryClient.clear();
     void navigate('/sign-in');
   }
-  const shown = step === null ? null : mine[step][0];
+  const shown = step === null ? null : (mine[step]?.[0] ?? null);
 
   return (
     <div className="shell">
@@ -59,7 +56,7 @@ export function Shell() {
       </a>
       <aside className={open || shown ? 'side open' : 'side'}>
         <div className="brand">
-          <span className="mark" aria-hidden="true" />
+          <Mark />
           <strong>{clinic?.name}</strong>
           <button
             type="button"
@@ -78,31 +75,36 @@ export function Shell() {
               to={`/${item}`}
               className={({ isActive }) => [isActive && 'active', shown === item && 'spot'].filter(Boolean).join(' ')}
             >
+              <Icon name={item} />
               {t(`nav.${item}`)}
             </NavLink>
           ))}
         </nav>
-        <div className="who">
-          <NavLink to="/account">
-            <strong>{[me.title, me.name].filter(Boolean).join(' ')}</strong>
-            <span>{code('role', me.role)}</span>
-          </NavLink>
+      </aside>
+      <div>
+        <div className="top">
+          <span className="clinic">{clinic?.name}</span>
           <div className="row">
+            <NavLink to="/account">
+              <Face name={me.name} id={me.id} />
+              <span>
+                <strong>{[me.title, me.name].filter(Boolean).join(' ')}</strong>
+                <small>{code('role', me.role)}</small>
+              </span>
+            </NavLink>
             <LanguageSwitch />
-            {clinic?.demo && (
-              <button type="button" className="link" onClick={() => setStep(0)}>
-                {t('tour.again')}
-              </button>
-            )}
+            <button type="button" className="link" onClick={() => setStep(0)}>
+              {t('tour.again')}
+            </button>
             <button type="button" className="link" onClick={signOut}>
               {t('sign-out')}
             </button>
           </div>
         </div>
-      </aside>
-      <main id="content" tabIndex={-1}>
-        <Outlet />
-      </main>
+        <main id="content" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
       {step !== null && shown && (
         <section className="tour" aria-label={t('tour')} aria-live="polite">
           <p className="muted">{t('tour.step', { n: step + 1, all: mine.length })}</p>

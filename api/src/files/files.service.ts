@@ -60,7 +60,6 @@ export class FilesService {
   }
 
   async add(actor: StaffActor, childId: number, request: FastifyRequest) {
-    if (this.config.demo) throw forbidden('not_in_demo');
     if (!request.isMultipart()) throw new Problem('wrong_type', 415);
     const { fields, bytes } = await this.read(request);
     if (!kindsFor(actor).includes(fields.kind)) throw forbidden();

@@ -13,6 +13,7 @@ import { ApiError } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import type { Word } from '../lib/words.ts';
 import { Button, Failure } from './basics.tsx';
+import { Icon } from './icons.tsx';
 
 type Values = Record<string, unknown>;
 const Errors = createContext<Record<string, string>>({});
@@ -260,7 +261,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         <div className="card-head">
           <h2 id={id}>{title}</h2>
           <Button look="quiet" onClick={onClose} aria-label={t('close')}>
-            ✕
+            <Icon name="close" />
           </Button>
         </div>
         {children}

@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-285 tests, 0 failed. Checked up to phase 9.
+288 tests, 0 failed. Checked up to phase 9.
 
 ## Phase 0
 
@@ -39,7 +39,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P1-12 | A write sent from another website is refused | 1 | Passed |
 | P1-13 | A session ends after 30 idle minutes | 1 | Passed |
 | P1-14 | Clinic settings are saved and shown | 1 | Passed |
-| P1-15 | One-click demo roles exist only in demo mode, where passwords cannot change | 1 | Passed |
+| P1-15 | There is no way in without a password, and no feature is turned off | 1 | Passed |
 
 ## Phase 2
 
@@ -143,7 +143,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P7-09 | A parent requests a free time, and reception confirms or refuses | 1 | Passed |
 | P7-10 | A parent gives and withdraws reminder consent | 1 | Passed |
 | P7-11 | An unknown phone gets the same answer as a known one | 1 | Passed |
-| P7-12 | The nightly reset restores the invented clinic, only in demo mode | 1 | Passed |
+| P7-12 | The dummy data loads into an empty clinic, and replaces a full one only when told to | 1 | Passed |
 | P7-13 | A parent cannot use any staff endpoint | 2 | Passed |
 
 ## Phase 8
@@ -151,15 +151,15 @@ Written by `scripts/phase.mjs`. Do not edit.
 | Case | What must be true | Tests | Result |
 | --- | --- | --- | --- |
 | P8-01 | One switch changes the words and the page direction | 3 | Passed |
-| P8-02 | One click enters each demo role, and each sees only its own pages | 6 | Passed |
-| P8-03 | The visit story runs from the parent's request to the owner's dashboard | 3 | Passed |
+| P8-02 | Each role signs in with its password, a parent with a code, and each sees only its own pages | 6 | Passed |
+| P8-03 | The visit story runs from the parent's request to the owner's dashboard | 4 | Passed |
 | P8-04 | The waiting-room screen changes without a refresh | 1 | Passed |
 | P8-05 | A dose too high shows the warning and asks for a reason | 3 | Passed |
 | P8-06 | Wrong fields are marked beside the field | 2 | Passed |
 | P8-07 | An ended session returns to sign-in | 1 | Passed |
 | P8-08 | No page scrolls sideways on a phone | 14 | Passed |
-| P8-09 | No page has a serious accessibility fault | 14 | Passed |
-| P8-10 | Every page says it is a demo and not medical advice | 14 | Passed |
+| P8-09 | No page has a serious accessibility fault | 16 | Passed |
+| P8-10 | Every page has one heading, and the browser tab carries its name | 14 | Passed |
 | P8-11 | Receipt, prescription and vaccine card print cleanly | 4 | Passed |
 | P8-12 | The guided tour runs and can be skipped | 1 | Passed |
 

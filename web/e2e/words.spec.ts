@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { words } from '../src/lib/words.ts';
 
 const code = readdirSync('../api/src', { recursive: true, encoding: 'utf8' })
-  .filter((path) => path.endsWith('.ts') && !path.includes('generated') && !path.includes('demo'))
+  .filter((path) => path.endsWith('.ts') && !path.includes('generated') && !path.includes('dummy'))
   .map((path) => readFileSync(`../api/src/${path}`, 'utf8'))
   .join('\n');
 const found = (pattern: RegExp) => [...new Set([...code.matchAll(pattern)].map(([, one]) => one))];

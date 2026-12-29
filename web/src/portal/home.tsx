@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useText } from '../lib/language.tsx';
 import { Page } from '../ui/basics.tsx';
+import { Face } from '../ui/face.tsx';
 import { useParent } from './shell.tsx';
 
 export function ParentHome() {
@@ -12,8 +13,11 @@ export function ParentHome() {
         {children.map((child) => (
           <li key={child.id}>
             <Link to={`/parent/children/${child.id}`}>
-              <strong>{child.fullName}</strong>
-              <span>{age(child.birthDate)}</span>
+              <Face name={child.fullName} id={child.id} big />
+              <span>
+                <strong>{child.fullName}</strong>
+                <small>{age(child.birthDate)}</small>
+              </span>
             </Link>
           </li>
         ))}

@@ -8,7 +8,6 @@ import { Sheet } from './sheet.tsx';
 
 interface Receipt extends Payment {
   paidSoFar: number;
-  clinic: { print_footer: string };
   visit: { id: number; startsAt: string; fee: number; child: ChildLine; doctor: Person };
 }
 
@@ -18,7 +17,7 @@ export function PrintReceipt() {
   return (
     <Loaded from={receipt}>
       {(row) => (
-        <Sheet title={`${t(row.amount < 0 ? 'receipt.refund' : 'receipt')} ${row.id}`} footer={row.clinic.print_footer}>
+        <Sheet title={`${t(row.amount < 0 ? 'receipt.refund' : 'receipt')} ${row.id}`}>
           <dl className="facts">
             <dt>{t('date')}</dt>
             <dd>

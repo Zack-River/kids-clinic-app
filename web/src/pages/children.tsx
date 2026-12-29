@@ -5,6 +5,7 @@ import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
 import type { ChildLine } from '../lib/types.ts';
 import { Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
+import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 
 export const relationships = ['MOTHER', 'FATHER', 'GRANDPARENT', 'OTHER'];
@@ -58,9 +59,11 @@ export function ChildrenPage() {
                   {
                     title: t('name'),
                     show: ({ id, fullName }) => (
-                      <Link to={`/children/${id}`}>
-                        <strong>{fullName}</strong>
-                      </Link>
+                      <PersonLine name={fullName} id={id}>
+                        <Link to={`/children/${id}`}>
+                          <strong>{fullName}</strong>
+                        </Link>
+                      </PersonLine>
                     ),
                   },
                   { title: t('age'), show: ({ birthDate }) => age(birthDate) },

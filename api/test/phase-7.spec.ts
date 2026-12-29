@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Queue } from 'bullmq';
 import { addDays, localDay, momentAt } from '../src/common/clock.js';
-import { fillDemo } from '../src/demo/clinic.js';
-import { emptyDatabase } from '../src/demo/empty.js';
-import { ResetService } from '../src/demo/reset.service.js';
+import { fillClinic } from '../src/dummy/clinic.js';
+import { emptyDatabase } from '../src/dummy/empty.js';
+import { loadDummyData } from '../src/dummy/load.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
 import { MessagesService } from '../src/messages/messages.service.js';
 import { RemindersService } from '../src/messages/reminders.service.js';
@@ -345,8 +345,7 @@ describe('phase 7: reminders and the parent portal', () => {
   });
 
   it('P7-13 breaks nowhere, whoever calls and whatever is missing', async () => {
-    const mother = clinic.visitor('10.7.3.1');
-    await clinic.inDemo(() => mother.post('/portal/demo'));
+    const mother = await clinic.asParent('10.7.3.1');
     const { paths } = (await mother.get('/docs.json')).body as { paths: Record<string, Record<string, unknown>> };
     const callers = [await clinic.as('OWNER'), await clinic.as('DOCTOR'), mother];
     for (const [path, methods] of Object.entries(paths)) {
@@ -368,25 +367,30 @@ describe('phase 7: reminders and the parent portal', () => {
   // Other files expect the short version of the invented clinic.
   afterAll(async () => {
     await emptyDatabase(clinic.database);
-    await fillDemo(clinic.database);
+    await fillClinic(clinic.database);
   });
 
-  it('P7-12 restores the invented clinic, only in demo mode', async () => {
-    const reset = clinic.app.get(ResetService);
+  it('P7-12 loads the dummy data into an empty clinic, and replaces a full one only when told to', async () => {
+    const options = { password: 'a password for tests', timezone: clinic.config.timezone };
     await make.child();
     const before = await clinic.database.child.count();
-    await expect(reset.run()).rejects.toThrow('not a demo');
+    await expect(loadDummyData(clinic.database, options)).rejects.toThrow('already holds data');
     expect(await clinic.database.child.count()).toBe(before);
-    await clinic.inDemo(() => reset.run());
+
+    await loadDummyData(clinic.database, { ...options, replace: true });
     const children = await clinic.database.child.count();
     expect(children).toBeGreaterThan(6);
-    await clinic.inDemo(() => reset.run());
-    expect(await clinic.database.child.count()).toBe(children);
     expect(await clinic.database.growthReference.count()).toBe(1048);
-    expect((await clinic.as('OWNER')).cookie).toBeTruthy();
-    const visitor = clinic.visitor();
-    expect((await visitor.post('/portal/demo')).status).toBe(404);
-    await clinic.inDemo(() => visitor.post('/portal/demo'));
-    expect((await visitor.get('/portal/me')).body.children.length).toBeGreaterThan(0);
-  });
+
+    await emptyDatabase(clinic.database);
+    await loadDummyData(clinic.database, options);
+    expect(await clinic.database.child.count()).toBe(children);
+
+    for (const username of ['owner', 'manager', 'doctor', 'nurse', 'reception']) {
+      const visitor = clinic.visitor('10.7.4.1');
+      expect((await visitor.post('/auth/sign-in', { username, password: options.password })).status).toBe(200);
+      expect((await visitor.get('/auth/me')).body).toMatchObject({ username, mustChangePassword: false });
+    }
+    expect((await (await clinic.asParent()).get('/portal/me')).body.children.length).toBeGreaterThan(0);
+  }, 60_000);
 });

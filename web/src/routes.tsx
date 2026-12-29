@@ -32,82 +32,72 @@ import { ParentSignIn } from './portal/sign-in.tsx';
 import { PrintPrescription } from './print/prescription.tsx';
 import { PrintReceipt } from './print/receipt.tsx';
 import { PrintVaccines } from './print/vaccines.tsx';
-import { DemoBar, Shell } from './shell.tsx';
+import { Shell } from './shell.tsx';
 
 /** The owner starts from the numbers, everyone else from today's visits. */
 const Home = () => <Navigate to={useCan()('report.read') ? '/dashboard' : '/today'} replace />;
 const only = (to: Permission, page: ReactNode) => <Allowed to={to}>{page}</Allowed>;
 
 export const router = createBrowserRouter([
+  { path: 'sign-in', element: <SignInPage /> },
+  { path: 'queue', element: <QueuePage /> },
+  { path: 'verify/:code', element: <VerifyPage /> },
+  { path: 'parent/sign-in', element: <ParentSignIn /> },
   {
+    path: 'parent',
+    element: <ParentShell />,
+    children: [
+      { index: true, element: <ParentHome /> },
+      { path: 'children/:id', element: <ParentChildPage /> },
+    ],
+  },
+  {
+    path: 'print',
     element: (
-      <>
-        <DemoBar />
+      <StaffOnly>
         <Outlet />
-      </>
+      </StaffOnly>
     ),
     children: [
-      { path: 'sign-in', element: <SignInPage /> },
-      { path: 'queue', element: <QueuePage /> },
-      { path: 'verify/:code', element: <VerifyPage /> },
-      { path: 'parent/sign-in', element: <ParentSignIn /> },
+      { path: 'receipt/:id', element: only('money.take', <PrintReceipt />) },
+      { path: 'prescription/:id', element: only('medical', <PrintPrescription />) },
+      { path: 'vaccines/:id', element: only('vaccine.read', <PrintVaccines />) },
+    ],
+  },
+  {
+    element: (
+      <StaffOnly>
+        <Shell />
+      </StaffOnly>
+    ),
+    children: [
+      { index: true, element: <Home /> },
+      { path: 'dashboard', element: only('report.read', <DashboardPage />) },
+      { path: 'today', element: only('visit.read', <TodayPage />) },
+      { path: 'visits/:id', element: only('visit.read', <VisitPage />) },
+      { path: 'children', element: only('family.read', <ChildrenPage />) },
       {
-        path: 'parent',
-        element: <ParentShell />,
+        path: 'children/:id',
+        element: only('family.read', <ChildPage />),
         children: [
-          { index: true, element: <ParentHome /> },
-          { path: 'children/:id', element: <ParentChildPage /> },
+          { index: true, element: <ChildOverview /> },
+          { path: 'visits', element: <ChildVisits /> },
+          { path: 'health', element: only('allergy', <ChildHealth />) },
+          { path: 'vaccines', element: only('vaccine.read', <ChildVaccines />) },
+          { path: 'growth', element: only('measure', <ChildGrowth />) },
+          { path: 'history', element: only('medical', <ChildHistory />) },
+          { path: 'files', element: <ChildFiles /> },
         ],
       },
-      {
-        path: 'print',
-        element: (
-          <StaffOnly>
-            <Outlet />
-          </StaffOnly>
-        ),
-        children: [
-          { path: 'receipt/:id', element: only('money.take', <PrintReceipt />) },
-          { path: 'prescription/:id', element: only('medical', <PrintPrescription />) },
-          { path: 'vaccines/:id', element: only('vaccine.read', <PrintVaccines />) },
-        ],
-      },
-      {
-        element: (
-          <StaffOnly>
-            <Shell />
-          </StaffOnly>
-        ),
-        children: [
-          { index: true, element: <Home /> },
-          { path: 'dashboard', element: only('report.read', <DashboardPage />) },
-          { path: 'today', element: only('visit.read', <TodayPage />) },
-          { path: 'visits/:id', element: only('visit.read', <VisitPage />) },
-          { path: 'children', element: only('family.read', <ChildrenPage />) },
-          {
-            path: 'children/:id',
-            element: only('family.read', <ChildPage />),
-            children: [
-              { index: true, element: <ChildOverview /> },
-              { path: 'visits', element: <ChildVisits /> },
-              { path: 'health', element: only('allergy', <ChildHealth />) },
-              { path: 'vaccines', element: only('vaccine.read', <ChildVaccines />) },
-              { path: 'growth', element: only('measure', <ChildGrowth />) },
-              { path: 'history', element: only('medical', <ChildHistory />) },
-              { path: 'files', element: <ChildFiles /> },
-            ],
-          },
-          { path: 'vaccines/:tab?', element: only('vaccine.read', <VaccinesPage />) },
-          { path: 'medicines/:tab?', element: only('catalogue.write', <MedicinesPage />) },
-          { path: 'money/:tab?', element: only('money.take', <MoneyPage />) },
-          { path: 'messages', element: only('message.read', <MessagesPage />) },
-          { path: 'staff', element: only('staff.manage', <StaffPage />) },
-          { path: 'settings', element: only('settings.manage', <SettingsPage />) },
-          { path: 'log', element: only('audit.read', <AuditPage />) },
-          { path: 'account', element: <AccountPage /> },
-          { path: '*', element: <Navigate to="/" replace /> },
-        ],
-      },
+      { path: 'vaccines/:tab?', element: only('vaccine.read', <VaccinesPage />) },
+      { path: 'medicines/:tab?', element: only('catalogue.write', <MedicinesPage />) },
+      { path: 'money/:tab?', element: only('money.take', <MoneyPage />) },
+      { path: 'messages', element: only('message.read', <MessagesPage />) },
+      { path: 'staff', element: only('staff.manage', <StaffPage />) },
+      { path: 'settings', element: only('settings.manage', <SettingsPage />) },
+      { path: 'log', element: only('audit.read', <AuditPage />) },
+      { path: 'account', element: <AccountPage /> },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
 ]);

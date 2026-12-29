@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { call, queryClient, useRead } from '../lib/api.ts';
-import { LanguageSwitch, useText } from '../lib/language.tsx';
+import { useText } from '../lib/language.tsx';
 import type { Clinic } from '../lib/types.ts';
 import { Button, Notice, Page } from '../ui/basics.tsx';
+import { Door } from '../ui/door.tsx';
 import { Field, Form } from '../ui/form.tsx';
 
 export function ParentSignIn() {
@@ -11,48 +12,56 @@ export function ParentSignIn() {
   const navigate = useNavigate();
   const { data: clinic } = useRead<Clinic>('/clinic');
   const { ended } = (useLocation().state ?? {}) as { ended?: boolean };
-  const [phone, setPhone] = useState<string | null>(null);
+  // Null until there is a code to type. Reception may have given one before the parent came here.
+  const [code, setCode] = useState<{ sentTo?: string } | null>(null);
+  const phone = (
+    <Field
+      label={t('phone')}
+      name="phone"
+      type="tel"
+      dir="ltr"
+      autoComplete="tel"
+      hint={t('parent.phone-hint')}
+      wide
+      autoFocus
+    />
+  );
   return (
-    <main className="door">
-      <div className="door-top">
-        <LanguageSwitch />
-      </div>
+    <Door>
       <Page title={t('parent.door')} note={clinic?.name}>
         {ended && <Notice tone="warn">{t('sign-in.ended')}</Notice>}
-        {phone === null ? (
+        {code === null ? (
           <Form<{ phone: string }>
+            key="phone"
             action={t('parent.send')}
             submit={async (values) => {
               await call('POST', '/portal/code', values);
-              setPhone(values.phone);
+              setCode({ sentTo: values.phone });
             }}
+            more={
+              <Button look="quiet" onClick={() => setCode({})}>
+                {t('parent.have-code')}
+              </Button>
+            }
           >
-            <Field
-              label={t('phone')}
-              name="phone"
-              type="tel"
-              dir="ltr"
-              autoComplete="tel"
-              hint={t('parent.phone-hint')}
-              wide
-              autoFocus
-            />
+            {phone}
           </Form>
         ) : (
           <Form<object>
+            key="code"
             action={t('sign-in')}
             submit={async (values) => {
-              await call('POST', '/portal/sign-in', { ...values, phone });
+              await call('POST', '/portal/sign-in', { phone: code.sentTo, ...values });
               queryClient.clear();
               void navigate('/parent', { replace: true });
             }}
             more={
-              <Button look="quiet" onClick={() => setPhone(null)}>
-                {t('parent.other-phone')}
+              <Button look="quiet" onClick={() => setCode(null)}>
+                {t(code.sentTo ? 'parent.other-phone' : 'parent.no-code')}
               </Button>
             }
           >
-            <Notice>{t('parent.sent')}</Notice>
+            {code.sentTo ? <Notice>{t('parent.sent')}</Notice> : phone}
             <Field
               label={t('sign-in.code')}
               name="code"
@@ -60,7 +69,7 @@ export function ParentSignIn() {
               autoComplete="one-time-code"
               maxLength={6}
               wide
-              autoFocus
+              autoFocus={!!code.sentTo}
             />
           </Form>
         )}
@@ -68,6 +77,6 @@ export function ParentSignIn() {
           <Link to="/sign-in">{t('staff.door')}</Link>
         </p>
       </Page>
-    </main>
+    </Door>
   );
 }

@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useRead, useSend } from '../lib/api.ts';
+import { useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useMe } from '../lib/session.tsx';
-import type { Clinic } from '../lib/types.ts';
 import { Badge, Button, Card, Notice, Page } from '../ui/basics.tsx';
 import { DialogButton, Field, Form } from '../ui/form.tsx';
 
@@ -10,38 +9,31 @@ export function AccountPage() {
   const { t, code } = useText();
   const me = useMe();
   const send = useSend();
-  const { data: clinic } = useRead<Clinic>('/clinic');
   const [saved, setSaved] = useState(false);
   return (
     <Page title={t('account')} note={`${me.name} · ${code('role', me.role)}`}>
       {me.mustChangePassword && <Notice tone="warn">{t('password.first')}</Notice>}
-      {clinic?.demo ? (
-        <Notice>{t('demo.staff')}</Notice>
-      ) : (
-        <>
-          <Card title={t('password.change')}>
-            {saved && <Notice tone="good">{t('password.changed')}</Notice>}
-            <Form<object>
-              action={t('save')}
-              resets
-              submit={async (body) => {
-                await send.mutateAsync({ path: '/auth/password', body });
-                setSaved(true);
-              }}
-            >
-              <Field label={t('password.current')} name="current" type="password" autoComplete="current-password" />
-              <Field
-                label={t('password.next')}
-                name="next"
-                type="password"
-                autoComplete="new-password"
-                hint={t('password.hint')}
-              />
-            </Form>
-          </Card>
-          {!me.mustChangePassword && <TwoStep isOn={me.hasTwoStep} />}
-        </>
-      )}
+      <Card title={t('password.change')}>
+        {saved && <Notice tone="good">{t('password.changed')}</Notice>}
+        <Form<object>
+          action={t('save')}
+          resets
+          submit={async (body) => {
+            await send.mutateAsync({ path: '/auth/password', body });
+            setSaved(true);
+          }}
+        >
+          <Field label={t('password.current')} name="current" type="password" autoComplete="current-password" />
+          <Field
+            label={t('password.next')}
+            name="next"
+            type="password"
+            autoComplete="new-password"
+            hint={t('password.hint')}
+          />
+        </Form>
+      </Card>
+      {!me.mustChangePassword && <TwoStep isOn={me.hasTwoStep} />}
     </Page>
   );
 }

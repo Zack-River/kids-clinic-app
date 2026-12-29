@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 const day = 86_400_000;
 
 /** An invented clinic for trying the app. No person here is real. */
-export async function fillDemo(db: PrismaClient): Promise<void> {
+export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<void> {
   const today = new Date(new Date().toISOString().slice(0, 10));
   const daysFromNow = (days: number, hour = 0, minute = 0) =>
     new Date(today.getTime() + days * day + (hour * 60 + minute) * 60_000);
@@ -14,15 +14,15 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
     async (tx) => {
       await tx.setting.createMany({
         data: [
-          { key: 'clinic_name', value: 'عيادة الأطفال التجريبية' },
-          { key: 'print_footer', value: 'بيانات تجريبية غير حقيقية' },
+          { key: 'clinic_name', value: 'عيادة الزرافة للأطفال' },
+          { key: 'print_footer', value: 'بيانات غير حقيقية، وليست نصيحة طبية' },
         ],
       });
 
-      // "!" is no valid hash, so nobody can sign in with a password yet.
+      // Without a password, "!" is no valid hash, so nobody can sign in with one.
       const staff = (username: string, name: string, role: Prisma.UserCreateInput['role'], rest = {}) =>
         tx.user.create({
-          data: { username, name, role, passwordHash: '!', mustChangePassword: false, ...rest },
+          data: { username, name, role, passwordHash, mustChangePassword: false, ...rest },
         });
       const owner = await staff('owner', 'سلمى الشريف', 'OWNER', {
         title: 'د.',
@@ -83,7 +83,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
       // Round numbers for trying the check. A real clinic enters and approves its own.
       const limits = {
         route: 'ORAL',
-        source: 'Demo value, not medical advice',
+        source: 'Dummy value, not medical advice',
         approvedById: doctor.id,
         approvedAt: daysFromNow(-60),
       } as const;
@@ -110,8 +110,9 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
         ],
       });
 
-      // As described in PMC12831249. Approved here only so the demo can show due dates.
-      const source = 'Demo schedule, after BMC Infect Dis 2025 (PMC12831249). A doctor must confirm it before real use';
+      // As described in PMC12831249. Approved here only so the app can show due dates.
+      const source =
+        'Dummy schedule, after BMC Infect Dis 2025 (PMC12831249). A doctor must confirm it before real use';
       const plan: [string, number[]][] = [
         ['BCG', [0]],
         ['Hepatitis B (birth dose)', [0]],
@@ -183,7 +184,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
           data: {
             fullName: family.parent,
             searchName: searchable(family.parent),
-            phone: `+2010000000${10 + index}`,
+            phone: `+2019000000${10 + index}`,
             address: 'عنوان تجريبي',
           },
         });
@@ -214,7 +215,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
               childId: child.id,
               guardianId: guardian.id,
               purpose,
-              wordingVersion: 'demo-1',
+              wordingVersion: 'v1',
               givenAt: daysFromNow(-30),
               recordedById: desk.id,
             })),
@@ -300,7 +301,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
       const batch = await tx.vaccineBatch.create({
         data: {
           vaccineId: vaccines.MMR,
-          batchNumber: 'DEMO-1',
+          batchNumber: 'B-1001',
           expiresOn: daysFromNow(300),
           stockMoves: {
             create: { changeBy: 20, reason: 'RECEIVED', userId: nurse.id },

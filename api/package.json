@@ -19,7 +19,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "db:seed": "prisma db seed",
-    "demo:reset": "node --import tsx prisma/reset.ts",
+    "dummy": "node --import tsx src/dummy/load.ts",
     "db:migrate": "prisma migrate dev"
   },
   "dependencies": {

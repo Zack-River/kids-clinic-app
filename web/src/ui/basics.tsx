@@ -30,11 +30,14 @@ export function Page({
   title,
   note,
   actions,
+  face,
   children,
 }: {
   title: string;
   note?: ReactNode;
   actions?: ReactNode;
+  /** A picture: beside the title for a person, or at the end of the band. */
+  face?: ReactNode;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -43,9 +46,12 @@ export function Page({
   return (
     <>
       <header className="page-head">
-        <div>
-          <h1>{title}</h1>
-          {note && <p className="muted">{note}</p>}
+        <div className="title">
+          {face}
+          <div>
+            <h1>{title}</h1>
+            {note && <p className="muted">{note}</p>}
+          </div>
         </div>
         {actions && <div className="row">{actions}</div>}
       </header>

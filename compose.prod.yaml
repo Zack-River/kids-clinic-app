@@ -1,5 +1,5 @@
 # A real clinic: docker compose -f compose.prod.yaml up -d --build
-# Start it on an empty server. It holds no invented data. See docs/PRODUCTION.md.
+# It starts empty. The README has the command that fills it with invented people. See docs/PRODUCTION.md.
 name: clinic
 
 x-safe: &safe
@@ -53,9 +53,11 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:?the address people type, such as https://clinic.example.com}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-Africa/Cairo}
-      DEMO_MODE: ${DEMO_MODE:-false}
       MESSAGES: ${MESSAGES:-none}
+      BACKUPS_PATH: /data/backups
       ALERT_URL: ${ALERT_URL:-}
+      # Read only by the command that loads the dummy data. A real clinic leaves it empty.
+      DUMMY_PASSWORD: ${DUMMY_PASSWORD:-}
     volumes: ["files:/data/files", "backups:/data/backups:ro"]
     depends_on:
       migrate: { condition: service_completed_successfully }

@@ -13,9 +13,9 @@ export class BackupsService {
     private readonly alerts: Alerts,
   ) {}
 
-  /** Made once a day, so more than 26 hours means that one is missing. A demo has nothing worth keeping. */
+  /** Made once a day, so more than 26 hours means that one is missing. */
   async state(): Promise<{ state: 'off' | 'ok' | 'late'; last: Date | null }> {
-    if (this.config.demo) return { state: 'off', last: null };
+    if (!this.config.backupsPath) return { state: 'off', last: null };
     const names = await readdir(this.config.backupsPath).catch(() => []);
     const moments = names.flatMap((name) => {
       const [, day, hours, minutes, seconds] = /^(\d{4}-\d\d-\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(name) ?? [];

@@ -9,7 +9,6 @@ import { Sheet } from './sheet.tsx';
 interface Printed extends Prescription {
   picture: string;
   link: string;
-  clinic: { print_footer: string };
   consultation: { diagnoses: { label: string }[]; visit: { child: ChildLine } };
 }
 
@@ -21,7 +20,7 @@ export function PrintPrescription() {
       {(row) => {
         const { child } = row.consultation.visit;
         return (
-          <Sheet title={`${t('prescription')} ${row.id}`} footer={row.clinic.print_footer}>
+          <Sheet title={`${t('prescription')} ${row.id}`}>
             {row.cancelledAt && <p className="stamp">{t('cancelled')}</p>}
             <dl className="facts">
               <dt>{t('child')}</dt>

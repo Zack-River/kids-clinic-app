@@ -1,5 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { open, ready } from './clinic.ts';
+import { expect, type Page, test } from '@playwright/test';
+import { open, password, ready, stateOf } from './clinic.ts';
+
+async function signIn(page: Page, username: string): Promise<void> {
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
 
 test('P8-01 one switch changes the words and the direction, and is remembered', async ({ browser }) => {
   const page = await open(browser, 'OWNER', 'ar');
@@ -45,10 +51,10 @@ const menus = {
   Reception: ['Today’s visits', 'Children', 'Vaccines', 'Money', 'Messages'],
 };
 for (const [role, menu] of Object.entries(menus)) {
-  test(`P8-02 one click enters as ${role}, who sees only their own pages`, async ({ browser }) => {
+  test(`P8-02 ${role} signs in with a password and sees only their own pages`, async ({ browser }) => {
     const page = await open(browser, 'VISITOR');
     await ready(page, '/sign-in');
-    await page.getByRole('button', { name: role, exact: true }).click();
+    await signIn(page, role.toLowerCase());
     await expect(page.locator('#menu a')).toHaveText(menu);
     // A page of someone else sends them home.
     if (!menu.includes('Staff')) {
@@ -59,10 +65,18 @@ for (const [role, menu] of Object.entries(menus)) {
   });
 }
 
-test('P8-02 one click enters as a parent, who sees only their own children', async ({ browser }) => {
+test('P8-02 a parent signs in with a code from reception and sees only their own children', async ({ browser }) => {
+  const desk = await open(browser, 'RECEPTION');
+  const { id, phone } = (await (await desk.request.get('/api/children/1')).json()).guardians[0];
+  const { code } = await (await desk.request.post(`/api/guardians/${id}/portal-code`)).json();
+
   const page = await open(browser, 'VISITOR');
-  await ready(page, '/sign-in');
-  await page.getByRole('button', { name: 'Parent', exact: true }).click();
+  await ready(page, '/parent/sign-in');
+  // Asking for another code would end the one from reception.
+  await page.getByRole('button', { name: 'I have a code' }).click();
+  await page.getByLabel('Phone').fill(phone);
+  await page.getByLabel('The 6-digit code').fill(code);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('.children a')).toHaveCount(2);
   await page.goto('/today');
   await expect(page).toHaveURL(/\/parent$/);
@@ -103,14 +117,13 @@ test('P8-07 an ended session goes to sign-in, then back to the same page', async
   await page.getByRole('link', { name: 'Children', exact: true }).click();
   await expect(page).toHaveURL(/sign-in/);
   await expect(page.getByText('Your session has ended')).toBeVisible();
-  await page.getByRole('button', { name: 'Nurse', exact: true }).click();
+  await signIn(page, 'nurse');
   await expect(page.locator('h1')).toHaveText('Children');
 });
 
 test('P8-12 the tour runs to its end, can be skipped, and does not come back', async ({ browser }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ storageState: stateOf('NURSE') });
   const page = await context.newPage();
-  await page.request.post('/api/auth/demo', { data: { role: 'NURSE' } });
   await page.goto('/today');
   const tour = page.getByRole('region', { name: 'جولة سريعة' });
   await expect(tour).toContainText('خطوة 1 من 3');
@@ -135,4 +148,12 @@ test('P9-03 the owner sees a warning when the backups stop', async ({ browser })
   );
   await ready(page, '/dashboard');
   await expect(page.getByRole('alert')).toHaveText('There is no recent backup. The last one: 5 Jan 2026');
+});
+
+test('P8-03 reception opens a waiting reminder in WhatsApp, with the words ready', async ({ browser }) => {
+  const page = await open(browser, 'RECEPTION');
+  await ready(page, '/messages');
+  await page.getByLabel('State').selectOption('WAITING');
+  const link = page.getByRole('link', { name: 'Open in WhatsApp' }).first();
+  await expect(link).toHaveAttribute('href', /^https:\/\/wa\.me\/\d{8,15}\?text=.{20,}$/);
 });

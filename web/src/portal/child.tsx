@@ -6,6 +6,7 @@ import type { ChildLine, Clinic, DueDose, Person, VisitStatus } from '../lib/typ
 import { TimeFields } from '../pages/booking.tsx';
 import { doseTone } from '../pages/child-vaccines.tsx';
 import { Badge, Button, Card, Loaded, Page, StatusBadge, Table } from '../ui/basics.tsx';
+import { Face } from '../ui/face.tsx';
 import { DialogButton, Field, Form } from '../ui/form.tsx';
 
 interface Family extends ChildLine {
@@ -47,7 +48,7 @@ export function ParentChildPage() {
   return (
     <Loaded from={child}>
       {({ fullName, birthDate, visits, vaccines, reminders }) => (
-        <Page title={fullName} note={age(birthDate)} actions={ask}>
+        <Page title={fullName} note={age(birthDate)} face={<Face name={fullName} id={Number(id)} big />} actions={ask}>
           <Card title={t('visits')}>
             <Table
               label={t('visits')}

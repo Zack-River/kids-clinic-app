@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { addDays, localDay, weekday } from '../src/common/clock.js';
 import type { Client, TestClinic } from './client.js';
 
@@ -14,7 +15,7 @@ export class Make {
 
   async child(over: object = {}): Promise<{ id: number; guardianId: number }> {
     made++;
-    const phone = `0112${String(Date.now()).slice(-3)}${String(made).padStart(4, '0')}`;
+    const phone = `0112${randomInt(1e10)}`;
     const answer = await this.desk.post('/children', {
       fullName: `طفل مولد ${made}`,
       birthDate: '2024-01-15',

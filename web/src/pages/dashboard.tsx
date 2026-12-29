@@ -5,6 +5,7 @@ import { useText } from '../lib/language.tsx';
 import type { StockLine, VisitStatus } from '../lib/types.ts';
 import { Card, Loaded, Notice, Page } from '../ui/basics.tsx';
 import { DayBars } from '../ui/chart.tsx';
+import { Giraffe } from '../ui/giraffe.tsx';
 
 interface Board {
   today: Partial<Record<VisitStatus, number>>;
@@ -39,7 +40,7 @@ export function DashboardPage() {
   const { data: system } = useRead<{ backup: { state: string; last: string | null } }>('/reports/system');
   const low = stock.filter((line) => line.low);
   return (
-    <Page title={t('nav.dashboard')} note={day(today())}>
+    <Page title={t('nav.dashboard')} note={day(today())} actions={<Giraffe />}>
       {system?.backup.state === 'late' && (
         <Notice tone="bad">
           {t('backup.late')} {system.backup.last ? day(system.backup.last) : t('never')}

@@ -16,11 +16,11 @@ export abstract class Sender {
   abstract send(message: Outgoing): Promise<string>;
 }
 
-/** Sends nothing to anyone. */
+/** For tests: says that it sent, and sends nothing to anyone. */
 @Injectable()
-export class DemoSender extends Sender {
+export class PretendSender extends Sender {
   readonly ready = true;
-  send = async (): Promise<string> => `demo-${randomUUID()}`;
+  send = async (): Promise<string> => `pretend-${randomUUID()}`;
 }
 
 @Injectable()

@@ -82,12 +82,6 @@ export const words = {
   'for-days.two': ['لمدة يومين', 'for 2 days'],
   'for-days.few': ['لمدة {n} أيام', 'for {n} days'],
 
-  'demo.bar': ['نسخة تجريبية ببيانات غير حقيقية، وليست نصيحة طبية', 'A demo with invented data. Not medical advice'],
-  'demo.enter': ['جرّب بدور', 'Try it as'],
-  'demo.staff': [
-    'حسابات النسخة التجريبية ثابتة ولا تتغير.',
-    'The accounts of the demo are fixed and cannot be changed.',
-  ],
   tour: ['جولة سريعة', 'Quick tour'],
   'tour.again': ['الجولة', 'Tour'],
   'tour.skip': ['تخطي الجولة', 'Skip the tour'],
@@ -158,10 +152,12 @@ export const words = {
   'parent.hello': ['أهلًا {name}', 'Hello {name}'],
   'parent.send': ['أرسل الرمز', 'Send the code'],
   'parent.sent': [
-    'إذا كان هذا الرقم مسجلًا في العيادة فستصلك رسالة برمز الدخول.',
-    'If the clinic knows this number, a message with a code is on its way.',
+    'إذا كان هذا الرقم مسجلًا في العيادة فستصلك رسالة برمز الدخول. لم تصل؟ اطلب الرمز من الاستقبال.',
+    'If the clinic knows this number, you get a code in a message. No message? Ask reception for the code.',
   ],
   'parent.phone-hint': ['الرقم المسجل في ملف الطفل', 'The number in your child’s file'],
+  'parent.have-code': ['معي رمز من الاستقبال', 'I have a code'],
+  'parent.no-code': ['ليس معي رمز', 'I have no code'],
   'parent.other-phone': ['رقم آخر', 'Another number'],
   'parent.ask': ['اطلب موعدًا', 'Ask for a visit'],
   'parent.ask-note': [
@@ -228,6 +224,7 @@ export const words = {
   'step.cancel': ['إلغاء الموعد', 'Cancel the visit'],
   queue: ['شاشة الانتظار', 'Waiting room'],
   'queue.now': ['عند الطبيب الآن', 'With the doctor now'],
+  'queue.first': ['التالي', 'Next'],
   'queue.next': ['في الانتظار', 'Waiting'],
   'queue.nobody': ['لا أحد بعد', 'Nobody yet'],
   'waiting.now': ['في الانتظار', 'Waiting'],
@@ -477,10 +474,11 @@ export const words = {
 
   'messages.when': ['وقت الإرسال', 'To be sent'],
   'messages.text': ['الرسالة', 'Message'],
-  'messages.called': ['اتصلت بنفسي', 'I called'],
+  'messages.whatsapp': ['افتح في واتساب', 'Open in WhatsApp'],
+  'messages.called': ['تمّت', 'Mark as done'],
   'messages.by-hand': [
-    'لم تُربط العيادة بشركة رسائل بعد، فاتصل بهذه الأسر بنفسك.',
-    'No message company is connected yet, so please call these families yourself.',
+    'لا تُرسل هذه الرسائل وحدها. افتحها في واتساب أو اتصل بالأسرة، ثم علّم أنها تمت.',
+    'These messages do not go out by themselves. Open one in WhatsApp or call the family, then mark it as done.',
   ],
 
   role: ['الدور', 'Role'],
@@ -679,7 +677,6 @@ export const words = {
   'error.no_weight': ['سجّل وزن الطفل أولًا.', 'Record the child’s weight first.'],
   'error.not_arrived': ['لم يصل الطفل بعد.', 'The child has not arrived yet.'],
   'error.not_enough': ['العدد أكبر من الموجود.', 'There are not that many left.'],
-  'error.not_in_demo': ['متوقف في النسخة التجريبية.', 'This is switched off in the demo.'],
   'error.not_signed': ['وقّع الكشف أولًا.', 'Sign the note first.'],
   'error.not_started_yet': ['لم يحن الموعد بعد.', 'The visit has not started yet.'],
   'error.not_today': ['هذه الزيارة ليست اليوم.', 'This visit is not today.'],
@@ -771,7 +768,7 @@ export const words = {
   'action.removed': ['حذف', 'Removed'],
   'action.schedule_approved': ['اعتمد جدول تطعيم', 'Approved a schedule'],
   'action.schedule_written': ['كتب جدول تطعيم', 'Wrote a schedule'],
-  'action.seeded': ['أضاف بيانات تجريبية', 'Filled the demo'],
+  'action.seeded': ['أضاف البيانات غير الحقيقية', 'Loaded the dummy data'],
   'action.sign_in_failed': ['محاولة دخول خاطئة', 'Failed sign-in'],
   'action.sign_in_reset': ['أصدر كلمة مرور جديدة', 'Reset a sign-in'],
   'action.signed': ['وقّع', 'Signed'],

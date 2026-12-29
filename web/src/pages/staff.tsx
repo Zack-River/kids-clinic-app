@@ -3,8 +3,8 @@ import { useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
 import { useMe } from '../lib/session.tsx';
-import type { Clinic, Role } from '../lib/types.ts';
-import { Badge, Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
+import type { Role } from '../lib/types.ts';
+import { Badge, Button, Card, Loaded, Page, Table } from '../ui/basics.tsx';
 import { Check, Dialog, DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 
 interface Member {
@@ -25,7 +25,6 @@ export function StaffPage() {
   const { t, code, day } = useText();
   const me = useMe();
   const send = useSend<{ password: string }>();
-  const { data: clinic } = useRead<Clinic>('/clinic');
   const staff = useRead<Member[]>('/staff');
   const [password, setPassword] = useState<string | null>(null);
   const fields = (member?: Member) => <MemberFields member={member} />;
@@ -49,7 +48,6 @@ export function StaffPage() {
         </DialogButton>
       }
     >
-      {clinic?.demo && <Notice>{t('demo.staff')}</Notice>}
       {password && (
         <Dialog title={t('staff.password')} onClose={() => setPassword(null)}>
           <p className="big-code" dir="ltr">
@@ -103,7 +101,7 @@ export function StaffPage() {
                           </Form>
                         )}
                       </DialogButton>
-                      {one.id !== me.id && !clinic?.demo && (
+                      {one.id !== me.id && (
                         <Button
                           look="quiet"
                           onClick={async () =>

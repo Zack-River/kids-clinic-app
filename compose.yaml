@@ -43,11 +43,12 @@ services:
       REDIS_URL: redis://redis:6379
       TEST_REDIS_URL: redis://redis:6379/1
       APP_KEY: ${APP_KEY:?copy .env.example to .env first}
-      DEMO_MODE: "true"
-      MESSAGES: demo
+      MESSAGES: none
+      # The password of every invented person: docker compose exec api npm run dummy
+      DUMMY_PASSWORD: ${DUMMY_PASSWORD:-}
       COOKIE_SECURE: "false"
       CLINIC_TIMEZONE: Africa/Cairo
-    volumes: [./api:/app]
+    volumes: [./api:/app, files:/data/files]
     ports: ["127.0.0.1:4000:4000"]
     depends_on:
       mysql: { condition: service_healthy }
@@ -75,3 +76,4 @@ services:
 volumes:
   mysql:
   redis:
+  files:

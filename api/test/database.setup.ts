@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { Redis } from 'ioredis';
 import { databaseAdapter } from '../src/database/client.js';
-import { emptyDatabase } from '../src/demo/empty.js';
+import { emptyDatabase } from '../src/dummy/empty.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 /** Empties the test database and loads the invented clinic through the real migrations. */

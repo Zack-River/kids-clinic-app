@@ -3,6 +3,7 @@ import { call, queryClient, useRead } from '../lib/api.ts';
 import { LanguageSwitch, useText } from '../lib/language.tsx';
 import type { ChildLine, Clinic } from '../lib/types.ts';
 import { Failure, Loading } from '../ui/basics.tsx';
+import { Mark } from '../ui/giraffe.tsx';
 
 export interface Parent {
   name: string;
@@ -20,7 +21,7 @@ export function ParentShell() {
     <div className="parent">
       <header>
         <Link to="/parent" className="brand">
-          <span className="mark" aria-hidden="true" />
+          <Mark />
           <strong>{clinic?.name}</strong>
         </Link>
         <div className="row">

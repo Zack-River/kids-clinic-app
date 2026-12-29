@@ -10,13 +10,13 @@ const Environment = z.object({
   PORT: z.coerce.number().default(4000),
   CLINIC_TIMEZONE: z.string().default('Africa/Cairo'),
   PHONE_COUNTRY: z.string().regex(/^\d+$/).default('20'),
-  DEMO_MODE: flag.default(false),
   COOKIE_SECURE: flag.default(true),
   FILES_PATH: z.string().default('/data/files'),
-  BACKUPS_PATH: z.string().default('/data/backups'),
+  /** Where another container leaves the backups. Without it nobody waits for any. */
+  BACKUPS_PATH: z.string().optional(),
   PUBLIC_URL: z.string().default('http://localhost:5173'),
-  /** demo sends nothing to anyone. none leaves reminders for reception to give by phone. */
-  MESSAGES: z.enum(['none', 'demo']).default('none'),
+  /** none leaves reminders for reception to send by hand. pretend is for tests, and sends nothing to anyone. */
+  MESSAGES: z.enum(['none', 'pretend']).default('none'),
   RUN_JOBS: flag.default(true),
   ALERT_URL: z.string().optional(),
 });
@@ -39,6 +39,4 @@ export class AppConfig {
   readonly messages = this.env.MESSAGES;
   readonly runJobs = this.env.RUN_JOBS;
   readonly alertUrl = this.env.ALERT_URL;
-  /** An invented clinic that anyone may enter. Never true where real children are. */
-  demo = this.env.DEMO_MODE;
 }

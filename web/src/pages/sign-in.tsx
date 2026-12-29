@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { call, queryClient, useRead } from '../lib/api.ts';
-import { LanguageSwitch, useText } from '../lib/language.tsx';
-import type { Clinic, Role } from '../lib/types.ts';
-import { Button, Notice, Page } from '../ui/basics.tsx';
+import { useText } from '../lib/language.tsx';
+import type { Clinic } from '../lib/types.ts';
+import { Notice, Page } from '../ui/basics.tsx';
+import { Door } from '../ui/door.tsx';
 import { Field, Form } from '../ui/form.tsx';
 
-const roles: Role[] = ['OWNER', 'MANAGER', 'DOCTOR', 'NURSE', 'RECEPTION'];
-
 export function SignInPage() {
-  const { t, code } = useText();
+  const { t } = useText();
   const { data: clinic } = useRead<Clinic>('/clinic');
   const navigate = useNavigate();
   const { back = '/', ended } = (useLocation().state ?? {}) as { back?: string; ended?: boolean };
@@ -26,10 +25,7 @@ export function SignInPage() {
   }
 
   return (
-    <main className="door">
-      <div className="door-top">
-        <LanguageSwitch />
-      </div>
+    <Door>
       <Page title={clinic?.name ?? t('app')} note={t('sign-in.note')}>
         {ended && <Notice tone="warn">{t('sign-in.ended')}</Notice>}
         {ticket ? (
@@ -57,37 +53,11 @@ export function SignInPage() {
             <Field label={t('password')} name="password" type="password" autoComplete="current-password" wide />
           </Form>
         )}
-        {clinic?.demo && (
-          <section className="demo-doors">
-            <h2>{t('demo.enter')}</h2>
-            <div className="row">
-              {roles.map((role) => (
-                <Button
-                  key={role}
-                  onClick={async () => {
-                    await call('POST', '/auth/demo', { role });
-                    enter(back);
-                  }}
-                >
-                  {code('role', role)}
-                </Button>
-              ))}
-              <Button
-                onClick={async () => {
-                  await call('POST', '/portal/demo');
-                  enter('/parent');
-                }}
-              >
-                {t('parent')}
-              </Button>
-            </div>
-          </section>
-        )}
         <p className="row">
           <Link to="/parent/sign-in">{t('parent.door')}</Link>
           <Link to="/queue">{t('queue')}</Link>
         </p>
       </Page>
-    </main>
+    </Door>
   );
 }

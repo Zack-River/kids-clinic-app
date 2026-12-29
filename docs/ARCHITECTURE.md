@@ -51,7 +51,6 @@ flowchart TD
   portal --> vaccines
   jobs[jobs] --> messages
   jobs --> system[system: backup watch]
-  jobs --> demo[demo reset]
   messages --> vaccines
   reports --> money
   prescriptions --> catalogue

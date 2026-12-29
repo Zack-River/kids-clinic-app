@@ -2,11 +2,14 @@
 services:
   api-test:
     extends: { file: compose.yaml, service: api }
-    command: sh -c "npx prisma migrate deploy && npm run demo:reset && npx tsc -p tsconfig.build.json --outDir /tmp/screens && ln -sfn /app/node_modules /tmp/node_modules && cp package.json /tmp/ && node /tmp/screens/main.js"
+    command: sh -c "npx prisma migrate deploy && npm run dummy -- --replace && npx tsc -p tsconfig.build.json --outDir /tmp/screens && ln -sfn /app/node_modules /tmp/node_modules && cp package.json /tmp/ && node /tmp/screens/main.js"
     environment:
       DATABASE_URL: mysql://clinic:${DB_PASSWORD}@mysql:3306/clinic_test
       REDIS_URL: redis://redis:6379/1
       RUN_JOBS: "false"
+      # Nothing real is behind this password: the database is made again for each run.
+      MESSAGES: pretend
+      DUMMY_PASSWORD: browser tests only
     ports: !reset []
 
   web-test:
@@ -28,7 +31,7 @@ services:
     user: "1000:1000"
     working_dir: /work/web
     command: npx playwright test
-    environment: { HOME: /tmp }
+    environment: { HOME: /tmp, DUMMY_PASSWORD: browser tests only }
     volumes: [.:/work]
     depends_on: [web-test]
     shm_size: 512m

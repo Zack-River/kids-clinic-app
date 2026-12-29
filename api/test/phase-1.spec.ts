@@ -257,24 +257,20 @@ describe('phase 1: sign-in and staff', () => {
       clinic_name: before.clinic_name,
       visit_fee: before.visit_fee,
     });
-    expect((await clinic.visitor().get('/clinic')).body).toMatchObject({ address: '1 Test Street', demo: false });
+    expect((await clinic.visitor().get('/clinic')).body).toMatchObject({ address: '1 Test Street' });
     expect((await (await clinic.as('RECEPTION')).patch('/clinic/settings', { clinic_name: 'Mine' })).status).toBe(403);
     expect((await owner.patch('/clinic/settings', { visit_fee: -5 })).body.fields).toHaveProperty('visit_fee');
   });
 
-  it('P1-15 opens one-click roles only in demo mode', async () => {
+  it('P1-15 has no way in without a password, and turns off nothing', async () => {
     const visitor = clinic.visitor();
-    expect((await visitor.post('/auth/demo', { role: 'OWNER' })).status).toBe(404);
-    await clinic.inDemo(async () => {
-      expect((await visitor.post('/auth/demo', { role: 'OWNER' })).status).toBe(204);
-      const refused = [
-        await visitor.post('/auth/password', { current: 'x', next: 'a long enough phrase' }),
-        await visitor.post('/auth/two-step'),
-        await visitor.post('/staff', { role: 'NURSE', name: 'x', username: 'xyz' }),
-        await visitor.patch('/staff/4', { isActive: false }),
-        await visitor.post('/staff/4/reset'),
-      ];
-      expect(refused.map(({ body }) => body.code)).toEqual(Array(5).fill('not_in_demo'));
-    });
+    for (const path of ['/auth/demo', '/portal/demo']) {
+      expect((await visitor.post(path, { role: 'OWNER' })).status).toBe(404);
+    }
+    expect(visitor.cookie).toBeUndefined();
+    const added = await owner.post('/staff', { role: 'NURSE', name: 'New nurse', username: 'late.nurse' });
+    expect(added.status).toBe(201);
+    expect((await owner.post(`/staff/${added.body.user.id}/reset`)).body.password).toBeTruthy();
+    expect((await owner.patch(`/staff/${added.body.user.id}`, { isActive: false })).status).toBe(200);
   });
 });

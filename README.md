@@ -8,7 +8,7 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 ![A prescription form. The dose is above the limit for the child's weight, and the form asks the doctor for a reason.](docs/screens/dose-warning.png)
 
 > A portfolio project. The clinic and every name in it are invented, no real clinic uses it, and its doses and
-> schedules are demo values, not medical advice.
+> schedules are dummy values, not medical advice.
 
 ## What it does
 
@@ -22,18 +22,19 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 
 | | |
 | --- | --- |
-| ![The owner's dashboard](docs/screens/dashboard.png) | ![Reception's list of today's visits](docs/screens/today.png) |
-| ![A child's growth over the reference curves](docs/screens/growth.png) | <img src="docs/screens/parent-ar.png" alt="A parent's page on a phone, in Arabic" width="260"> |
+| ![The owner's dashboard](docs/screens/dashboard.png) | ![Reception's list of today's visits, in Arabic](docs/screens/today.png) |
+| ![A child's growth over the reference curves](docs/screens/growth.png) | ![The waiting-room screen, with numbers only](docs/screens/waiting-room.png) |
+| ![The sign-in page, with a giraffe beside a child](docs/screens/sign-in.png) | <img src="docs/screens/parent-ar.png" alt="A parent's page on a phone, in Arabic" width="260"> |
 
 ## How it was checked
 
-- 122 written test cases, covered by 285 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
-- With 100,000 invented children, 95% of searches were answered within 81 ms and bookings within 141 ms, on one ordinary computer. [All times](docs/SPEED.md).
+- 122 written test cases, covered by 288 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- With 100,000 invented children, 95% of searches were answered within 175 ms and bookings within 204 ms, on one ordinary computer. [All times](docs/SPEED.md).
 - 35 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 
-## Start the demo
+## Start it
 
-You need Docker, and about 2 GB of free memory.
+This is the whole app, with every feature on. You need Docker and about 2 GB of free memory.
 
 1. Create the `.env` file with new random values.
 
@@ -42,30 +43,40 @@ You need Docker, and about 2 GB of free memory.
      echo "DB_PASSWORD=$(openssl rand -hex 12)"
      echo "DB_ROOT_PASSWORD=$(openssl rand -hex 12)"
      echo "APP_KEY=$(openssl rand -hex 32)"
+     echo "BACKUP_KEY=$(openssl rand -hex 32)"
+     echo "DUMMY_PASSWORD=$(openssl rand -hex 8)"
+     echo "PUBLIC_URL=http://localhost:8080"
+     echo "SITE_ADDRESS=:8080"
+     echo "HTTP_PORT=127.0.0.1:8080"
+     echo "HTTPS_PORT=127.0.0.1:8443"
+     echo "COOKIE_SECURE=false"
    } > .env
    ```
 
-2. Start everything. The first start installs packages and takes a few minutes.
+2. Build and start everything. The first time takes a few minutes.
 
    ```sh
-   docker compose up -d --wait
+   docker compose -f compose.prod.yaml up -d --build --wait
    ```
 
-3. Load the invented clinic.
+3. Fill it with an invented clinic: 22 children and a month of visits, vaccines and payments.
 
    ```sh
-   docker compose exec api npm run demo:reset
+   docker compose -f compose.prod.yaml exec api node dist/dummy/load.js
    ```
 
-Open http://localhost:5173 and choose a role. No password is needed.
-The API describes itself at http://localhost:4000/api/docs.
+Open http://localhost:8080 and sign in as `owner`, `manager`, `doctor`, `nurse` or `reception`.
+All five use the `DUMMY_PASSWORD` in your `.env`.
 
-On Linux, the containers write to this folder as user 1000.
+Parents sign in at http://localhost:8080/parent/sign-in with a phone number and a code. As `reception`, open a child's file and
+choose **Sign-in code** beside a guardian to get one.
+
+To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](docs/PRODUCTION.md).
 
 ## Before a real clinic uses it
 
 - A doctor must enter and approve the dose rules and the vaccine schedule.
-- Messages are prepared and shown, but no SMS or WhatsApp company is connected.
+- Reminders are prepared, and reception sends each one from a WhatsApp link. No company sends them automatically yet.
 - Backups stay on the same server until you copy them elsewhere.
 
 [PRODUCTION.md](docs/PRODUCTION.md) has the setup, and [QUESTIONS.md](docs/QUESTIONS.md) the open decisions.
@@ -81,14 +92,18 @@ On Linux, the containers write to this folder as user 1000.
 
 ## Work on it
 
+`docker compose up -d --wait` starts a second copy that reloads as you edit, at http://localhost:5173, with its own database.
+Its API describes itself at http://localhost:4000/api/docs. On Linux, the containers write to this folder as user 1000.
+
 | Task | Command |
 | --- | --- |
+| Fill it with the invented clinic | `docker compose exec api npm run dummy` |
 | Run the API tests | `docker compose exec api npm test` |
 | Run the browser tests | `sh scripts/screens.sh` |
 | Run every check, about 6 minutes, with Node 22 or later | `sh scripts/check.sh 9` |
 | Change the database | See [DATABASE.md](docs/DATABASE.md#changing-it) |
 
-Tests use their own database and never touch the demo.
+Tests use their own database and never touch your data.
 
 ## Licence
 

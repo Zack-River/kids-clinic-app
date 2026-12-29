@@ -13,7 +13,6 @@ const SecondStep = z.object({ ticket: z.string().max(100), code });
 const Password = z.object({ current: z.string().min(1).max(200), next: z.string().min(10).max(200) });
 const Code = z.object({ code });
 const Confirm = z.object({ password: z.string().min(1).max(200) });
-const Demo = z.object({ role: z.enum(['OWNER', 'MANAGER', 'DOCTOR', 'NURSE', 'RECEPTION']) });
 
 type Reply = FastifyReply;
 
@@ -41,13 +40,6 @@ export class AuthController {
     @Res({ passthrough: true }) reply: Reply,
   ) {
     return this.auth.secondStep(reply, ip, input.ticket, input.code);
-  }
-
-  @Public('Enters the demo clinic in one role')
-  @Post('demo')
-  @HttpCode(204)
-  demo(@Input(Demo) input: z.infer<typeof Demo>, @Ip() ip: string, @Res({ passthrough: true }) reply: Reply) {
-    return this.auth.enterDemo(reply, ip, input.role);
   }
 
   @Public('Ends the session')

@@ -86,9 +86,21 @@ export function MessagesPage() {
                     title: t('actions'),
                     show: (row) =>
                       ['WAITING', 'FAILED'].includes(row.status) && (
-                        <Button look="quiet" onClick={() => send.mutate({ path: `/messages/${row.id}/done` })}>
-                          {t('messages.called')}
-                        </Button>
+                        <div className="row">
+                          {row.phone && (
+                            <a
+                              className="button"
+                              href={`https://wa.me/${row.phone.replace(/\D/g, '')}?text=${encodeURIComponent(row.text)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {t('messages.whatsapp')}
+                            </a>
+                          )}
+                          <Button look="quiet" onClick={() => send.mutate({ path: `/messages/${row.id}/done` })}>
+                            {t('messages.called')}
+                          </Button>
+                        </div>
                       ),
                   },
                 ]}

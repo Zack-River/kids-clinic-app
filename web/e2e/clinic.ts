@@ -43,19 +43,18 @@ export const pages: Record<Who, string[]> = {
   PARENT: ['/parent', '/parent/children/1'],
 };
 
+export const password = process.env.DUMMY_PASSWORD ?? '';
+/** Everyone signs in once, in setup.ts, and each window starts from what that left. */
+export const stateOf = (who: Who) => `/tmp/signed-in-${who}.json`;
+
 /** A new browser window, already signed in, with the tour out of the way. */
 export async function open(browser: Browser, who: Who, language: 'ar' | 'en' = 'en'): Promise<Page> {
-  const context = await browser.newContext();
+  const context = await browser.newContext(who === 'VISITOR' ? {} : { storageState: stateOf(who) });
   await context.addInitScript((chosen) => {
     localStorage.setItem('clinic-tour-seen', '1');
     if (!localStorage.getItem('clinic-language')) localStorage.setItem('clinic-language', chosen);
   }, language);
-  const page = await context.newPage();
-  if (who === 'PARENT') expect((await page.request.post('/api/portal/demo')).ok()).toBe(true);
-  else if (who !== 'VISITOR') {
-    expect((await page.request.post('/api/auth/demo', { data: { role: who } })).ok()).toBe(true);
-  }
-  return page;
+  return context.newPage();
 }
 
 /** Waits until the page has its heading and nothing is still loading. */

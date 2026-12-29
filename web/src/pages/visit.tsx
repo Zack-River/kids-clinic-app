@@ -7,6 +7,7 @@ import { useCan, useMe } from '../lib/session.tsx';
 import type { Balance, Consultation, Measurement, Visit } from '../lib/types.ts';
 import { Badge, ButtonLink, Card, Loaded, Notice, Page, StatusBadge, Table } from '../ui/basics.tsx';
 import { Area, DialogButton, Field, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
+import { Face } from '../ui/face.tsx';
 import { NoteText } from './child-history.tsx';
 import type { Allergies } from './child-health.tsx';
 import { Prescriptions } from './prescriptions.tsx';
@@ -26,10 +27,14 @@ export function VisitPage() {
         return (
           <Page
             title={found.child.fullName}
+            face={<Face name={found.child.fullName} id={found.child.id} big />}
             note={
               <>
-                {age(found.child.birthDate)} · {code('type', found.type)} · {doctorName(found.doctor)} ·{' '}
-                {day(found.startsAt)} {time(found.startsAt)} <StatusBadge status={found.status} />
+                {age(found.child.birthDate)} · {code('type', found.type)} · <bdi>{doctorName(found.doctor)}</bdi> ·{' '}
+                <bdi>
+                  {day(found.startsAt)} {time(found.startsAt)}
+                </bdi>{' '}
+                <StatusBadge status={found.status} />
               </>
             }
             actions={<VisitSteps visit={found} />}

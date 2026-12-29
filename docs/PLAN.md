@@ -21,7 +21,7 @@ How each phase runs:
 | 4 | Medical notes and safe prescribing | 21, 24, 25, 26, 27, 28, 29, 30, 36 |
 | 5 | Vaccines, stock, growth | 18, 19, 20, 23 |
 | 6 | Money and reports | 32, 33, 34, 35 |
-| 7 | Reminders, parent portal, nightly reset | 3, 6, 8, 10 |
+| 7 | Reminders, parent portal, dummy data | 3, 6, 8, 10 |
 | 8 | All screens, English and Arabic | 4, 5, 45 |
 | 9 | Production, backup, speed | 1, 40, 43, 46 |
 
@@ -56,7 +56,7 @@ How each phase runs:
 - P1-12 A write sent from another website is refused
 - P1-13 A session ends after 30 idle minutes
 - P1-14 Clinic settings are saved and shown
-- P1-15 One-click demo roles exist only in demo mode, where passwords cannot change
+- P1-15 There is no way in without a password, and no feature is turned off
 
 ## Phase 2: families
 
@@ -148,7 +148,7 @@ How each phase runs:
 - P7-09 A parent requests a free time, and reception confirms or refuses
 - P7-10 A parent gives and withdraws reminder consent
 - P7-11 An unknown phone gets the same answer as a known one
-- P7-12 The nightly reset restores the invented clinic, only in demo mode
+- P7-12 The dummy data loads into an empty clinic, and replaces a full one only when told to
 - P7-13 A parent cannot use any staff endpoint
 
 ## Phase 8: screens
@@ -156,7 +156,7 @@ How each phase runs:
 Each case runs in a real browser, on a desktop size and a phone size.
 
 - P8-01 One switch changes the words and the page direction
-- P8-02 One click enters each demo role, and each sees only its own pages
+- P8-02 Each role signs in with its password, a parent with a code, and each sees only its own pages
 - P8-03 The visit story runs from the parent's request to the owner's dashboard
 - P8-04 The waiting-room screen changes without a refresh
 - P8-05 A dose too high shows the warning and asks for a reason
@@ -164,7 +164,7 @@ Each case runs in a real browser, on a desktop size and a phone size.
 - P8-07 An ended session returns to sign-in
 - P8-08 No page scrolls sideways on a phone
 - P8-09 No page has a serious accessibility fault
-- P8-10 Every page says it is a demo and not medical advice
+- P8-10 Every page has one heading, and the browser tab carries its name
 - P8-11 Receipt, prescription and vaccine card print cleanly
 - P8-12 The guided tour runs and can be skipped
 

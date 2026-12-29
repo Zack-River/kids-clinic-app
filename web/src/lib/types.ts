@@ -40,9 +40,9 @@ export interface Clinic {
   name: string;
   address: string;
   phone: string;
+  printFooter: string;
   bookingDays: number;
   timezone: string;
-  demo: boolean;
 }
 export interface Person {
   id: number;

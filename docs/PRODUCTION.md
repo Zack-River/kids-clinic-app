@@ -20,7 +20,7 @@ You need a server with Docker, 2 GB of memory, and a domain that points to it.
 4. Sign in, choose your own password, then add staff, doctor hours and settings.
 5. Enter the clinic's medicines, dose rules and vaccines. A doctor must approve the rules and the schedule before they are used.
 
-The clinic starts empty. The invented clinic exists only in development and demo mode.
+The clinic starts empty. To look around first, set `DUMMY_PASSWORD` in `.env` and load the dummy data with the command in the [README](../README.md#start-it). It refuses a clinic that holds data.
 
 ## Update
 

@@ -71,15 +71,6 @@ export class PortalAccessService {
     await this.enter(reply, ip, guardian);
   }
 
-  async enterDemo(reply: FastifyReply, ip: string): Promise<void> {
-    if (!this.config.demo) throw notFound();
-    const guardian = await this.database.guardian.findFirstOrThrow({
-      where: { phone: { not: null } },
-      orderBy: { id: 'asc' },
-    });
-    await this.enter(reply, ip, guardian);
-  }
-
   private async enter(
     reply: FastifyReply,
     ip: string,

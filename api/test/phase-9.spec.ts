@@ -1,8 +1,8 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Alerts } from '../src/common/alerts.js';
-import { fillDemo } from '../src/demo/clinic.js';
-import { emptyDatabase } from '../src/demo/empty.js';
+import { fillClinic } from '../src/dummy/clinic.js';
+import { emptyDatabase } from '../src/dummy/empty.js';
 import { createFirstOwner } from '../src/first-owner.js';
 import { BackupsService } from '../src/system/backups.service.js';
 import { TestClinic } from './client.js';
@@ -14,11 +14,11 @@ describe('phase 9: production', () => {
   });
   afterAll(async () => {
     await emptyDatabase(clinic.database);
-    await fillDemo(clinic.database);
+    await fillClinic(clinic.database);
     await clinic.close();
   });
 
-  const folder = () => clinic.config.backupsPath;
+  const folder = () => clinic.config.backupsPath!;
   const nameFor = (hoursAgo: number) =>
     `${new Date(Date.now() - hoursAgo * 3_600_000).toISOString().slice(0, 19).replaceAll(':', '')}Z`;
   const put = (name: string) => mkdir(join(folder(), name), { recursive: true });

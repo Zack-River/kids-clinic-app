@@ -6,7 +6,7 @@ import type { Clinic } from '../lib/types.ts';
 import { Button, Page } from '../ui/basics.tsx';
 
 /** One sheet of paper: the clinic on top, and buttons that never reach the printer. */
-export function Sheet({ title, footer, children }: { title: string; footer?: string; children: ReactNode }) {
+export function Sheet({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useText();
   const navigate = useNavigate();
   const { data: clinic } = useRead<Clinic>('/clinic');
@@ -25,10 +25,7 @@ export function Sheet({ title, footer, children }: { title: string; footer?: str
         </span>
       </div>
       <Page title={title}>{children}</Page>
-      <footer>
-        {footer}
-        {clinic?.demo && <p>{t('demo.bar')}</p>}
-      </footer>
+      <footer>{clinic?.printFooter}</footer>
     </main>
   );
 }

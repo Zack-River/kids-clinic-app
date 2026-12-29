@@ -230,7 +230,6 @@ describe('phase 2: families', () => {
     expect((await nurse.post(`/children/${id}/files`)).status).toBe(415);
     const stored = await clinic.database.attachment.findUniqueOrThrow({ where: { id: added.body.id } });
     expect(stored.path).not.toContain('a.png');
-    await clinic.inDemo(async () => expect((await upload(nurse, id, png)).body.code).toBe('not_in_demo'));
   });
 
   it('P2-10 keeps medical files from reception', async () => {

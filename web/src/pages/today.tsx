@@ -6,6 +6,7 @@ import { doctorName } from '../lib/names.ts';
 import { useCan, useMe } from '../lib/session.tsx';
 import type { Person, Visit } from '../lib/types.ts';
 import { Card, type Column, Loaded, Page, StatusBadge, Table } from '../ui/basics.tsx';
+import { PersonLine } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
 import { useLiveVisits } from './queue.tsx';
 import { VisitSteps } from './steps.tsx';
@@ -31,12 +32,11 @@ export function TodayPage() {
     {
       title: t('child'),
       show: (visit) => (
-        <>
+        <PersonLine name={visit.child.fullName} id={visit.child.id} note={age(visit.child.birthDate)}>
           <Link to={`/visits/${visit.id}`}>
             <strong>{visit.child.fullName}</strong>
-          </Link>{' '}
-          <span className="muted">{age(visit.child.birthDate)}</span>
-        </>
+          </Link>
+        </PersonLine>
       ),
     },
     { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
@@ -77,6 +77,7 @@ export function TodayPage() {
           />
         </Card>
       )}
+      {day === today() && visits.data && <Room visits={visits.data} />}
       <Card>
         <div className="filters">
           <label>
@@ -100,5 +101,30 @@ export function TodayPage() {
         </Loaded>
       </Card>
     </Page>
+  );
+}
+
+/** The two questions everyone asks: who is inside, and who is next? */
+function Room({ visits }: { visits: Visit[] }) {
+  const { t } = useText();
+  const turn = (visit: Visit) => visit.queueNumber ?? 0;
+  const inside = visits.filter(({ status }) => status === 'WITH_DOCTOR');
+  const [next] = visits.filter(({ status }) => status === 'CHECKED_IN').sort((a, b) => turn(a) - turn(b));
+  const place = (visit: Visit, title: string, look?: string) => (
+    <div key={visit.id} className={look}>
+      <b>{visit.queueNumber ?? '–'}</b>
+      <p>
+        {title}
+        <strong>{visit.child.fullName}</strong>
+        {doctorName(visit.doctor)}
+      </p>
+    </div>
+  );
+  if (!inside.length && !next) return null;
+  return (
+    <section className="room" aria-label={t('queue')}>
+      {inside.map((visit) => place(visit, t('with-doctor.now'), 'inside'))}
+      {next && place(next, t('queue.first'))}
+    </section>
   );
 }

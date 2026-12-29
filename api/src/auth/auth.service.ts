@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
 import QRCode from 'qrcode';
 import { AuditService } from '../audit/audit.service.js';
-import { forbidden, Problem } from '../common/problem.js';
+import { Problem } from '../common/problem.js';
 import {
   base32,
   checkPassword,
@@ -19,7 +19,6 @@ import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
 import type { User } from '../generated/prisma/client.js';
-import type { Role } from '../generated/prisma/enums.js';
 import type { StaffActor } from './actor.js';
 import { permissionsOf } from './permissions.js';
 import { SessionService } from './session.service.js';
@@ -76,13 +75,6 @@ export class AuthService {
     await this.enter(reply, ip, user);
   }
 
-  /** One click into the invented clinic. */
-  async enterDemo(reply: FastifyReply, ip: string, role: Role): Promise<void> {
-    if (!this.config.demo) throw new Problem('not_found', 404);
-    const user = await this.database.user.findFirstOrThrow({ where: { role, isActive: true }, orderBy: { id: 'asc' } });
-    await this.enter(reply, ip, user);
-  }
-
   async me(actor: StaffActor) {
     const user = await this.database.user.findUniqueOrThrow({ where: { id: actor.id } });
     return {
@@ -99,7 +91,6 @@ export class AuthService {
   }
 
   async changePassword(reply: FastifyReply, actor: StaffActor, current: string, next: string): Promise<void> {
-    this.refuseInDemo();
     const user = await this.confirmPassword(actor, current);
     if (current === next) throw new Problem('check_fields', 422, { next: 'same_as_before' });
     if (next.toLowerCase().includes(user.username)) throw new Problem('check_fields', 422, { next: 'has_your_name' });
@@ -113,7 +104,6 @@ export class AuthService {
   }
 
   async startTwoStep(actor: StaffActor) {
-    this.refuseInDemo();
     const user = await this.database.user.findUniqueOrThrow({ where: { id: actor.id } });
     if (user.twoStepConfirmedAt) throw new Problem('already_on', 409);
 
@@ -136,16 +126,11 @@ export class AuthService {
   }
 
   async stopTwoStep(actor: StaffActor, password: string): Promise<void> {
-    this.refuseInDemo();
     await this.confirmPassword(actor, password);
     await this.database.write(async (tx) => {
       await tx.user.update({ where: { id: actor.id }, data: { twoStepSecret: null, twoStepConfirmedAt: null } });
       await this.audit.record(tx, actor, { action: 'two_step_off', type: 'User', id: actor.id });
     });
-  }
-
-  private refuseInDemo(): void {
-    if (this.config.demo) throw forbidden('not_in_demo');
   }
 
   private async confirmPassword(actor: StaffActor, password: string): Promise<User> {

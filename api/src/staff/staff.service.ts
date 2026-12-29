@@ -4,7 +4,6 @@ import { AuditService } from '../audit/audit.service.js';
 import type { StaffActor } from '../auth/actor.js';
 import { forbidden, notFound, Problem } from '../common/problem.js';
 import { hashPassword } from '../common/secret.js';
-import { AppConfig } from '../config.js';
 import { DatabaseService, type Tx } from '../database/database.service.js';
 import type { User } from '../generated/prisma/client.js';
 import type { StaffInput, StaffUpdate } from './staff.schemas.js';
@@ -26,7 +25,6 @@ const shown = {
 @Injectable()
 export class StaffService {
   constructor(
-    private readonly config: AppConfig,
     private readonly database: DatabaseService,
     private readonly audit: AuditService,
   ) {}
@@ -85,7 +83,6 @@ export class StaffService {
   }
 
   private async find(tx: Tx, actor: StaffActor, id: number): Promise<User> {
-    if (this.config.demo) throw forbidden('not_in_demo');
     const user = await tx.user.findUnique({ where: { id } });
     if (!user) throw notFound();
     if (user.role === 'OWNER' && actor.role !== 'OWNER') throw forbidden('owner_only');
@@ -93,7 +90,6 @@ export class StaffService {
   }
 
   private check(actor: StaffActor, user: Pick<User, 'role' | 'isPractitioner'>): void {
-    if (this.config.demo) throw forbidden('not_in_demo');
     if (user.role === 'OWNER' && actor.role !== 'OWNER') throw forbidden('owner_only');
     const allowed = user.role === 'DOCTOR' ? user.isPractitioner : user.role === 'OWNER' || !user.isPractitioner;
     if (!allowed) throw new Problem('check_fields', 422, { isPractitioner: 'does_not_fit_role' });

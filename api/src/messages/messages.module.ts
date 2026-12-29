@@ -6,7 +6,7 @@ import { AppConfig } from '../config.js';
 import { VaccinesModule } from '../vaccines/vaccines.module.js';
 import { MessageFilter, MessagesService } from './messages.service.js';
 import { RemindersService } from './reminders.service.js';
-import { DemoSender, NoSender, Sender } from './sender.js';
+import { PretendSender, NoSender, Sender } from './sender.js';
 
 @Section('Messages')
 @Controller('messages')
@@ -36,7 +36,7 @@ export class MessagesController {
     {
       provide: Sender,
       inject: [AppConfig],
-      useFactory: ({ messages }: AppConfig): Sender => (messages === 'demo' ? new DemoSender() : new NoSender()),
+      useFactory: ({ messages }: AppConfig): Sender => (messages === 'pretend' ? new PretendSender() : new NoSender()),
     },
   ],
   exports: [MessagesService, RemindersService, Sender],

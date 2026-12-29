@@ -147,12 +147,14 @@ try {
       must(count(name) === 0, `${name} is not empty`);
     }
     must(count('growth_references') === 1048, 'the growth tables are missing');
-    must((await new Browser().send('POST', '/auth/demo', { role: 'OWNER' })).status === 404, 'the demo door is open');
-    must((await new Browser().send('POST', '/portal/demo')).status === 404, 'the demo door for parents is open');
+    must((await new Browser().send('POST', '/auth/demo', { role: 'OWNER' })).status === 404, 'a door without a password is open');
+    must((await new Browser().send('POST', '/portal/demo')).status === 404, 'a door without a code is open');
 
     const create = () => compose('exec', '-T', 'api', 'node', 'dist/first-owner.js', 'owner', 'مالك العيادة', '--doctor');
     const password = /First password: (\S+)/.exec(create())[1];
     must(refused(create).includes('already has staff'), 'made a second first owner');
+    const fill = () => compose('exec', '-T', '-e', 'DUMMY_PASSWORD=never let in here', 'api', 'node', 'dist/dummy/load.js');
+    must(refused(fill).includes('already holds data'), 'the dummy data replaced a real clinic');
     await owner.ok('POST', '/auth/sign-in', { username: 'owner', password });
     must((await owner.send('GET', '/children')).body.code === 'password_change_needed', 'the first password may stay');
     await owner.ok('POST', '/auth/password', { current: password, next: secret(10) });

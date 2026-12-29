@@ -13,8 +13,7 @@ for (const [path, texts] of Object.entries(papers)) {
     await page.emulateMedia({ media: 'print' });
     for (const text of texts) await expect(page.locator('.sheet')).toContainText(text);
     await expect(page.locator('.sheet button').first()).toBeHidden();
-    await expect(page.locator('.demo-bar')).toBeHidden();
-    // The paper itself still says it is a demo.
+    // The dummy clinic's own footer, so no invented paper passes for a real one.
     await expect(page.locator('.sheet footer')).toContainText('ليست نصيحة طبية');
     const paper = (await page.pdf({ format: 'A4', preferCSSPageSize: true })).toString('latin1');
     expect(paper.match(/\/Type \/Page\b(?!s)/g)).toHaveLength(1);

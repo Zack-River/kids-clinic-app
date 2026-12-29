@@ -48,15 +48,15 @@ export class SettingsService {
 
   /** What anyone may know before signing in. */
   async about() {
-    const { clinic_name, clinic_address, clinic_phone, booking_days } = await this.read();
-    const { timezone, demo } = this.config;
+    const { clinic_name, clinic_address, clinic_phone, print_footer, booking_days } = await this.read();
+    const { timezone } = this.config;
     return {
       name: clinic_name,
       address: clinic_address,
       phone: clinic_phone,
+      printFooter: print_footer,
       bookingDays: booking_days,
       timezone,
-      demo,
     };
   }
 

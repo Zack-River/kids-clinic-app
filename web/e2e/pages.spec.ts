@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { open, pages, ready, type Who } from './clinic.ts';
 
 for (const who of Object.keys(pages) as Who[]) {
-  test(`P8-08 P8-09 P8-10 each page of ${who} fits, is accessible and says it is a demo`, async ({ browser }) => {
+  test(`P8-08 P8-09 P8-10 each page of ${who} fits, is accessible and has one heading`, async ({ browser }) => {
     test.setTimeout(180_000);
     const page = await open(browser, who, 'ar');
     const faults: string[] = [];
@@ -12,7 +12,8 @@ for (const who of Object.keys(pages) as Who[]) {
     for (const path of pages[who]) {
       await ready(page, path);
       if (!path.startsWith('/verify')) expect.soft(new URL(page.url()).pathname, 'stays on the page').toBe(path);
-      await expect.soft(page.locator('.demo-bar'), path).toContainText('ليست نصيحة طبية');
+      await expect.soft(page.locator('h1'), path).toHaveCount(1);
+      expect.soft(await page.title(), path).toBe(await page.locator('h1').innerText());
 
       const extra = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -38,3 +39,25 @@ for (const who of Object.keys(pages) as Who[]) {
     expect(faults).toEqual([]);
   });
 }
+
+test('P8-09 a window opened from the coloured heading keeps its own readable buttons', async ({ browser }) => {
+  const page = await open(browser, 'RECEPTION');
+  for (const [path, name] of [
+    ['/today', 'Book a visit'],
+    ['/children', 'Register a child'],
+  ]) {
+    await ready(page, path);
+    await page.getByRole('button', { name, exact: true }).click();
+    const box = page.getByRole('dialog');
+    await expect(box).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .include('dialog[open]')
+      .withTags(['wcag2a', 'wcag2aa'])
+      .analyze();
+    expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html.slice(0, 120)}`)).toEqual([]);
+    const close = box.getByRole('button', { name: 'Close' });
+    expect(await close.evaluate((button) => getComputedStyle(button).color)).toBe('rgb(13, 92, 87)');
+    await close.click();
+    await expect(box).toBeHidden();
+  }
+});

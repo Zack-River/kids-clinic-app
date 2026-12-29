@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useText } from '../lib/language.tsx';
 import { Page } from '../ui/basics.tsx';
+import { Giraffe } from '../ui/giraffe.tsx';
 
 interface Row {
   number: number;
@@ -67,6 +68,7 @@ export function QueuePage() {
           </ol>
         </section>
       </Page>
+      <Giraffe />
     </main>
   );
 }

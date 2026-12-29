@@ -32,7 +32,7 @@ const complaints: [string, string][] = [
   ['متابعة النمو', 'نمو طبيعي'],
 ];
 
-/** Even spread without chance, so every reset shows the same clinic. */
+/** Even spread without chance, so every load shows the same clinic. */
 const pick = (seed: string, below: number): number =>
   createHash('sha256').update(seed).digest().readUInt32BE(0) % below;
 
@@ -53,7 +53,7 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
       await tx.setting.createMany({
         data: [
           { key: 'visit_fee', value: '250' },
-          { key: 'clinic_phone', value: '0100 000 0000' },
+          { key: 'clinic_phone', value: '0190 000 0000' },
           { key: 'clinic_address', value: 'عنوان تجريبي' },
         ],
       });
@@ -61,7 +61,7 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
         const father = fathers[index % fathers.length];
         const fullName = `${first} ${father}`;
         const parent = `${mothers[index % mothers.length]} ${father.split(' ')[1]}`;
-        const phone = `+2010000001${String(index % fathers.length).padStart(2, '0')}`;
+        const phone = `+2019000001${String(index % fathers.length).padStart(2, '0')}`;
         const guardian = await tx.guardian.upsert({
           where: { phone },
           update: {},
@@ -80,7 +80,7 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
             childId: child.id,
             guardianId: guardian.id,
             purpose: 'CARE_RECORD',
-            wordingVersion: 'demo-1',
+            wordingVersion: 'v1',
             givenAt: at(today, 0),
             recordedById: desk,
           },
@@ -197,7 +197,7 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
         await tx.vaccineBatch.create({
           data: {
             vaccineId,
-            batchNumber: `DEMO-${10 + index}`,
+            batchNumber: `B-${1010 + index}`,
             expiresOn: new Date(addDays(today, index === 2 ? 40 : 200 + index * 30)),
             stockMoves: { create: { changeBy: index === 3 ? 4 : 12 + index * 3, reason: 'RECEIVED', userId: nurse } },
           },
