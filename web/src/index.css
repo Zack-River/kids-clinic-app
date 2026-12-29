@@ -1,0 +1,4 @@
+:root { font-family: system-ui, sans-serif; color: #1f2933; background: #fff; }
+main { max-width: 40rem; margin: 4rem auto; padding: 0 1rem; }
+dl { display: grid; grid-template-columns: 8rem 1fr; gap: 0.5rem; }
+dd { margin: 0; }

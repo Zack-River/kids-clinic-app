@@ -1,0 +1,820 @@
+// Kids Clinic database. 33 tables, MySQL 8.4.
+// Rules Prisma cannot express (checks and triggers) are in the first migration.
+// Nothing is deleted by a link: every foreign key refuses instead.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  DOCTOR
+  NURSE
+  RECEPTION
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum Relationship {
+  MOTHER
+  FATHER
+  GRANDPARENT
+  OTHER
+}
+
+enum ConsentPurpose {
+  CARE_RECORD
+  REMINDERS
+}
+
+enum AttachmentKind {
+  CONSENT
+  LAB
+  SCAN
+  REFERRAL
+  OTHER
+}
+
+enum VisitType {
+  ROUTINE
+  FOLLOW_UP
+  EMERGENCY
+  VACCINATION
+}
+
+enum VisitStatus {
+  REQUESTED
+  SCHEDULED
+  CHECKED_IN
+  WITH_DOCTOR
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  WALLET
+}
+
+enum EntryType {
+  INCOME
+  EXPENSE
+}
+
+enum Severity {
+  MILD
+  MODERATE
+  SEVERE
+  UNKNOWN
+}
+
+enum MedicineForm {
+  SYRUP
+  DROPS
+  TABLET
+  SUPPOSITORY
+  INJECTION
+  INHALER
+  CREAM
+  OTHER
+}
+
+enum Route {
+  ORAL
+  RECTAL
+  INJECTION
+  INHALED
+  TOPICAL
+}
+
+enum StockReason {
+  RECEIVED
+  GIVEN
+  RETURNED
+  WASTED
+  EXPIRED
+  COUNTED
+}
+
+enum GrowthIndicator {
+  WEIGHT_FOR_AGE
+  HEIGHT_FOR_AGE
+  HEAD_FOR_AGE
+}
+
+enum Channel {
+  SMS
+  WHATSAPP
+  CALL
+}
+
+enum MessageStatus {
+  WAITING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+// ---------------------------------------------------------------- Staff
+
+model User {
+  id                 Int       @id @default(autoincrement()) @db.UnsignedInt
+  role               Role
+  name               String    @db.VarChar(100)
+  title              String?   @db.VarChar(20)
+  licenseNumber      String?   @map("license_number") @db.VarChar(50)
+  username           String    @unique @db.VarChar(50)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  /// Sees patients. An owner who is not a doctor never reads medical notes.
+  isPractitioner     Boolean   @default(false) @map("is_practitioner")
+  isActive           Boolean   @default(true) @map("is_active")
+  twoStepSecret      String?   @map("two_step_secret") @db.VarChar(255)
+  twoStepConfirmedAt DateTime? @map("two_step_confirmed_at") @db.DateTime(0)
+  lastLoginAt        DateTime? @map("last_login_at") @db.DateTime(0)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+
+  hours                DoctorHour[]
+  absences             DoctorAbsence[]
+  auditLogs            AuditLog[]
+  consentsRecorded     Consent[]
+  attachments          Attachment[]
+  visits               Visit[]                @relation("VisitDoctor")
+  visitsCreated        Visit[]                @relation("VisitCreator")
+  visitsCancelled      Visit[]                @relation("VisitCanceller")
+  measurements         Measurement[]
+  payments             Payment[]
+  entriesCreated       LedgerEntry[]          @relation("EntryAuthor")
+  entriesVoided        LedgerEntry[]          @relation("EntryVoider")
+  consultations        Consultation[]
+  addenda              ConsultationAddendum[]
+  allergiesRecorded    Allergy[]
+  prescriptions        Prescription[]
+  templates            PrescriptionTemplate[]
+  doseRulesApproved    DoseRule[]
+  scheduleApproved     VaccineSchedule[]
+  vaccinationsGiven    Vaccination[]          @relation("VaccinationGiver")
+  vaccinationsRecorded Vaccination[]          @relation("VaccinationRecorder")
+  stockMoves           StockMove[]
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+/// Times are minutes after midnight: 600 is 10:00. Weekday 0 is Sunday.
+model DoctorHour {
+  id          Int  @id @default(autoincrement()) @db.UnsignedInt
+  doctorId    Int  @map("doctor_id") @db.UnsignedInt
+  weekday     Int  @db.UnsignedTinyInt
+  startMinute Int  @map("start_minute") @db.UnsignedSmallInt
+  endMinute   Int  @map("end_minute") @db.UnsignedSmallInt
+  slotMinutes Int  @default(15) @map("slot_minutes") @db.UnsignedTinyInt
+  doctor      User @relation(fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([doctorId, weekday, startMinute])
+  @@map("doctor_hours")
+}
+
+model DoctorAbsence {
+  id       Int      @id @default(autoincrement()) @db.UnsignedInt
+  doctorId Int      @map("doctor_id") @db.UnsignedInt
+  startsOn DateTime @map("starts_on") @db.Date
+  endsOn   DateTime @map("ends_on") @db.Date
+  reason   String?  @db.VarChar(255)
+  doctor   User     @relation(fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([doctorId, startsOn])
+  @@map("doctor_absences")
+}
+
+model Setting {
+  key       String   @id @db.VarChar(50)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@map("settings")
+}
+
+/// Append only: triggers refuse any change or removal.
+model AuditLog {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId      Int?      @map("user_id") @db.UnsignedInt
+  guardianId  Int?      @map("guardian_id") @db.UnsignedInt
+  /// Copied, so the entry still reads right after a rename.
+  actorName   String    @map("actor_name") @db.VarChar(150)
+  action      String    @db.VarChar(30)
+  subjectType String?   @map("subject_type") @db.VarChar(40)
+  subjectId   Int?      @map("subject_id") @db.UnsignedInt
+  oldValues   Json?     @map("old_values")
+  newValues   Json?     @map("new_values")
+  ip          String?   @db.VarChar(45)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guardian    Guardian? @relation(fields: [guardianId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([subjectType, subjectId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------- Families
+
+model Guardian {
+  id          Int       @id @default(autoincrement()) @db.UnsignedInt
+  fullName    String    @map("full_name") @db.VarChar(150)
+  searchName  String    @map("search_name") @db.VarChar(150)
+  /// Also the sign-in name for the parent portal, so no two share one.
+  phone       String?   @unique @db.VarChar(20)
+  secondPhone String?   @map("second_phone") @db.VarChar(20)
+  address     String?   @db.VarChar(255)
+  version     Int       @default(0) @db.UnsignedInt
+  archivedAt  DateTime? @map("archived_at") @db.DateTime(0)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+
+  children  ChildGuardian[]
+  auditLogs AuditLog[]
+
+  @@index([searchName])
+  @@map("guardians")
+}
+
+model Child {
+  id                  Int       @id @default(autoincrement()) @db.UnsignedInt
+  fullName            String    @map("full_name") @db.VarChar(150)
+  /// The name with Arabic spelling variants made alike.
+  searchName          String    @map("search_name") @db.VarChar(150)
+  birthDate           DateTime  @map("birth_date") @db.Date
+  sex                 Sex
+  bloodType           String?   @map("blood_type") @db.VarChar(3)
+  chronicConditions   String?   @map("chronic_conditions") @db.Text
+  currentMedicines    String?   @map("current_medicines") @db.Text
+  /// Asked about allergies on this date. With no rows in allergies: none known.
+  allergiesReviewedAt DateTime? @map("allergies_reviewed_at") @db.DateTime(0)
+  primaryGuardianId   Int?      @map("primary_guardian_id") @db.UnsignedInt
+  version             Int       @default(0) @db.UnsignedInt
+  archivedAt          DateTime? @map("archived_at") @db.DateTime(0)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+
+  /// Must be one of this child's own guardians.
+  primaryGuardian ChildGuardian?  @relation("PrimaryGuardian", fields: [id, primaryGuardianId], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  guardians       ChildGuardian[] @relation("ChildGuardians")
+  attachments     Attachment[]
+  visits          Visit[]
+  allergies       Allergy[]
+  vaccinations    Vaccination[]
+
+  @@unique([id, primaryGuardianId])
+  @@index([searchName])
+  @@index([birthDate])
+  @@map("children")
+}
+
+model ChildGuardian {
+  childId      Int          @map("child_id") @db.UnsignedInt
+  guardianId   Int          @map("guardian_id") @db.UnsignedInt
+  relationship Relationship
+  canConsent   Boolean      @default(false) @map("can_consent")
+  child        Child        @relation("ChildGuardians", fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guardian     Guardian     @relation(fields: [guardianId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  primaryFor      Child?    @relation("PrimaryGuardian")
+  consents        Consent[]
+  visitsRequested Visit[]
+
+  @@id([childId, guardianId])
+  @@map("child_guardians")
+}
+
+model Consent {
+  id             Int            @id @default(autoincrement()) @db.UnsignedInt
+  childId        Int            @map("child_id") @db.UnsignedInt
+  guardianId     Int            @map("guardian_id") @db.UnsignedInt
+  purpose        ConsentPurpose
+  wordingVersion String         @map("wording_version") @db.VarChar(20)
+  givenAt        DateTime       @map("given_at") @db.DateTime(0)
+  withdrawnAt    DateTime?      @map("withdrawn_at") @db.DateTime(0)
+  attachmentId   Int?           @map("attachment_id") @db.UnsignedInt
+  /// Empty when the parent agreed in the portal.
+  recordedById   Int?           @map("recorded_by_id") @db.UnsignedInt
+  link           ChildGuardian  @relation(fields: [childId, guardianId], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  attachment     Attachment?    @relation(fields: [attachmentId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy     User?          @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  messages       Message[]
+
+  @@unique([id, childId, guardianId])
+  @@index([childId, purpose, withdrawnAt])
+  @@map("consents")
+}
+
+model Attachment {
+  id           Int            @id @default(autoincrement()) @db.UnsignedInt
+  childId      Int            @map("child_id") @db.UnsignedInt
+  visitId      Int?           @map("visit_id") @db.UnsignedInt
+  kind         AttachmentKind
+  title        String         @db.VarChar(150)
+  path         String         @unique @db.VarChar(255)
+  mimeType     String         @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int            @map("size_bytes") @db.UnsignedInt
+  sha256       String         @db.Char(64)
+  uploadedById Int            @map("uploaded_by_id") @db.UnsignedInt
+  archivedAt   DateTime?      @map("archived_at") @db.DateTime(0)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+  child        Child          @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  visit        Visit?         @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  consents     Consent[]
+
+  @@unique([id, childId])
+  @@index([childId, kind])
+  @@map("attachments")
+}
+
+// ---------------------------------------------------------------- Visits and money
+
+model Visit {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  childId       Int            @map("child_id") @db.UnsignedInt
+  doctorId      Int            @map("doctor_id") @db.UnsignedInt
+  type          VisitType      @default(ROUTINE)
+  status        VisitStatus    @default(SCHEDULED)
+  startsAt      DateTime       @map("starts_at") @db.DateTime(0)
+  endsAt        DateTime       @map("ends_at") @db.DateTime(0)
+  fee           Decimal        @default(0) @db.Decimal(10, 2)
+  note          String?        @db.VarChar(500)
+  queueDate     DateTime?      @map("queue_date") @db.Date
+  queueNumber   Int?           @map("queue_number") @db.UnsignedSmallInt
+  checkedInAt   DateTime?      @map("checked_in_at") @db.DateTime(0)
+  /// Waiting time is calledAt minus checkedInAt.
+  calledAt      DateTime?      @map("called_at") @db.DateTime(0)
+  completedAt   DateTime?      @map("completed_at") @db.DateTime(0)
+  cancelledAt   DateTime?      @map("cancelled_at") @db.DateTime(0)
+  cancelledById Int?           @map("cancelled_by_id") @db.UnsignedInt
+  cancelReason  String?        @map("cancel_reason") @db.VarChar(255)
+  /// Booked by staff, or requested by a guardian. Never both.
+  createdById   Int?           @map("created_by_id") @db.UnsignedInt
+  requestedById Int?           @map("requested_by_id") @db.UnsignedInt
+  version       Int            @default(0) @db.UnsignedInt
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.DateTime(0)
+  child         Child          @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  doctor        User           @relation("VisitDoctor", fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User?          @relation("VisitCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelledBy   User?          @relation("VisitCanceller", fields: [cancelledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy   ChildGuardian? @relation(fields: [childId, requestedById], references: [childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+
+  measurement  Measurement?
+  consultation Consultation?
+  payments     Payment[]
+  attachments  Attachment[]
+  vaccinations Vaccination[]
+  messages     Message[]
+
+  @@unique([id, childId])
+  @@unique([queueDate, queueNumber])
+  @@index([doctorId, startsAt])
+  @@index([childId, startsAt])
+  @@index([status, startsAt])
+  @@map("visits")
+}
+
+/// Taken by the nurse before the doctor sees the child.
+model Measurement {
+  id           Int      @id @default(autoincrement()) @db.UnsignedInt
+  visitId      Int      @unique @map("visit_id") @db.UnsignedInt
+  weightKg     Decimal? @map("weight_kg") @db.Decimal(5, 2)
+  heightCm     Decimal? @map("height_cm") @db.Decimal(4, 1)
+  headCm       Decimal? @map("head_cm") @db.Decimal(4, 1)
+  temperatureC Decimal? @map("temperature_c") @db.Decimal(3, 1)
+  takenById    Int      @map("taken_by_id") @db.UnsignedInt
+  takenAt      DateTime @default(now()) @map("taken_at") @db.DateTime(0)
+  version      Int      @default(0) @db.UnsignedInt
+  visit        Visit    @relation(fields: [visitId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  takenBy      User     @relation(fields: [takenById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("measurements")
+}
+
+/// Append only. A refund is a second row with the opposite amount.
+model Payment {
+  id         Int           @id @default(autoincrement()) @db.UnsignedInt
+  visitId    Int           @map("visit_id") @db.UnsignedInt
+  amount     Decimal       @db.Decimal(10, 2)
+  method     PaymentMethod
+  note       String?       @db.VarChar(255)
+  /// Made by the form, so a double click is one payment.
+  requestKey String        @unique @map("request_key") @db.Char(36)
+  reversesId Int?          @unique @map("reverses_id") @db.UnsignedInt
+  takenById  Int           @map("taken_by_id") @db.UnsignedInt
+  paidAt     DateTime      @default(now()) @map("paid_at") @db.DateTime(0)
+  visit      Visit         @relation(fields: [visitId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reverses   Payment?      @relation("Reversal", fields: [reversesId, visitId], references: [id, visitId], onDelete: Restrict, onUpdate: Restrict)
+  takenBy    User          @relation(fields: [takenById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversals  Payment[]     @relation("Reversal")
+
+  @@unique([id, visitId])
+  @@index([paidAt])
+  @@map("payments")
+}
+
+/// Rent, supplies and other money that did not come from a visit.
+model LedgerEntry {
+  id          Int       @id @default(autoincrement()) @db.UnsignedInt
+  type        EntryType
+  title       String    @db.VarChar(255)
+  amount      Decimal   @db.Decimal(10, 2)
+  entryDate   DateTime  @map("entry_date") @db.Date
+  note        String?   @db.VarChar(500)
+  createdById Int       @map("created_by_id") @db.UnsignedInt
+  voidedAt    DateTime? @map("voided_at") @db.DateTime(0)
+  voidedById  Int?      @map("voided_by_id") @db.UnsignedInt
+  voidReason  String?   @map("void_reason") @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  createdBy   User      @relation("EntryAuthor", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy    User?     @relation("EntryVoider", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([entryDate, type])
+  @@map("ledger_entries")
+}
+
+// ---------------------------------------------------------------- Care
+
+model Consultation {
+  id          Int       @id @default(autoincrement()) @db.UnsignedInt
+  visitId     Int       @unique @map("visit_id") @db.UnsignedInt
+  doctorId    Int       @map("doctor_id") @db.UnsignedInt
+  symptoms    String?   @db.Text
+  examination String?   @db.Text
+  plan        String?   @db.Text
+  followUpOn  DateTime? @map("follow_up_on") @db.Date
+  /// Once signed the note is closed; later notes go to addenda.
+  signedAt    DateTime? @map("signed_at") @db.DateTime(0)
+  version     Int       @default(0) @db.UnsignedInt
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+  visit       Visit     @relation(fields: [visitId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  doctor      User      @relation(fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  addenda       ConsultationAddendum[]
+  diagnoses     Diagnosis[]
+  prescriptions Prescription[]
+
+  @@index([followUpOn])
+  @@map("consultations")
+}
+
+model ConsultationAddendum {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  consultationId Int          @map("consultation_id") @db.UnsignedInt
+  authorId       Int          @map("author_id") @db.UnsignedInt
+  note           String       @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(0)
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("consultation_addenda")
+}
+
+/// Position 1 is the main diagnosis.
+model Diagnosis {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  consultationId Int          @map("consultation_id") @db.UnsignedInt
+  position       Int          @db.UnsignedTinyInt
+  label          String       @db.VarChar(255)
+  icdCode        String?      @map("icd_code") @db.VarChar(12)
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([consultationId, position])
+  @@unique([consultationId, label])
+  @@index([icdCode])
+  @@map("diagnoses")
+}
+
+/// Matched to a medicine by ingredient, or by family (penicillins).
+model Allergy {
+  id           Int         @id @default(autoincrement()) @db.UnsignedInt
+  childId      Int         @map("child_id") @db.UnsignedInt
+  substance    String      @db.VarChar(150)
+  ingredientId Int?        @map("ingredient_id") @db.UnsignedInt
+  drugFamily   String?     @map("drug_family") @db.VarChar(60)
+  reaction     String?     @db.VarChar(255)
+  severity     Severity    @default(UNKNOWN)
+  notedOn      DateTime?   @map("noted_on") @db.Date
+  recordedById Int         @map("recorded_by_id") @db.UnsignedInt
+  endedAt      DateTime?   @map("ended_at") @db.DateTime(0)
+  endedReason  String?     @map("ended_reason") @db.VarChar(255)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(0)
+  child        Child       @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ingredient   Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy   User        @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([childId, endedAt])
+  @@map("allergies")
+}
+
+// ---------------------------------------------------------------- Prescribing
+
+model Ingredient {
+  id           Int     @id @default(autoincrement()) @db.UnsignedInt
+  name         String  @unique @db.VarChar(150)
+  family       String? @db.VarChar(60)
+  isAntibiotic Boolean @default(false) @map("is_antibiotic")
+
+  medicines MedicineIngredient[]
+  doseRules DoseRule[]
+  allergies Allergy[]
+
+  @@index([family])
+  @@map("ingredients")
+}
+
+model Medicine {
+  id            Int          @id @default(autoincrement()) @db.UnsignedInt
+  name          String       @db.VarChar(150)
+  form          MedicineForm
+  route         Route
+  /// As printed on the box: "125 mg / 5 ml".
+  strengthLabel String       @map("strength_label") @db.VarChar(60)
+  /// The amount the strength is given for: 5 for ml, 1 for a tablet.
+  perAmount     Decimal      @default(1) @map("per_amount") @db.Decimal(8, 3)
+  isActive      Boolean      @default(true) @map("is_active")
+
+  ingredients   MedicineIngredient[]
+  items         PrescriptionItem[]
+  templateItems PrescriptionTemplateItem[]
+
+  @@unique([name, form, strengthLabel])
+  @@map("medicines")
+}
+
+model MedicineIngredient {
+  medicineId   Int        @map("medicine_id") @db.UnsignedInt
+  ingredientId Int        @map("ingredient_id") @db.UnsignedInt
+  strengthMg   Decimal    @map("strength_mg") @db.Decimal(10, 3)
+  medicine     Medicine   @relation(fields: [medicineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([medicineId, ingredientId])
+  @@map("medicine_ingredients")
+}
+
+/// Ignored until a doctor approves it.
+model DoseRule {
+  id           Int        @id @default(autoincrement()) @db.UnsignedInt
+  ingredientId Int        @map("ingredient_id") @db.UnsignedInt
+  route        Route
+  minAgeDays   Int        @default(0) @map("min_age_days") @db.UnsignedSmallInt
+  maxAgeDays   Int        @map("max_age_days") @db.UnsignedSmallInt
+  minMgKgDay   Decimal    @map("min_mg_kg_day") @db.Decimal(8, 3)
+  maxMgKgDay   Decimal    @map("max_mg_kg_day") @db.Decimal(8, 3)
+  maxMgDay     Decimal    @map("max_mg_day") @db.Decimal(10, 3)
+  source       String     @db.VarChar(255)
+  approvedById Int?       @map("approved_by_id") @db.UnsignedInt
+  approvedAt   DateTime?  @map("approved_at") @db.DateTime(0)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy   User?      @relation(fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([ingredientId, route, minAgeDays])
+  @@map("dose_rules")
+}
+
+model Prescription {
+  id                 Int          @id @default(autoincrement()) @db.UnsignedInt
+  consultationId     Int          @map("consultation_id") @db.UnsignedInt
+  doctorId           Int          @map("doctor_id") @db.UnsignedInt
+  /// The weight the doses were checked against.
+  weightKg           Decimal?     @map("weight_kg") @db.Decimal(5, 2)
+  /// Printed as a QR code for the pharmacist.
+  verifyCode         String       @unique @map("verify_code") @db.Char(36)
+  note               String?      @db.Text
+  allergiesCheckedAt DateTime?    @map("allergies_checked_at") @db.DateTime(0)
+  dispensedAt        DateTime?    @map("dispensed_at") @db.DateTime(0)
+  cancelledAt        DateTime?    @map("cancelled_at") @db.DateTime(0)
+  cancelReason       String?      @map("cancel_reason") @db.VarChar(255)
+  version            Int          @default(0) @db.UnsignedInt
+  createdAt          DateTime     @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.DateTime(0)
+  consultation       Consultation @relation(fields: [consultationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  doctor             User         @relation(fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  items PrescriptionItem[]
+
+  @@index([doctorId, createdAt])
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id               Int          @id @default(autoincrement()) @db.UnsignedInt
+  prescriptionId   Int          @map("prescription_id") @db.UnsignedInt
+  position         Int          @db.UnsignedTinyInt
+  /// Empty for a medicine typed by hand, which cannot be dose checked.
+  medicineId       Int?         @map("medicine_id") @db.UnsignedInt
+  /// Copied, so an old prescription prints as it was written.
+  medicineName     String       @map("medicine_name") @db.VarChar(200)
+  /// In the medicine's own unit: ml, tablets, puffs.
+  amountPerDose    Decimal?     @map("amount_per_dose") @db.Decimal(8, 3)
+  doseText         String       @map("dose_text") @db.VarChar(100)
+  timesPerDay      Int          @map("times_per_day") @db.UnsignedTinyInt
+  durationDays     Int          @map("duration_days") @db.UnsignedSmallInt
+  instructions     String?      @db.VarChar(255)
+  antibioticReason String?      @map("antibiotic_reason") @db.VarChar(255)
+  /// Why the doctor went past a warning.
+  overrideReason   String?      @map("override_reason") @db.VarChar(255)
+  prescription     Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  medicine         Medicine?    @relation(fields: [medicineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([prescriptionId, position])
+  @@map("prescription_items")
+}
+
+model PrescriptionTemplate {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  doctorId  Int      @map("doctor_id") @db.UnsignedInt
+  name      String   @db.VarChar(100)
+  note      String?  @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(0)
+  doctor    User     @relation(fields: [doctorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  items PrescriptionTemplateItem[]
+
+  @@unique([doctorId, name])
+  @@map("prescription_templates")
+}
+
+/// The amount is either fixed or per kg, never both.
+model PrescriptionTemplateItem {
+  id            Int                  @id @default(autoincrement()) @db.UnsignedInt
+  templateId    Int                  @map("template_id") @db.UnsignedInt
+  position      Int                  @db.UnsignedTinyInt
+  medicineId    Int                  @map("medicine_id") @db.UnsignedInt
+  amountPerDose Decimal?             @map("amount_per_dose") @db.Decimal(8, 3)
+  amountPerKg   Decimal?             @map("amount_per_kg") @db.Decimal(8, 4)
+  timesPerDay   Int                  @map("times_per_day") @db.UnsignedTinyInt
+  durationDays  Int                  @map("duration_days") @db.UnsignedSmallInt
+  instructions  String?              @db.VarChar(255)
+  template      PrescriptionTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  medicine      Medicine             @relation(fields: [medicineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([templateId, position])
+  @@map("prescription_template_items")
+}
+
+// ---------------------------------------------------------------- Vaccines, growth, reminders
+
+model Vaccine {
+  id           Int     @id @default(autoincrement()) @db.UnsignedInt
+  name         String  @unique @db.VarChar(100)
+  category     String? @db.VarChar(100)
+  manufacturer String? @db.VarChar(100)
+  isActive     Boolean @default(true) @map("is_active")
+
+  schedule     VaccineSchedule[]
+  batches      VaccineBatch[]
+  vaccinations Vaccination[]
+
+  @@map("vaccines")
+}
+
+/// One row per dose. Ignored until a doctor approves it.
+model VaccineSchedule {
+  id           Int       @id @default(autoincrement()) @db.UnsignedInt
+  vaccineId    Int       @map("vaccine_id") @db.UnsignedInt
+  doseNumber   Int       @map("dose_number") @db.UnsignedTinyInt
+  dueAgeDays   Int       @map("due_age_days") @db.UnsignedSmallInt
+  minAgeDays   Int       @map("min_age_days") @db.UnsignedSmallInt
+  /// Since the dose before.
+  minGapDays   Int?      @map("min_gap_days") @db.UnsignedSmallInt
+  isCompulsory Boolean   @map("is_compulsory")
+  source       String    @db.VarChar(255)
+  validFrom    DateTime  @map("valid_from") @db.Date
+  approvedById Int?      @map("approved_by_id") @db.UnsignedInt
+  approvedAt   DateTime? @map("approved_at") @db.DateTime(0)
+  vaccine      Vaccine   @relation(fields: [vaccineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy   User?     @relation(fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  messages Message[]
+
+  @@unique([vaccineId, doseNumber, validFrom])
+  @@map("vaccine_schedule")
+}
+
+model VaccineBatch {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  vaccineId   Int      @map("vaccine_id") @db.UnsignedInt
+  batchNumber String   @map("batch_number") @db.VarChar(50)
+  expiresOn   DateTime @map("expires_on") @db.Date
+  vaccine     Vaccine  @relation(fields: [vaccineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  vaccinations Vaccination[]
+  stockMoves   StockMove[]
+
+  @@unique([vaccineId, batchNumber])
+  @@unique([id, vaccineId])
+  @@map("vaccine_batches")
+}
+
+/// A mistake is voided: it keeps its row but gives up its dose number.
+model Vaccination {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  childId        Int           @map("child_id") @db.UnsignedInt
+  vaccineId      Int           @map("vaccine_id") @db.UnsignedInt
+  doseNumber     Int?          @map("dose_number") @db.UnsignedTinyInt
+  givenOn        DateTime      @map("given_on") @db.Date
+  /// Copied from the child's card: no batch or staff member of ours.
+  givenElsewhere Boolean       @default(false) @map("given_elsewhere")
+  batchId        Int?          @map("batch_id") @db.UnsignedInt
+  givenById      Int?          @map("given_by_id") @db.UnsignedInt
+  recordedById   Int           @map("recorded_by_id") @db.UnsignedInt
+  visitId        Int?          @map("visit_id") @db.UnsignedInt
+  note           String?       @db.VarChar(500)
+  voidedAt       DateTime?     @map("voided_at") @db.DateTime(0)
+  voidReason     String?       @map("void_reason") @db.VarChar(255)
+  version        Int           @default(0) @db.UnsignedInt
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(0)
+  child          Child         @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vaccine        Vaccine       @relation(fields: [vaccineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  batch          VaccineBatch? @relation(fields: [batchId, vaccineId], references: [id, vaccineId], onDelete: Restrict, onUpdate: Restrict)
+  visit          Visit?        @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  givenBy        User?         @relation("VaccinationGiver", fields: [givenById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recordedBy     User          @relation("VaccinationRecorder", fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  stockMoves StockMove[]
+
+  @@unique([childId, vaccineId, doseNumber])
+  @@unique([id, batchId])
+  @@index([givenOn])
+  @@map("vaccinations")
+}
+
+/// Append only. Doses left in a batch is the sum of changeBy.
+model StockMove {
+  id            Int          @id @default(autoincrement()) @db.UnsignedInt
+  batchId       Int          @map("batch_id") @db.UnsignedInt
+  changeBy      Int          @map("change_by")
+  reason        StockReason
+  vaccinationId Int?         @map("vaccination_id") @db.UnsignedInt
+  note          String?      @db.VarChar(255)
+  userId        Int          @map("user_id") @db.UnsignedInt
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(0)
+  batch         VaccineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vaccination   Vaccination? @relation(fields: [vaccinationId, batchId], references: [id, batchId], onDelete: Restrict, onUpdate: Restrict)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([vaccinationId, reason])
+  @@map("stock_moves")
+}
+
+model GrowthReference {
+  indicator GrowthIndicator
+  sex       Sex
+  ageDays   Int             @map("age_days") @db.UnsignedSmallInt
+  l         Decimal         @db.Decimal(9, 5)
+  m         Decimal         @db.Decimal(9, 5)
+  s         Decimal         @db.Decimal(9, 5)
+
+  @@id([indicator, sex, ageDays])
+  @@map("growth_references")
+}
+
+/// About one visit or one due vaccine, to a guardian who agreed. Never holds a diagnosis.
+model Message {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  childId     Int              @map("child_id") @db.UnsignedInt
+  guardianId  Int              @map("guardian_id") @db.UnsignedInt
+  consentId   Int              @map("consent_id") @db.UnsignedInt
+  visitId     Int?             @map("visit_id") @db.UnsignedInt
+  scheduleId  Int?             @map("schedule_id") @db.UnsignedInt
+  channel     Channel
+  template    String           @db.VarChar(50)
+  sendAt      DateTime         @map("send_at") @db.DateTime(0)
+  status      MessageStatus    @default(WAITING)
+  sentAt      DateTime?        @map("sent_at") @db.DateTime(0)
+  providerRef String?          @map("provider_ref") @db.VarChar(100)
+  error       String?          @db.VarChar(255)
+  /// Such as "visit:12:1d", so the same reminder is never sent twice.
+  dedupeKey   String           @unique @map("dedupe_key") @db.VarChar(100)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.DateTime(0)
+  consent     Consent          @relation(fields: [consentId, childId, guardianId], references: [id, childId, guardianId], onDelete: Restrict, onUpdate: Restrict)
+  visit       Visit?           @relation(fields: [visitId, childId], references: [id, childId], onDelete: Restrict, onUpdate: Restrict)
+  schedule    VaccineSchedule? @relation(fields: [scheduleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, sendAt])
+  @@map("messages")
+}
