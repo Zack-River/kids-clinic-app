@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DayModule } from '../day/day.module.js';
 import { FamiliesModule } from '../families/families.module.js';
 import { MessagesModule } from '../messages/messages.module.js';
 import { VaccinesModule } from '../vaccines/vaccines.module.js';
@@ -8,7 +9,7 @@ import { PortalController } from './portal.controller.js';
 import { PortalService } from './portal.service.js';
 
 @Module({
-  imports: [FamiliesModule, MessagesModule, VaccinesModule, VisitsModule],
+  imports: [DayModule, FamiliesModule, MessagesModule, VaccinesModule, VisitsModule],
   controllers: [PortalController],
   providers: [PortalAccessService, PortalService],
 })

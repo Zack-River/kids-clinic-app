@@ -4,6 +4,7 @@ const paths = {
   today: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4',
   children: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M10.5 7.500q1.5 1.2 3 0',
   vaccines: 'M14 4l6 6M17 7l-9.5 9.5-3-3L14 4zM11 7l3 3M8 10l3 3M6 15l-3 3M3 21l3-3',
+  warnings: 'M12 4l9 16H3zM12 10v4.500M12 17v.500',
   medicines: 'M4.5 13.500l9-9a4.2 4.2 0 0 1 6 6l-9 9a4.2 4.2 0 0 1-6-6zM9 9l6 6',
   money: 'M4 7h16v11H4zM4 7l11-3v3M16 12.500h4',
   messages: 'M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5',

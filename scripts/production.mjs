@@ -196,6 +196,14 @@ try {
     await measure('A day of 600 visits', 700, 3, repeat('/visits?day=2026-03-02'));
     await measure('The owner’s dashboard', 1500, 2, repeat('/reports/dashboard?from=2026-03-01&to=2026-03-31', 20));
     await measure('Late vaccines', 3000, 1, repeat('/vaccines/late', 5));
+    await measure('The turns of today', 700, 2, repeat('/day', 20));
+    await measure('The best times for one more child', 1500, 1, repeat(`/day/fits?doctorId=3&day=${day(4)}`, 5));
+    await measure('A better plan for the day', 1500, 1, repeat('/day/plans', 5));
+    await measure('A catch-up plan', 500, 2, repeat('/children/#/vaccines/plan'));
+    await measure('How good the predictions were', 5000, 1, repeat('/day/quality', 3));
+    await measure('Warnings about growth', 3000, 1, repeat('/warnings/growth', 5));
+    await measure('Warnings about illness', 1000, 1, repeat('/warnings/illness', 5));
+    await measure('The coming need for vaccines', 5000, 1, repeat('/warnings/vaccines', 5));
   });
 
   await test('P9-01 the live waiting room passes through the web server at once', async () => {
@@ -259,7 +267,7 @@ try {
 
   await test('P9-07 the GitHub file is valid and runs the same checks', () => {
     const file = readFileSync(join(root, '.github/workflows/test.yml'), 'utf8');
-    must(file.includes('scripts/check.sh 9'), 'it runs something else');
+    must(file.includes('scripts/check.sh 10'), 'it runs something else');
     run('docker', ['run', '--rm', '-v', `${root}:/work:ro`, '-w', '/work', 'rhysd/actionlint:latest', '-color=false', '.github/workflows/test.yml']);
   });
 
@@ -296,7 +304,7 @@ writeFileSync(
 
 Written by \`scripts/production.mjs\`. Do not edit.
 
-The clinic held 100,000 children, 300,000 visits, 294,000 vaccine doses and 300,000 log lines.
+The clinic held 100,000 children, 330,000 visits, 294,000 vaccine doses and 300,000 log lines.
 It ran from the production images, on one ordinary computer that also sent the requests.
 Requests go through the web server, sign-in checks included.
 

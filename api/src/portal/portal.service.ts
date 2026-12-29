@@ -4,6 +4,7 @@ import { addDays, localDay } from '../common/clock.js';
 import { notFound, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
+import { DayService } from '../day/day.service.js';
 import { consentWording } from '../families/consent-wording.js';
 import { ConsentsService } from '../families/consents.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -25,6 +26,7 @@ export class PortalService {
     private readonly schedule: ScheduleService,
     private readonly vaccinations: VaccinationsService,
     private readonly consents: ConsentsService,
+    private readonly days: DayService,
   ) {}
 
   async me(me: GuardianActor) {
@@ -34,6 +36,31 @@ export class PortalService {
       orderBy: { birthDate: 'desc' },
     });
     return { name: me.name, children };
+  }
+
+  /** Their own children only, and nothing about anyone else in the queue. */
+  async today(me: GuardianActor) {
+    const [links, doctors] = await Promise.all([
+      this.database.childGuardian.findMany({
+        where: { guardianId: me.id, child: { archivedAt: null } },
+        select: { childId: true },
+      }),
+      this.days.today(),
+    ]);
+    const own = new Set(links.map(({ childId }) => childId));
+    return doctors.flatMap(({ doctor, people }) =>
+      people
+        .filter(({ child }) => own.has(child.id))
+        .map(({ visitId, child, queueNumber, status, startsAt, turn }) => ({
+          visitId,
+          child: child.fullName,
+          doctor: [doctor.title, doctor.name].filter(Boolean).join(' '),
+          queueNumber,
+          status,
+          startsAt,
+          turn,
+        })),
+    );
   }
 
   /** Dates only. What was said in the visit stays with the doctor. */

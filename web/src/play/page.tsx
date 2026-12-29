@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { LanguageSwitch, useText } from '../lib/language.tsx';
 import type { Clinic } from '../lib/types.ts';
+import { TurnTime } from '../pages/day.tsx';
 import { useBoard } from '../pages/queue.tsx';
 import { Button, Page, Tabs } from '../ui/basics.tsx';
 import { Dialog } from '../ui/form.tsx';
@@ -82,7 +83,7 @@ export function PlayPage() {
               />
             </label>
             <p role="status" className={call ? 'news called' : 'news'}>
-              {news}
+              {news} {!call && <TurnTime turn={place?.turn} />}
             </p>
           </section>
           <Tabs

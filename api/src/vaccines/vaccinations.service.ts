@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { StaffActor } from '../auth/actor.js';
-import { addDays, isoDay, localDay } from '../common/clock.js';
+import { addDays, daysBetween, isoDay, localDay, weekday } from '../common/clock.js';
 import { notFound, outdated, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { liveGap, planCatchUp, setAside } from './catch-up.js';
 import { dueDoses, gapOf, usualGapDays } from './due.js';
 import { VaccineScheduleService } from './schedule.service.js';
 import { StockService } from './stock.service.js';
@@ -49,6 +50,89 @@ export class VaccinationsService {
     return { given, due };
   }
 
+  /** Every dose still missing, in as few visits as the rules, the calendar and a fair wait allow. */
+  async plan(childId: number) {
+    const child = await this.database.child.findUnique({ where: { id: childId }, select: { birthDate: true } });
+    if (!child) throw notFound();
+    const today = this.today();
+    const [given, doses, stock, hours, absences] = await Promise.all([
+      this.database.vaccination.findMany({
+        where: { childId, voidedAt: null },
+        select: { vaccineId: true, doseNumber: true, givenOn: true, vaccine: { select: { isLive: true } } },
+      }),
+      this.schedule.current(this.database, today),
+      this.stock.list(),
+      this.database.doctorHour.findMany({
+        where: { doctor: { isActive: true } },
+        select: { doctorId: true, weekday: true },
+      }),
+      this.database.doctorAbsence.findMany({ where: { endsOn: { gte: new Date(today) } } }),
+    ]);
+    const start = new Date(today);
+    const dayOf = (date: Date) => daysBetween(start, date);
+    const birth = dayOf(child.birthDate);
+    const live = given.filter(({ vaccine }) => vaccine.isLive).map(({ givenOn }) => dayOf(givenOn));
+    const away = absences.map(({ doctorId, startsOn, endsOn }) => ({
+      doctorId,
+      from: dayOf(startsOn),
+      to: dayOf(endsOn),
+    }));
+
+    const needs = [...Map.groupBy(doses, ({ vaccineId }) => vaccineId)].flatMap(([vaccineId, all]) => {
+      const done = new Map(
+        given.flatMap((one) => (one.vaccineId === vaccineId ? [[one.doseNumber, dayOf(one.givenOn)] as const] : [])),
+      );
+      const missing = all.filter(({ doseNumber }) => !done.has(doseNumber));
+      if (!missing.length) return [];
+      return [
+        {
+          vaccineId,
+          isLive: all[0].vaccine.isLive,
+          last: done.get(missing[0].doseNumber - 1),
+          doses: missing.map((dose) => ({
+            doseNumber: dose.doseNumber,
+            due: birth + dose.dueAgeDays,
+            gap: gapOf(dose),
+          })),
+        },
+      ];
+    });
+    const found = planCatchUp({
+      today: 0,
+      needs,
+      lastLive: live.length ? Math.max(...live) : undefined,
+      isOpen: (day) => {
+        const on = weekday(addDays(today, day));
+        return hours.some(
+          (hour) =>
+            hour.weekday === on &&
+            !away.some(({ doctorId, from, to }) => doctorId === hour.doctorId && from <= day && day <= to),
+        );
+      },
+    });
+    const batches = stock.flatMap(({ id, batches }) =>
+      batches
+        .filter(({ state }) => state !== 'expired')
+        .map((batch) => ({ ...batch, vaccineId: id, expiresOn: dayOf(new Date(batch.expiresOn)) })),
+    );
+    const held = setAside(found.visits, batches);
+    const names = new Map(doses.map(({ vaccineId, vaccine }) => [vaccineId, vaccine.name]));
+    return {
+      visits: found.visits.map(({ day, doses }) => ({
+        on: addDays(today, day),
+        doses: doses.map(({ late: _, ...dose }) => ({
+          ...dose,
+          vaccine: names.get(dose.vaccineId)!,
+          batch: held.get(`${dose.vaccineId}:${dose.doseNumber}`)?.batchNumber ?? null,
+        })),
+      })),
+      isProven: found.isProven,
+      plainVisits: found.plain.visits,
+      /** Days all doses together wait longer than with a visit for each date. */
+      extraWait: Math.max(0, found.late - found.plain.late),
+    };
+  }
+
   give(actor: StaffActor, childId: number, { batchId, doseNumber, visitId, note }: Give) {
     return this.database.write(async (tx) => {
       const child = await this.hold(tx, childId);
@@ -58,6 +142,7 @@ export class VaccinationsService {
       if (batch.left < 1) throw new Problem('batch_empty', 409);
       const { vaccineId } = batch;
       await this.refuseRepeat(tx, childId, vaccineId, doseNumber);
+      await this.refuseCloseLive(tx, childId, vaccineId, today);
       const checked = await this.checkTiming(tx, childId, child.birthDate, vaccineId, doseNumber, today);
 
       const data = { childId, vaccineId, doseNumber, batchId, visitId, note, givenOn: new Date(today) };
@@ -220,6 +305,23 @@ export class VaccinationsService {
       if (today < earliest) throw new Problem('too_soon', 409, undefined, { from: earliest });
     }
     return true;
+  }
+
+  /** Two live vaccines given days apart weaken each other: the same day or four weeks. */
+  private async refuseCloseLive(tx: Tx, childId: number, vaccineId: number, today: string): Promise<void> {
+    const { isLive } = await tx.vaccine.findUniqueOrThrow({ where: { id: vaccineId }, select: { isLive: true } });
+    if (!isLive) return;
+    const close = await tx.vaccination.findFirst({
+      where: {
+        childId,
+        voidedAt: null,
+        vaccineId: { not: vaccineId },
+        vaccine: { isLive: true },
+        givenOn: { gt: new Date(addDays(today, -liveGap)), lt: new Date(today) },
+      },
+      orderBy: { givenOn: 'desc' },
+    });
+    if (close) throw new Problem('live_too_close', 409, undefined, { from: addDays(isoDay(close.givenOn), liveGap) });
   }
 
   private async refuseRepeat(tx: Tx, childId: number, vaccineId: number, doseNumber: number): Promise<void> {

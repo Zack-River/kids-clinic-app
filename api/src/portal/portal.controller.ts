@@ -74,6 +74,12 @@ export class PortalController {
     return this.portal.me(me);
   }
 
+  @Parents("Your children's visits today, and when each is likely to be called")
+  @Get('portal/today')
+  today(@Me() me: GuardianActor) {
+    return this.portal.today(me);
+  }
+
   @Parents("One child's visits and vaccines")
   @Get('portal/children/:id')
   child(@Id() childId: number, @Me() me: GuardianActor) {

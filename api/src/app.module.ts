@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { ProblemFilter } from './common/problem.filter.js';
 import { ConsultationsModule } from './consultations/consultations.module.js';
+import { DayModule } from './day/day.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FamiliesModule } from './families/families.module.js';
 import { FilesModule } from './files/files.module.js';
@@ -22,6 +23,7 @@ import { SettingsModule } from './settings/settings.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { VaccinesModule } from './vaccines/vaccines.module.js';
 import { VisitsModule } from './visits/visits.module.js';
+import { WarningsModule } from './warnings/warnings.module.js';
 
 @Module({
   imports: [
@@ -34,12 +36,14 @@ import { VisitsModule } from './visits/visits.module.js';
     FamiliesModule,
     AllergiesModule,
     FilesModule,
+    DayModule,
     VisitsModule,
     ConsultationsModule,
     CatalogueModule,
     PrescriptionsModule,
     VaccinesModule,
     GrowthModule,
+    WarningsModule,
     MoneyModule,
     ReportsModule,
     MessagesModule,

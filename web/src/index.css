@@ -1516,3 +1516,59 @@ summary {
 @page {
   margin: 14mm;
 }
+
+/* Predicted times, and what to do about them. */
+.when {
+  display: block;
+  font-size: 0.95rem;
+}
+td .badge + .when,
+td .when + .badge {
+  margin-top: 0.25rem;
+}
+.waiting .when {
+  color: #c5e4df;
+  font-size: 1.05rem;
+}
+.best p {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+.best .button {
+  display: grid;
+  justify-items: start;
+  text-align: start;
+}
+.best small {
+  font-weight: 400;
+}
+.calls,
+.turns {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.calls li,
+.turns li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 16px;
+  background: var(--main-pale);
+}
+.calls strong,
+.turns strong {
+  display: block;
+}
+.turns li > span:nth-last-child(2) {
+  flex: 1 1 12rem;
+}
+.muted + .numbers,
+.muted + table,
+table + .muted {
+  margin-top: 0.75rem;
+}

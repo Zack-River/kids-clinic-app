@@ -24,6 +24,7 @@ export const useCan = () => {
   return (permission: Permission) => can.includes(permission);
 };
 
-export function Allowed({ to, children }: { to: Permission; children: ReactNode }) {
-  return useCan()(to) ? children : <Navigate to="/" replace />;
+/** Opens to whoever has at least one of the permissions. */
+export function Allowed({ to, children }: { to: Permission[]; children: ReactNode }) {
+  return to.some(useCan()) ? children : <Navigate to="/" replace />;
 }

@@ -11,12 +11,24 @@ import { Mark } from './ui/giraffe.tsx';
 import { Icon } from './ui/icons.tsx';
 
 type Item =
-  'dashboard' | 'today' | 'children' | 'vaccines' | 'medicines' | 'money' | 'messages' | 'staff' | 'settings' | 'log';
-const items: [Item, Permission][] = [
+  | 'dashboard'
+  | 'today'
+  | 'children'
+  | 'vaccines'
+  | 'warnings'
+  | 'medicines'
+  | 'money'
+  | 'messages'
+  | 'staff'
+  | 'settings'
+  | 'log';
+/** Each page, and the permissions of which one is enough to open it. */
+const items: [Item, ...Permission[]][] = [
   ['dashboard', 'report.read'],
   ['today', 'visit.read'],
   ['children', 'family.read'],
   ['vaccines', 'vaccine.read'],
+  ['warnings', 'measure', 'medical', 'stock.write'],
   ['medicines', 'catalogue.write'],
   ['money', 'money.take'],
   ['messages', 'message.read'],
@@ -36,7 +48,7 @@ export function Shell() {
   const [chosen, setStep] = useState<number | null>();
   // The first visit on a device starts the tour by itself.
   const step = chosen === undefined ? (localStorage.getItem(tourKey) ? null : 0) : chosen;
-  const mine = items.filter(([, permission]) => can(permission));
+  const mine = items.filter(([, ...permissions]) => permissions.some(can));
 
   function endTour() {
     localStorage.setItem(tourKey, '1');

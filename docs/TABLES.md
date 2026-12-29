@@ -378,6 +378,7 @@ erDiagram
     string category
     string manufacturer
     boolean is_active
+    boolean is_live
   }
   vaccines ||--o{ vaccine_schedule : vaccine
   vaccine_schedule {
@@ -495,3 +496,5 @@ Tested on every run in P0-09, and with 100,000 children in P9-05.
 | Messages to send now | `messages_status_send_at_idx` |
 | The history of one file | `audit_logs_subject_type_subject_id_idx` |
 | What the staff did this month | `audit_logs_created_at_idx` |
+| Illnesses of the last weeks | `consultations_signed_at_idx` |
+| Doses given in a month | `vaccinations_given_on_idx` |

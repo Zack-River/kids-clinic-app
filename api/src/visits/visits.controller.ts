@@ -14,6 +14,7 @@ import {
   Hours,
   MeasurementInput,
   Move,
+  MoveAll,
   Step,
   WalkIn,
 } from './visits.schemas.js';
@@ -70,6 +71,13 @@ export class VisitsController {
   @HttpCode(204)
   move(@Id() id: number, @Input(Move) input: Move, @Me() me: StaffActor) {
     return this.visits.move(me, id, input);
+  }
+
+  @Can('visit.write', 'Gives several families a new time on the same day, all or none')
+  @Post('visits/move-all')
+  @HttpCode(204)
+  moveAll(@Input(MoveAll) input: MoveAll, @Me() me: StaffActor) {
+    return this.visits.moveAll(me, input);
   }
 
   @Can('visit.read', 'Moves a visit to its next step: arrived, with the doctor, finished, cancelled or missed')

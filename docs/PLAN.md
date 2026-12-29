@@ -24,6 +24,7 @@ How each phase runs:
 | 7 | Reminders, parent portal, dummy data | 3, 6, 8, 10 |
 | 8 | All screens, English and Arabic | 4, 5, 45 |
 | 9 | Production, backup, speed | 1, 40, 43, 46 |
+| 10 | Predictions, replanning, catch-up plans, early warnings | New |
 
 ## Phase 0: foundation
 
@@ -188,3 +189,24 @@ Each case runs in a real browser, on a desktop size and a phone size.
 - P9-06 A real clinic starts with one owner and no invented data
 - P9-07 The GitHub test file runs the same checks
 - P9-08 Known package faults are listed and none reaches production unexplained
+
+## Phase 10: a clinic that thinks ahead
+
+The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
+
+- P10-01 The day is simulated correctly: with fixed lengths, every turn is exact
+- P10-02 Predicted turns are closer than the booked lengths, and eight of ten real times fall inside their range
+- P10-03 The longer a booked child does not come, the less the plan waits for them
+- P10-04 The chance of a missed visit is learned only when that beats the average
+- P10-05 A new plan keeps every rule, and is offered only when it also helps on days it was not chosen on
+- P10-06 A plan is saved for all its families or none, and each new time is in the log
+- P10-07 The best times for one more child come first, also beside a family that often misses
+- P10-08 Staff, the waiting-room screen and each parent see the same turns, and a parent only their own
+- P10-09 The vaccine plan costs the same as the best one found by trying every way
+- P10-10 A plan respects ages, gaps, live vaccines, closed days and expiry dates, and says why each day was chosen
+- P10-11 Two live vaccines are given on one day or four weeks apart, never between
+- P10-12 A child whose growth leaves their own curve is found, and one wrong number is not enough
+- P10-13 A rise in one illness is found, and a steady clinic is seldom warned
+- P10-14 The coming need for each vaccine is forecast, with what to order and what will expire
+- P10-15 Each role reaches only the predictions of its work
+- P10-16 The screens for all of this work on a phone and a computer, in both languages

@@ -117,10 +117,11 @@ export function Loading() {
 }
 
 export function Failure({ error }: { error: ApiError }) {
-  const { code, t } = useText();
+  const { code, t, day } = useText();
   return (
     <Notice tone="bad">
       {code('error', error.code)}
+      {typeof error.details.from === 'string' && ` ${t('error.from', { day: day(error.details.from) })}`}
       {typeof error.details.reference === 'string' && ` (${t('reference')}: ${error.details.reference.slice(0, 8)})`}
     </Notice>
   );

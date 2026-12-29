@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { searchable } from '../common/arabic.js';
-import { addDays, localDay, momentAt, weekday } from '../common/clock.js';
+import { addDays, daysBetween, localDay, localMinute, momentAt, weekday } from '../common/clock.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { PaymentMethod, VisitStatus, VisitType } from '../generated/prisma/enums.js';
 
@@ -36,7 +36,7 @@ const complaints: [string, string][] = [
 const pick = (seed: string, below: number): number =>
   createHash('sha256').update(seed).digest().readUInt32BE(0) % below;
 
-/** Adds a month of work and a busy day to the invented clinic, so its pages have something to show. */
+/** Adds two months of work and a busy day to the invented clinic, so its pages have something to show. */
 export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
   const today = localDay(new Date(), zone);
   const at = (dayText: string, minute: number) => momentAt(dayText, minute, zone);
@@ -89,8 +89,12 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
 
       const children = await tx.child.findMany({ orderBy: { id: 'asc' } });
       const middle = await tx.growthReference.findMany({ where: { indicator: { not: 'HEAD_FOR_AGE' } } });
+      // One child who slowly leaves their own weight curve, for the early warnings.
+      const thinner = children.find(({ birthDate }) => birthDate < new Date(addDays(today, -700)))!;
       /** Close to the middle of the reference for that age, a little above or below for each child. */
       const sizeOf = (child: (typeof children)[number], dayText: string) => {
+        const lately = 280 - daysBetween(new Date(dayText), new Date(today));
+        const size = child.id === thinner.id && lately > 0 ? 1.06 - lately * 0.0008 : 1;
         const age = (Date.parse(dayText) - child.birthDate.getTime()) / 86_400_000;
         const near = (indicator: string, share: number) => {
           const rows = middle.filter((row) => row.indicator === indicator && row.sex === child.sex);
@@ -100,7 +104,7 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
           return Number(row.m) * (1 + (pick(`${indicator}${child.id}`, 13) - 6) * share);
         };
         return {
-          weightKg: near('WEIGHT_FOR_AGE', 0.015).toFixed(1),
+          weightKg: (near('WEIGHT_FOR_AGE', 0.015) * size).toFixed(1),
           heightCm: near('HEIGHT_FOR_AGE', 0.005).toFixed(1),
         };
       };
@@ -113,14 +117,21 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
         number?: number;
         type?: VisitType;
         doctorId?: number;
+        arrived?: number;
+        called?: number;
+        length?: number;
+        illness?: number;
       }
-      const add = async ({ day, minute, childId, status, number, type = 'ROUTINE', doctorId = doctor }: Plan) => {
+      const add = async (plan: Plan) => {
+        const { day, minute, childId, status, number, type = 'ROUTINE', doctorId = doctor } = plan;
         const child = children.find(({ id }) => id === childId)!;
         const seed = `${day}${minute}${childId}`;
         const arrived = number !== undefined;
         const called = status === 'WITH_DOCTOR' || status === 'COMPLETED';
         const done = status === 'COMPLETED';
-        const wait = 4 + pick(`wait${seed}`, 22);
+        const arrivedAt = plan.arrived ?? minute - 5;
+        const calledAt = plan.called ?? arrivedAt + 4 + pick(`wait${seed}`, 22);
+        const doneAt = calledAt + (plan.length ?? 15);
         const fee = type === 'FOLLOW_UP' ? 100 : 250;
         const visit = await tx.visit.create({
           data: {
@@ -132,11 +143,13 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
             fee,
             startsAt: at(day, minute),
             endsAt: at(day, minute + 15),
+            // Booked some days before, or earlier today.
+            createdAt: at(addDays(day, -pick(`ahead${seed}`, 9)), 540),
             queueDate: arrived ? new Date(day) : null,
             queueNumber: number,
-            checkedInAt: arrived ? at(day, minute - 5) : null,
-            calledAt: called ? at(day, minute - 5 + wait) : null,
-            completedAt: done ? at(day, minute + 10 + wait) : null,
+            checkedInAt: arrived ? at(day, arrivedAt) : null,
+            calledAt: called ? at(day, calledAt) : null,
+            completedAt: done ? at(day, doneAt) : null,
             ...(status === 'CANCELLED' && {
               cancelledAt: at(day, minute - 120),
               cancelledById: desk,
@@ -155,17 +168,17 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
             method: (['CASH', 'CASH', 'CARD', 'WALLET'] satisfies PaymentMethod[])[pick(`pay${seed}`, 4)],
             requestKey: randomUUID(),
             takenById: desk,
-            paidAt: at(day, minute + 12 + wait),
+            paidAt: at(day, doneAt + 2),
           },
         });
-        const [symptoms, label] = complaints[pick(`note${seed}`, complaints.length)];
+        const [symptoms, label] = complaints[plan.illness ?? pick(`note${seed}`, complaints.length)];
         await tx.consultation.create({
           data: {
             visitId: visit.id,
             doctorId,
             symptoms,
             plan: 'راحة وسوائل ومتابعة',
-            signedAt: at(day, minute + 10 + wait),
+            signedAt: at(day, doneAt),
             diagnoses: { create: { position: 1, label } },
           },
         });
@@ -175,7 +188,13 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
       const baby = children[3];
       for (const months of [2, 4, 6, 9, 12]) {
         const day = addDays(baby.birthDate.toISOString().slice(0, 10), Math.round(months * 30.4375));
-        await add({ day, minute: 660, childId: baby.id, status: 'COMPLETED', number: 1, type: 'VACCINATION' });
+        await add({ day, minute: 660, childId: baby.id, status: 'COMPLETED', number: 41, type: 'VACCINATION' });
+      }
+
+      // Before opening, and with a number of its own, so it meets no other visit of that day.
+      for (const back of [270, 215, 160, 110, 70, 38]) {
+        const plan = { minute: 540, status: 'COMPLETED', number: 40, type: 'FOLLOW_UP' } as const;
+        await add({ ...plan, day: addDays(today, -back), childId: thinner.id });
       }
 
       // Older doses, copied from the children's cards. A few children missed one.
@@ -204,31 +223,51 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
         });
       }
 
-      // The last month, on the days the clinic works.
-      for (let back = 32; back >= 1; back--) {
+      // The last two months, on the days the clinic works.
+      for (let back = 63; back >= 1; back--) {
         const day = addDays(today, -back);
         if ([4, 5].includes(weekday(day)) || back === 20) continue;
         const visits = 4 + pick(`count${day}`, 5);
         let number = 0;
+        let free = 0;
         for (let index = 0; index < visits; index++) {
           // Steps of seven never meet the same child twice in one day.
           const { id: childId, birthDate } = children[(pick(day, children.length) + index * 7) % children.length];
           if (birthDate > new Date(day)) continue;
-          const chance = pick(`state${day}${index}`, 12);
-          const status: VisitStatus = chance === 0 ? 'NO_SHOW' : chance === 1 ? 'CANCELLED' : 'COMPLETED';
+          // A few families often forget, the others rarely.
+          const chance = pick(`state${day}${index}`, 24);
+          const forgets = pick(`forgets${childId}`, 4) === 0 ? 9 : 1;
+          const status: VisitStatus = chance < forgets ? 'NO_SHOW' : chance > 21 ? 'CANCELLED' : 'COMPLETED';
+          const type: VisitType = index % 3 === 2 ? 'FOLLOW_UP' : 'ROUTINE';
+          // One doctor sees one child at a time, and first visits last longer.
+          const arrived = 600 + index * 20 - 14 + pick(`arrived${day}${index}`, 22);
+          const called = Math.max(arrived + 1, free);
+          const length = (type === 'FOLLOW_UP' ? 6 : 12) + pick(`length${day}${index}`, type === 'FOLLOW_UP' ? 9 : 18);
+          if (status === 'COMPLETED') free = called + length + 1;
           await add({
             day,
             minute: 600 + index * 20,
             childId,
             status,
             number: status === 'COMPLETED' ? ++number : undefined,
-            type: index % 3 === 2 ? 'FOLLOW_UP' : 'ROUTINE',
+            type,
+            arrived,
+            called,
+            length,
+            // This week many children have the same stomach illness.
+            illness: back <= 6 && pick(`ill${day}${index}`, 10) < 7 ? 2 : undefined,
           });
         }
         await tx.queueDay.create({ data: { day: new Date(day), lastNumber: Math.max(1, number) } });
       }
 
       // Today: some are done, one is with the doctor, some wait and some are still to come.
+      // The day is built around the present moment, and the doctor runs late.
+      const minute = localMinute(new Date(), zone);
+      const first = Math.floor(Math.min(Math.max(minute - 125, 0), 1190) / 5) * 5;
+      const hours = { startMinute: Math.min(first, 600), endMinute: Math.min(Math.max(first + 330, 960), 1440) };
+      await tx.doctorHour.deleteMany({ where: { doctorId: doctor, weekday: weekday(today) } });
+      await tx.doctorHour.create({ data: { doctorId: doctor, weekday: weekday(today), ...hours } });
       const states: VisitStatus[] = [
         ...Array<VisitStatus>(3).fill('COMPLETED'),
         'WITH_DOCTOR',
@@ -237,7 +276,14 @@ export async function fillMonth(db: PrismaClient, zone: string): Promise<void> {
       ];
       for (const [index, status] of states.entries()) {
         const number = status === 'SCHEDULED' ? undefined : index + 1;
-        await add({ day: today, minute: 600 + index * 20, childId: children[6 + index].id, status, number });
+        await add({
+          day: today,
+          minute: first + index * 20,
+          childId: children[6 + index].id,
+          status,
+          number,
+          called: status === 'WITH_DOCTOR' ? first + 113 : undefined,
+        });
       }
       await tx.queueDay.create({ data: { day: new Date(today), lastNumber: 7 } });
 

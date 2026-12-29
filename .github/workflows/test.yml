@@ -27,4 +27,4 @@ jobs:
           sudo docker compose run --rm --no-deps -T web npm ci
           sudo docker compose up -d --wait mysql redis
       - name: The same checks as on a developer's computer
-        run: sudo env "PATH=$PATH" sh scripts/check.sh 9
+        run: sudo env "PATH=$PATH" sh scripts/check.sh 10

@@ -30,7 +30,7 @@ export class VaccineScheduleService {
   async current(tx: Tx, today: string) {
     const rows = await tx.vaccineSchedule.findMany({
       where: { approvedAt: { not: null }, validFrom: { lte: new Date(today) }, vaccine: { isActive: true } },
-      include: { vaccine: { select: { name: true } } },
+      include: { vaccine: { select: { name: true, isLive: true } } },
       orderBy: [{ vaccineId: 'asc' }, { doseNumber: 'asc' }],
     });
     const newest = new Map<number, number>();

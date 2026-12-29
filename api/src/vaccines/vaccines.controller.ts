@@ -32,6 +32,12 @@ export class VaccinesController {
     return this.vaccinations.card(id);
   }
 
+  @Can('vaccine.read', 'The fewest visits that give a child every missing dose, and why each is on its day')
+  @Get('children/:id/vaccines/plan')
+  plan(@Id() id: number) {
+    return this.vaccinations.plan(id);
+  }
+
   @Can('vaccine.give', 'Gives a dose from a batch in stock')
   @Post('children/:id/vaccines')
   give(@Id() id: number, @Input(Give) input: Give, @Me() me: StaffActor) {

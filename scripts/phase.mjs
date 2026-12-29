@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const [phase, ...files] = process.argv.slice(2);
 const root = new URL('..', import.meta.url);
-const planned = [...readFileSync(new URL('docs/PLAN.md', root), 'utf8').matchAll(/^- (P(\d)-\d+) (.+)$/gm)]
+const planned = [...readFileSync(new URL('docs/PLAN.md', root), 'utf8').matchAll(/^- (P(\d+)-\d+) (.+)$/gm)]
   .map(([, id, number, text]) => ({ id, phase: Number(number), text }))
   .filter((item) => item.phase <= Number(phase));
 

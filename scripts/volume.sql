@@ -61,7 +61,20 @@ SELECT c.child_id, c.guardian_id, c.id, c.child_id, 'SMS', 'visit_tomorrow', '20
 FROM consents c WHERE c.id <= 60000;
 INSERT INTO audit_logs (user_id, actor_name, action, subject_type, subject_id)
 SELECT 1, 'test', 'opened', 'Child', (i - 1) % 100000 + 1 FROM n;
+-- The last weeks, with a weight and a diagnosis for each visit, for the early warnings and the predictions.
+INSERT INTO visits (child_id, doctor_id, status, starts_at, ends_at, fee, queue_date, queue_number, checked_in_at, called_at,
+  completed_at, created_by_id, created_at, updated_at)
+SELECT i, IF(i % 2, 1, 3), 'COMPLETED', start, start + INTERVAL 15 MINUTE, 250, DATE(start), 1001 + i DIV 60,
+  start - INTERVAL 5 MINUTE, start + INTERVAL 5 MINUTE, start + INTERVAL 15 MINUTE, 1, start - INTERVAL 7 DAY, NOW()
+FROM (SELECT i, TIMESTAMP(CURDATE(), '06:00') - INTERVAL 1 + i % 60 DAY + INTERVAL i DIV 60 MINUTE AS start FROM n WHERE i <= 30000) v;
+INSERT INTO measurements (visit_id, weight_kg, height_cm, taken_by_id, taken_at)
+SELECT id, 5 + child_id % 5000 / 200 + id % 7 / 10, 55 + child_id % 5000 / 45, 4, starts_at
+FROM visits WHERE status = 'COMPLETED' AND child_id <= 30000;
+INSERT INTO consultations (visit_id, doctor_id, symptoms, signed_at, created_at, updated_at)
+SELECT id, doctor_id, 'test', completed_at, starts_at, NOW() FROM visits WHERE id > 300000;
+INSERT INTO diagnoses (consultation_id, position, label)
+SELECT id, 1, CONCAT('Illness ', id % 200) FROM consultations;
 INSERT INTO queue_days SELECT DATE('2025-06-01') + INTERVAL i - 1 DAY, 601 FROM n WHERE i <= 500;
 
 ANALYZE TABLE guardians, children, child_guardians, visits, payments, consultations, prescriptions, allergies,
-  vaccine_batches, stock_moves, vaccinations, consents, messages, audit_logs;
+  vaccine_batches, stock_moves, vaccinations, consents, messages, audit_logs, measurements, diagnoses;

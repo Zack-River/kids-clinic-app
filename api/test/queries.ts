@@ -123,4 +123,16 @@ export const frequent: { name: string; table: string; index: string; sql: string
     index: 'audit_logs_created_at_idx',
     sql: `SELECT user_id, action, COUNT(*) FROM audit_logs WHERE created_at >= '2026-03-02' AND created_at < '2026-03-03' GROUP BY user_id, action`,
   },
+  {
+    name: 'illnesses of the last weeks',
+    table: 'consultations',
+    index: 'consultations_signed_at_idx',
+    sql: `SELECT id FROM consultations WHERE signed_at >= '2026-03-02' AND signed_at < '2026-03-04'`,
+  },
+  {
+    name: 'doses given in a month',
+    table: 'vaccinations',
+    index: 'vaccinations_given_on_idx',
+    sql: `SELECT COUNT(*) FROM vaccinations WHERE given_on >= '2026-03-02' AND given_on < '2026-03-04'`,
+  },
 ];

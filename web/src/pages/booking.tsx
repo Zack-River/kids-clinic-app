@@ -46,17 +46,31 @@ export function TimeFields({
   doctorId,
   from = '/doctors',
   max,
+  advises,
 }: {
   doctorId?: number;
   from?: '/doctors' | '/portal/doctors';
   max?: string;
+  /** Shows staff the times that suit everyone best, and lets them add a child beside a taken one. */
+  advises?: boolean;
 }) {
-  const { t, time, today } = useText();
+  const { t, time, number, today } = useText();
   const { data: doctors = [] } = useRead<Person[]>(from === '/doctors' ? '/staff/doctors' : '/portal/doctors');
   const [doctor, setDoctor] = useState(doctorId ? String(doctorId) : '');
   const [day, setDay] = useState(today);
   const chosen = doctor || String(doctors[0]?.id ?? '');
-  const times = useRead<string[]>(chosen && day ? `${from}/${chosen}/free-times?day=${day}` : null);
+  const free = useRead<string[]>(chosen && day ? `${from}/${chosen}/free-times?day=${day}` : null);
+  const { data: advice } = useRead<Advice>(
+    advises && chosen && day ? `/day/fits${search({ doctorId: chosen, day })}` : null,
+  );
+  const [startsAt, setStartsAt] = useState('');
+  const [isExtra, setExtra] = useState(false);
+  const taken = advice?.times.filter((one) => one.isTaken) ?? [];
+  const best = advice?.times.filter((one) => free.data?.includes(one.startsAt)).slice(0, 3) ?? [];
+  const cost = ({ addedWait, ownWait }: Fit) => t('fits.cost', { own: number(ownWait), others: number(addedWait) });
+  const options = isExtra
+    ? taken.map((one) => ({ value: one.startsAt, title: `${time(one.startsAt)} · ${cost(one)}` }))
+    : (free.data ?? []).map((value) => ({ value, title: time(value) }));
   return (
     <>
       <Pick
@@ -79,10 +93,62 @@ export function TimeFields({
       <Pick
         label={t('time')}
         name="startsAt"
-        hint={times.data?.length === 0 ? t('time.none') : undefined}
-        options={(times.data ?? []).map((value) => ({ value, title: time(value) }))}
+        hint={free.data && !options.length ? t('time.none') : undefined}
+        value={options.some(({ value }) => value === startsAt) ? startsAt : options[0]?.value}
+        onChange={setStartsAt}
+        options={options}
       />
+      {!isExtra && best.length > 0 && (
+        <div className="wide best">
+          <p>{t('fits.best')}</p>
+          <div className="row">
+            {best.map((one) => (
+              <Button key={one.startsAt} onClick={() => setStartsAt(one.startsAt)}>
+                {time(one.startsAt)}
+                <small>{cost(one)}</small>
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {advises && taken.length > 0 && (
+        <label className="check wide">
+          <input type="checkbox" name="isExtra" checked={isExtra} onChange={({ target }) => setExtra(target.checked)} />
+          <span>{t('extra')}</span>
+        </label>
+      )}
     </>
+  );
+}
+
+interface Fit {
+  startsAt: string;
+  isTaken: boolean;
+  /** Minutes the new child waits, and minutes all the others wait longer together. */
+  ownWait: number;
+  addedWait: number;
+}
+interface Advice {
+  times: Fit[];
+  now: Fit | null;
+}
+
+/** The doctor for a child at the desk, with the wait to tell the family. */
+function DoctorNow({ doctors }: { doctors: Person[] }) {
+  const { t, number, today } = useText();
+  const [doctor, setDoctor] = useState('');
+  const chosen = doctor || String(doctors[0]?.id ?? '');
+  const { data } = useRead<Advice>(chosen ? `/day/fits${search({ doctorId: chosen, day: today() })}` : null);
+  return (
+    <Pick
+      label={t('doctor')}
+      name="doctorId"
+      isNumber
+      value={chosen}
+      onChange={setDoctor}
+      hint={data?.now ? t('walk-in.wait', { time: t('minutes', { n: number(data.now.ownWait) }) }) : undefined}
+      options={doctors.map((one) => ({ value: one.id, title: doctorName(one) }))}
+    />
   );
 }
 
@@ -121,16 +187,7 @@ export function BookButton({ child: known, walkIn }: { child?: ChildLine; walkIn
             <p className="wide">
               <strong>{child.fullName}</strong>
             </p>
-            {walkIn ? (
-              <Pick
-                label={t('doctor')}
-                name="doctorId"
-                isNumber
-                options={doctors.map((one) => ({ value: one.id, title: doctorName(one) }))}
-              />
-            ) : (
-              <TimeFields />
-            )}
+            {walkIn ? <DoctorNow doctors={doctors} /> : <TimeFields advises />}
             <Pick label={t('visit.type')} name="type" options={options('type', types)} />
             <Field label={t('note')} name="note" wide />
           </Form>

@@ -13,14 +13,26 @@ export const Booking = z.object({
   startsAt: moment,
   note: optionalText(500),
   fee: fee.optional(),
+  /** Beside a time that is taken already, for staff only. */
+  isExtra: z.boolean().optional(),
 });
 export type Booking = z.infer<typeof Booking>;
 
-export const WalkIn = Booking.omit({ startsAt: true });
+export const WalkIn = Booking.omit({ startsAt: true, isExtra: true });
 export type WalkIn = z.infer<typeof WalkIn>;
 
 export const Move = z.object({ startsAt: moment, doctorId: id.optional(), version });
 export type Move = z.infer<typeof Move>;
+
+/** New times on the same day, for several families at once. */
+export const MoveAll = z.object({
+  moves: z
+    .array(z.object({ visitId: id, startsAt: moment, version }))
+    .min(1)
+    .max(60)
+    .refine((moves) => new Set(moves.map(({ visitId }) => visitId)).size === moves.length, 'repeated'),
+});
+export type MoveAll = z.infer<typeof MoveAll>;
 
 export const Step = z.object({
   to: z.enum(['SCHEDULED', 'CHECKED_IN', 'WITH_DOCTOR', 'COMPLETED', 'CANCELLED', 'NO_SHOW']),

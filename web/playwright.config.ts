@@ -13,6 +13,6 @@ export default defineConfig({
   use: { baseURL: process.env.SCREENS_URL ?? 'http://web-test:8080', locale: 'ar-EG', timezoneId: 'Africa/Cairo' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
-    { name: 'phone', use: devices['Pixel 7'], testMatch: 'pages.spec.ts' },
+    { name: 'phone', use: devices['Pixel 7'], testMatch: ['pages.spec.ts', 'ahead.spec.ts'] },
   ],
 });

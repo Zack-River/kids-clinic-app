@@ -46,6 +46,12 @@ export interface Clinic {
   notice: string;
   timezone: string;
 }
+/** When a child will probably be called: eight of ten times between `from` and `to`. */
+export interface Turn {
+  from: string;
+  likely: string;
+  to: string;
+}
 export interface Person {
   id: number;
   name: string;

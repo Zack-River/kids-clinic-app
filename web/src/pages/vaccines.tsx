@@ -208,7 +208,7 @@ function Schedule() {
   const { t, day, number } = useText();
   const can = useCan()('rules.approve');
   const send = useSend();
-  const vaccines = useRead<{ id: number; name: string; schedule: Dose[] }[]>('/vaccines');
+  const vaccines = useRead<{ id: number; name: string; isLive: boolean; schedule: Dose[] }[]>('/vaccines');
   return (
     <Card title={t('schedule')}>
       <Notice tone="warn">{t('schedule.note')}</Notice>
@@ -217,17 +217,25 @@ function Schedule() {
           <Table
             label={t('schedule')}
             empty={t('none')}
-            rows={list.flatMap(({ id, name, schedule }) =>
+            rows={list.flatMap(({ id, name, isLive, schedule }) =>
               Object.entries(Object.groupBy(schedule, ({ validFrom }) => validFrom)).map(([validFrom, doses]) => ({
                 id: `${id}${validFrom}`,
                 vaccineId: id,
                 name,
+                isLive,
                 validFrom,
                 doses: doses!,
               })),
             )}
             columns={[
-              { title: t('vaccine'), show: (row) => <strong>{row.name}</strong> },
+              {
+                title: t('vaccine'),
+                show: (row) => (
+                  <>
+                    <strong>{row.name}</strong> {row.isLive && <Badge tone="info">{t('vaccine.live')}</Badge>}
+                  </>
+                ),
+              },
               { title: t('from'), show: (row) => day(row.validFrom) },
               {
                 title: t('schedule.ages'),

@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
-import type { Clinic } from '../lib/types.ts';
+import type { Clinic, Turn } from '../lib/types.ts';
 import { Page } from '../ui/basics.tsx';
 import { Giraffe } from '../ui/giraffe.tsx';
+import { TurnTime } from './day.tsx';
 
 interface Row {
   number: number;
@@ -14,7 +15,7 @@ interface Row {
 interface Board {
   day: string;
   now: Row[];
-  waiting: Row[];
+  waiting: (Row & { turn: Turn | null })[];
 }
 
 /** Hears each change in the waiting room. The browser connects again by itself. */
@@ -28,13 +29,13 @@ export function useBoard(): Board | null {
   return board;
 }
 
-/** Reads the visits again when the waiting room changes. */
+/** Reads the visits and the predictions again when the waiting room changes. */
 export function useLiveVisits(): void {
   const board = useBoard();
   const client = useQueryClient();
   useEffect(() => {
     if (board)
-      void client.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('/visits') });
+      void client.invalidateQueries({ predicate: ({ queryKey: [path] }) => /^\/(visits|day)/.test(String(path)) });
   }, [board, client]);
 }
 
@@ -65,9 +66,10 @@ export function QueuePage() {
         <section>
           <h2>{t('queue.next')}</h2>
           <ol className="waiting">
-            {board?.waiting.map(({ number, doctor }) => (
+            {board?.waiting.map(({ number, doctor, turn }) => (
               <li key={number}>
                 <b>{number}</b> <span>{doctor}</span>
+                <TurnTime turn={turn} />
               </li>
             ))}
           </ol>

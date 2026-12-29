@@ -27,6 +27,7 @@ const menus = {
     'Today’s visits',
     'Children',
     'Vaccines',
+    'Early warnings',
     'Medicines',
     'Money',
     'Messages',
@@ -39,6 +40,7 @@ const menus = {
     'Today’s visits',
     'Children',
     'Vaccines',
+    'Early warnings',
     'Medicines',
     'Money',
     'Messages',
@@ -46,8 +48,8 @@ const menus = {
     'Settings',
     'Log',
   ],
-  Doctor: ['Today’s visits', 'Children', 'Vaccines', 'Medicines'],
-  Nurse: ['Today’s visits', 'Children', 'Vaccines'],
+  Doctor: ['Today’s visits', 'Children', 'Vaccines', 'Early warnings', 'Medicines'],
+  Nurse: ['Today’s visits', 'Children', 'Vaccines', 'Early warnings'],
   Reception: ['Today’s visits', 'Children', 'Vaccines', 'Money', 'Messages'],
 };
 for (const [role, menu] of Object.entries(menus)) {
@@ -126,7 +128,7 @@ test('P8-12 the tour runs to its end, can be skipped, and does not come back', a
   const page = await context.newPage();
   await page.goto('/today');
   const tour = page.getByRole('region', { name: 'جولة سريعة' });
-  await expect(tour).toContainText('خطوة 1 من 3');
+  await expect(tour).toContainText('خطوة 1 من 4');
   await tour.getByRole('button', { name: 'تخطي الجولة' }).click();
   await expect(tour).toHaveCount(0);
   await page.reload();
@@ -136,7 +138,8 @@ test('P8-12 the tour runs to its end, can be skipped, and does not come back', a
   await page.getByRole('button', { name: 'الجولة' }).click();
   await tour.getByRole('button', { name: 'التالي' }).click();
   await tour.getByRole('button', { name: 'التالي' }).click();
-  await expect(tour).toContainText('خطوة 3 من 3');
+  await tour.getByRole('button', { name: 'التالي' }).click();
+  await expect(tour).toContainText('خطوة 4 من 4');
   await tour.getByRole('button', { name: 'ابدأ' }).click();
   await expect(tour).toHaveCount(0);
 });

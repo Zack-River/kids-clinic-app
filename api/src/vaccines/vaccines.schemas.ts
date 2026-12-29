@@ -4,7 +4,12 @@ import { day, id, optionalText, queryId, text, version } from '../common/input.j
 const count = z.number().int().min(1).max(10_000);
 const age = z.number().int().min(0).max(6575);
 
-export const VaccineInput = z.object({ name: text(100), category: optionalText(100), manufacturer: optionalText(100) });
+export const VaccineInput = z.object({
+  name: text(100),
+  category: optionalText(100),
+  manufacturer: optionalText(100),
+  isLive: z.boolean().default(false),
+});
 export type VaccineInput = z.infer<typeof VaccineInput>;
 
 export const ScheduleInput = z.object({

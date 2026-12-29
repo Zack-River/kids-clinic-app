@@ -25,6 +25,7 @@ import { TodayPage } from './pages/today.tsx';
 import { VaccinesPage } from './pages/vaccines.tsx';
 import { VerifyPage } from './pages/verify.tsx';
 import { VisitPage } from './pages/visit.tsx';
+import { WarningsPage } from './pages/warnings.tsx';
 import { PlayPage } from './play/page.tsx';
 import { ParentChildPage } from './portal/child.tsx';
 import { ParentHome } from './portal/home.tsx';
@@ -37,7 +38,7 @@ import { Shell } from './shell.tsx';
 
 /** The owner starts from the numbers, everyone else from today's visits. */
 const Home = () => <Navigate to={useCan()('report.read') ? '/dashboard' : '/today'} replace />;
-const only = (to: Permission, page: ReactNode) => <Allowed to={to}>{page}</Allowed>;
+const only = (to: Permission | Permission[], page: ReactNode) => <Allowed to={[to].flat()}>{page}</Allowed>;
 
 export const router = createBrowserRouter([
   { path: 'sign-in', element: <SignInPage /> },
@@ -92,6 +93,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'vaccines/:tab?', element: only('vaccine.read', <VaccinesPage />) },
+      { path: 'warnings', element: only(['measure', 'medical', 'stock.write'], <WarningsPage />) },
       { path: 'medicines/:tab?', element: only('catalogue.write', <MedicinesPage />) },
       { path: 'money/:tab?', element: only('money.take', <MoneyPage />) },
       { path: 'messages', element: only('message.read', <MessagesPage />) },

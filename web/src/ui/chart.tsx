@@ -128,10 +128,13 @@ export function Bars({
   const most = Math.max(1, ...bars.map(({ value }) => value));
   const levels = ticks(0, most, 3);
   const start = 14 + 8 * Math.max(...levels.map((value) => number(value, 1).length));
-  const step = (width - start) / bars.length;
+  const longest = 6.2 * Math.max(...bars.map(({ name }) => name.length));
+  // A name wider than its bar needs room after the last one.
+  const end = names === 'all' ? Math.max(0, (longest - (width - start) / bars.length) / 2 + 2) : 0;
+  const step = (width - start - end) / bars.length;
   const y = (value: number) => 150 - (value / most) * 135;
   // On a narrow screen every second or third name, so they never touch.
-  const every = Math.ceil((6.2 * Math.max(...bars.map(({ name }) => name.length))) / step);
+  const every = Math.ceil(longest / step);
   return (
     <figure ref={box} className="chart" dir="ltr">
       <figcaption id={id} dir="auto">

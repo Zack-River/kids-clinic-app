@@ -59,6 +59,11 @@ flowchart TD
   money --> visits
   vaccines --> families
   growth --> families
+  day[day: predictions and plans] --> visits
+  portal --> day
+  warnings --> growth
+  warnings --> consultations
+  warnings --> vaccines
   visits --> families[families, consent, files, allergies]
   visits --> staff[staff and their hours]
   subgraph everywhere [Used by all]
@@ -244,4 +249,4 @@ flowchart LR
   production --> result[TESTS.md]
 ```
 
-`sh scripts/check.sh 9` runs all of it, here and on GitHub.
+`sh scripts/check.sh 10` runs all of it, here and on GitHub.

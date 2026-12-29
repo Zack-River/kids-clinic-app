@@ -126,6 +126,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
           data: {
             name,
             category: 'compulsory',
+            isLive: name === 'BCG' || name === 'MMR',
             schedule: {
               create: months.map((month, index) => {
                 const age = Math.round(month * 30.4375);

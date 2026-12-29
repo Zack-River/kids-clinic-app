@@ -8,6 +8,7 @@ import { Bars } from '../ui/chart.tsx';
 import { Giraffe } from '../ui/giraffe.tsx';
 import { Numbers } from '../ui/numbers.tsx';
 import { useRange } from '../ui/range.tsx';
+import { Predictions } from './day.tsx';
 
 export function DashboardPage() {
   const { t, day, today } = useText();
@@ -22,6 +23,7 @@ export function DashboardPage() {
           { to: '/dashboard/doctors', title: t('doctors') },
           { to: '/dashboard/owed', title: t('owed') },
           { to: '/dashboard/team', title: t('team') },
+          { to: '/dashboard/predictions', title: t('quality') },
         ]}
       />
       {system?.backup.state === 'late' && (
@@ -29,7 +31,17 @@ export function DashboardPage() {
           {t('backup.late')} {system.backup.last ? day(system.backup.last) : t('never')}
         </Notice>
       )}
-      {tab === 'doctors' ? <Doctors /> : tab === 'owed' ? <Owed /> : tab === 'team' ? <Team /> : <Overview />}
+      {tab === 'doctors' ? (
+        <Doctors />
+      ) : tab === 'owed' ? (
+        <Owed />
+      ) : tab === 'team' ? (
+        <Team />
+      ) : tab === 'predictions' ? (
+        <Predictions />
+      ) : (
+        <Overview />
+      )}
     </Page>
   );
 }

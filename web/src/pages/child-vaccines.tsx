@@ -4,6 +4,7 @@ import { useCan } from '../lib/session.tsx';
 import type { DueDose, GivenDose, StockLine } from '../lib/types.ts';
 import { Badge, ButtonLink, Card, Loaded, Table } from '../ui/basics.tsx';
 import { DialogButton, Field, Form, Pick, ReasonButton } from '../ui/form.tsx';
+import { CatchUpPlan } from './catch-up.tsx';
 import { useChild } from './child.tsx';
 
 export const doseTone = { late: 'bad', due: 'warn', later: 'calm' } as const;
@@ -48,6 +49,7 @@ export function ChildVaccines() {
               ]}
             />
           </Card>
+          <CatchUpPlan childId={id} />
           <Card title={t('vaccine.given')}>
             <Table
               label={t('vaccine.given')}

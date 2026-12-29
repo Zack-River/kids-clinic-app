@@ -489,6 +489,7 @@ model Consultation {
   prescriptions Prescription[]
 
   @@index([followUpOn])
+  @@index([signedAt])
   @@map("consultations")
 }
 
@@ -708,6 +709,8 @@ model Vaccine {
   category     String? @db.VarChar(100)
   manufacturer String? @db.VarChar(100)
   isActive     Boolean @default(true) @map("is_active")
+  /// Two live vaccines go on one day or four weeks apart.
+  isLive       Boolean @default(false) @map("is_live")
 
   schedule     VaccineSchedule[]
   batches      VaccineBatch[]

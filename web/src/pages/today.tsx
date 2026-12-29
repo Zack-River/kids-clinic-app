@@ -5,14 +5,15 @@ import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
 import { useCan, useMe } from '../lib/session.tsx';
 import type { Person, Visit } from '../lib/types.ts';
-import { Card, type Column, Loaded, Page, StatusBadge, Table } from '../ui/basics.tsx';
+import { Badge, Card, type Column, Loaded, Page, StatusBadge, Table } from '../ui/basics.tsx';
 import { PersonLine } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
+import { Finishing, Plans, TurnTime, useDay } from './day.tsx';
 import { useLiveVisits } from './queue.tsx';
 import { VisitSteps } from './steps.tsx';
 
 export function TodayPage() {
-  const { t, code, day: show, time, age, today } = useText();
+  const { t, code, day: show, time, age, number, today } = useText();
   const can = useCan();
   const me = useMe();
   const [day, setDay] = useState(today);
@@ -22,14 +23,39 @@ export function TodayPage() {
   const visits = useRead<Visit[]>(`/visits${search({ day, doctorId: doctor })}`);
   const requests = useRead<Visit[]>(can('visit.write') ? '/visits/requests' : null);
   useLiveVisits();
+  const isToday = day === today();
+  const { data: predicted = [] } = useDay(isToday);
+  const about = new Map(predicted.flatMap(({ people }) => people.map((one) => [one.visitId, one])));
+  /** A walk-in has no booked time. An extra child does, beside another one. */
+  const timeOf = (visit: Visit) => {
+    if (!visit.isWalkIn) return time(visit.startsAt);
+    return visit.startsAt === visit.checkedInAt ? t('walk-in.short') : `${time(visit.startsAt)} · ${t('extra.short')}`;
+  };
 
   const columns: Column<Visit>[] = [
-    { title: t('time'), show: (visit) => (visit.isWalkIn ? t('walk-in.short') : time(visit.startsAt)) },
+    { title: t('time'), show: timeOf },
     {
       title: t('turn'),
       phone: 'corner',
       show: (visit) => (visit.queueNumber ? <span className="turn">{visit.queueNumber}</span> : '–'),
     },
+    ...(isToday
+      ? [
+          {
+            title: t('turn.expected'),
+            show: ({ id }: Visit) => {
+              const { turn, miss } = about.get(id) ?? {};
+              if (!turn) return '–';
+              return (
+                <>
+                  <TurnTime turn={turn} />
+                  {miss && miss >= 0.2 && <Badge tone="warn">{t('miss', { p: number(miss * 100, 0) })}</Badge>}
+                </>
+              );
+            },
+          },
+        ]
+      : []),
     {
       title: t('child'),
       phone: 'head',
@@ -80,7 +106,8 @@ export function TodayPage() {
           />
         </Card>
       )}
-      {day === today() && visits.data && <Room visits={visits.data} />}
+      {isToday && visits.data && <Room visits={visits.data} />}
+      {isToday && can('visit.write') && <Plans />}
       <Card>
         <div className="filters">
           <label>
@@ -103,6 +130,7 @@ export function TodayPage() {
           {(rows) => <Table label={t('nav.today')} rows={rows} columns={columns} empty={t('visits.none')} />}
         </Loaded>
       </Card>
+      {isToday && <Finishing />}
     </Page>
   );
 }

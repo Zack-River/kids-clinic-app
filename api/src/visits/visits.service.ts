@@ -11,7 +11,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { QueueService } from './queue.service.js';
 import { active, ScheduleService } from './schedule.service.js';
 import { steps } from './steps.js';
-import type { Booking, DayFilter, Move, Step, WalkIn } from './visits.schemas.js';
+import type { Booking, DayFilter, Move, MoveAll, Step, WalkIn } from './visits.schemas.js';
 
 const shown = {
   id: true,
@@ -31,6 +31,9 @@ const shown = {
   doctor: { select: { id: true, name: true, title: true } },
   measurement: { select: { id: true } },
 } as const satisfies Prisma.VisitSelect;
+
+/** A time with a doctor. An extra child, like a walk-in, takes none of the booked times. */
+type Slot = Pick<Visit, 'childId' | 'doctorId' | 'startsAt' | 'endsAt' | 'isWalkIn'>;
 
 @Injectable()
 export class VisitsService {
@@ -74,14 +77,16 @@ export class VisitsService {
   }
 
   /** Booked by staff, or requested by a guardian who must be linked to the child. */
-  async book(actor: Actor, { fee, ...input }: Booking) {
+  async book(actor: Actor, { fee, isExtra, ...input }: Booking) {
     const byStaff = actor.kind === 'staff';
+    const isWalkIn = byStaff && isExtra === true;
     const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
     return this.database.write(async (tx) => {
-      const endsAt = await this.place(tx, input);
+      const endsAt = await this.place(tx, { ...input, isWalkIn });
       const origin = byStaff ? { createdById: actor.id } : { requestedById: actor.id, status: 'REQUESTED' as const };
-      const visit = await tx.visit.create({ data: { ...input, ...origin, endsAt, fee: amount } });
-      const after = { childId: input.childId, doctorId: input.doctorId, startsAt: input.startsAt, type: input.type };
+      const visit = await tx.visit.create({ data: { ...input, ...origin, isWalkIn, endsAt, fee: amount } });
+      const { childId, doctorId, startsAt, type } = input;
+      const after = { childId, doctorId, startsAt, type, ...(isWalkIn && { isExtra }) };
       await this.audit.record(tx, actor, {
         action: byStaff ? 'booked' : 'requested',
         type: 'Visit',
@@ -125,12 +130,43 @@ export class VisitsService {
     return this.database.write(async (tx) => {
       const visit = await this.find(tx, id);
       if (visit.status !== 'REQUESTED' && visit.status !== 'SCHEDULED') throw new Problem('wrong_step', 409);
-      const target = { childId: visit.childId, doctorId: input.doctorId ?? visit.doctorId, startsAt: input.startsAt };
+      const target = {
+        childId: visit.childId,
+        doctorId: input.doctorId ?? visit.doctorId,
+        startsAt: input.startsAt,
+        isWalkIn: visit.isWalkIn,
+      };
       const data = { doctorId: target.doctorId, startsAt: target.startsAt, endsAt: await this.place(tx, target, id) };
       await this.save(tx, visit, input.version, data);
       await tx.message.updateMany({ where: { visitId: id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
       await this.audit.record(tx, actor, { action: 'moved', type: 'Visit', id, before: visit, after: data });
     });
+  }
+
+  /** The times are compared only after all have moved, so one family may take the time another leaves. */
+  async moveAll(actor: StaffActor, { moves }: MoveAll): Promise<void> {
+    await this.database.write(async (tx) => {
+      const seen = await tx.visit.findMany({ where: { id: { in: moves.map(({ visitId }) => visitId) } } });
+      if (seen.length !== moves.length) throw notFound();
+      const inOrder = (ids: number[]) => [...new Set(ids)].toSorted((one, two) => one - two);
+      for (const id of inOrder(seen.map(({ doctorId }) => doctorId))) await lock(tx, 'users', id);
+      for (const id of inOrder(seen.map(({ childId }) => childId))) await this.lockChild(tx, id);
+
+      const zone = this.config.timezone;
+      const moved: (Slot & { id: number })[] = [];
+      for (const { visitId, startsAt, version } of moves) {
+        const visit = await this.find(tx, visitId);
+        if (visit.status !== 'SCHEDULED') throw new Problem('wrong_step', 409);
+        if (localDay(visit.startsAt, zone) !== localDay(startsAt, zone)) throw new Problem('another_day', 409);
+        const data = { startsAt, endsAt: await this.schedule.endOf(tx, visit.doctorId, startsAt) };
+        await this.save(tx, visit, version, data);
+        await tx.message.updateMany({ where: { visitId, status: 'WAITING' }, data: { status: 'CANCELLED' } });
+        await this.audit.record(tx, actor, { action: 'moved', type: 'Visit', id: visitId, before: visit, after: data });
+        moved.push({ ...visit, ...data });
+      }
+      for (const visit of moved) await this.refuseClash(tx, visit, visit.id);
+    });
+    this.queue.changed();
   }
 
   /** Moves a visit along its allowed path. */
@@ -220,28 +256,36 @@ export class VisitsService {
    * Checks that doctor and child are both free. Both rows are held first, always in
    * this order, so of many bookings at once only the first finds the time free.
    */
-  private async place(
-    tx: Tx,
-    input: { childId: number; doctorId: number; startsAt: Date },
-    self?: number,
-  ): Promise<Date> {
+  private async place(tx: Tx, input: Omit<Slot, 'endsAt'>, self?: number): Promise<Date> {
     await lock(tx, 'users', input.doctorId);
     await this.lockChild(tx, input.childId);
     await this.schedule.checkDoctor(tx, input.doctorId);
     const endsAt = await this.schedule.endOf(tx, input.doctorId, input.startsAt);
+    await this.refuseClash(tx, { ...input, endsAt }, self);
+    return endsAt;
+  }
+
+  /** An extra child shares the doctor's time with a booked one, but never with another extra. */
+  private async refuseClash(
+    tx: Tx,
+    { childId, doctorId, startsAt, endsAt, isWalkIn }: Slot,
+    self?: number,
+  ): Promise<void> {
     const clash = await tx.visit.findFirst({
       where: {
         id: { not: self },
-        isWalkIn: false,
         status: { in: active },
-        startsAt: { lt: endsAt, gt: new Date(input.startsAt.getTime() - 24 * 3_600_000) },
-        endsAt: { gt: input.startsAt },
-        OR: [{ doctorId: input.doctorId }, { childId: input.childId }],
+        startsAt: { lt: endsAt, gt: new Date(startsAt.getTime() - 24 * 3_600_000) },
+        endsAt: { gt: startsAt },
+        OR: [
+          { doctorId, isWalkIn, ...(isWalkIn && { status: 'SCHEDULED' }) },
+          { childId, OR: [{ isWalkIn: false }, { status: 'SCHEDULED' }] },
+        ],
       },
-      select: { doctorId: true },
+      select: { childId: true, doctorId: true },
     });
-    if (clash) throw new Problem(clash.doctorId === input.doctorId ? 'time_taken' : 'child_has_visit', 409);
-    return endsAt;
+    const isOwn = isWalkIn && clash?.childId === childId;
+    if (clash) throw new Problem(clash.doctorId === doctorId && !isOwn ? 'time_taken' : 'child_has_visit', 409);
   }
 
   private async lockChild(tx: Tx, id: number): Promise<void> {
