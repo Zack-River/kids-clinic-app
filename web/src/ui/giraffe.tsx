@@ -30,7 +30,7 @@ const spots = [
 
 /** A child is measured beside a giraffe. It decorates, so screen readers pass over it. */
 export const Giraffe = () => (
-  <svg className="giraffe" viewBox="0 0 440 560" aria-hidden="true">
+  <svg className="giraffe" viewBox="0 0 440 560" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
     <defs>
       <clipPath id="giraffe-neck">
         <path d="M128 560C146 430 166 300 172 166L240 166C244 300 262 430 292 560Z" />
