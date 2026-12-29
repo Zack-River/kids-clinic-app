@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useText } from '../lib/language.tsx';
 import type { GrowthChart as Data } from '../lib/types.ts';
 
-const [width, height, left, bottom, top, right] = [440, 280, 40, 34, 12, 40];
+const [width, height, left, bottom, top, right] = [440, 280, 40, 34, 12, 72];
 const lines = ['p3', 'p15', 'p50', 'p85', 'p97'] as const;
 
 /** Round steps for an axis: 1, 2 or 5 times a power of ten. */
@@ -94,8 +94,10 @@ export function DayBars({
 }) {
   const { day, number } = useText();
   const id = useId();
+  const start = 72;
   const most = Math.max(1, ...days.map(({ value }) => value));
-  const step = 600 / days.length;
+  // Room on the left for a day's income in the thousands, also in the larger letters of a phone.
+  const step = (640 - start) / days.length;
   return (
     <figure className="chart" dir="ltr">
       <figcaption id={id} dir="auto">
@@ -104,8 +106,14 @@ export function DayBars({
       <svg viewBox="0 0 640 180" role="img" aria-labelledby={id}>
         {ticks(0, most, 3).map((value) => (
           <g key={value}>
-            <line className="grid" x1="40" x2="640" y1={150 - (value / most) * 135} y2={150 - (value / most) * 135} />
-            <text x="34" y={154 - (value / most) * 135} textAnchor="end">
+            <line
+              className="grid"
+              x1={start}
+              x2="640"
+              y1={150 - (value / most) * 135}
+              y2={150 - (value / most) * 135}
+            />
+            <text x={start - 6} y={154 - (value / most) * 135} textAnchor="end">
               {number(value, 1)}
             </text>
           </g>
@@ -114,7 +122,7 @@ export function DayBars({
           <rect
             key={one.day}
             className={`bar ${colour}`}
-            x={40 + index * step + step * 0.15}
+            x={start + index * step + step * 0.15}
             width={step * 0.7}
             y={150 - (one.value / most) * 135}
             height={(one.value / most) * 135}
@@ -123,7 +131,7 @@ export function DayBars({
             <title>{`${day(one.day)}: ${number(one.value)}`}</title>
           </rect>
         ))}
-        <text x="40" y="172">
+        <text x={start} y="172">
           {day(days[0].day)}
         </text>
         <text x="640" y="172" textAnchor="end">

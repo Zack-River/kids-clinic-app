@@ -19,6 +19,16 @@ for (const who of Object.keys(pages) as Who[]) {
       );
       expect.soft(extra, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
 
+      const cut = await page.locator('svg text').evaluateAll((texts) =>
+        (texts as SVGTextElement[])
+          .filter((text) => {
+            const [own, whole] = [text.getBoundingClientRect(), text.ownerSVGElement!.getBoundingClientRect()];
+            return own.left < whole.left - 1 || own.right > whole.right + 1;
+          })
+          .map((text) => text.textContent),
+      );
+      expect.soft(cut, `${path} cuts words in a chart`).toEqual([]);
+
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
       const serious = violations
         .filter(({ impact }) => impact === 'serious' || impact === 'critical')
