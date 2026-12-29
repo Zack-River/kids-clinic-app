@@ -1838,8 +1838,8 @@ table + .muted {
   min-height: 5.5rem;
   padding: 0.6rem 0.85rem;
   border-radius: 14px;
-  border-inline-start: 6px solid var(--main);
-  background: var(--main-pale);
+  border-inline-start: 6px solid var(--lilac-ink);
+  background: var(--lilac);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -1855,8 +1855,9 @@ table + .muted {
   background: var(--good-pale);
 }
 .bed.reserved {
-  border-color: var(--lilac-ink);
-  background: var(--lilac);
+  outline: 2px dashed var(--lilac-ink);
+  outline-offset: -2px;
+  background: var(--paper);
 }
 .bed.cleaning {
   border-color: var(--warn);

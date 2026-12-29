@@ -222,7 +222,7 @@ test.describe('a patient through the hospital', () => {
     await expect(nurse).not.toHaveURL(/play/);
 
     // As it was, for the other tests.
-    await owner.getByLabel('Colour').selectOption({ label: 'Blue' });
+    await owner.getByLabel('Colour').selectOption({ label: 'Teal' });
     await owner.getByRole('checkbox', { name: 'Vaccines' }).check();
     await owner.getByRole('checkbox', { name: 'Waiting-room games' }).check();
     await press(owner, 'Save');
