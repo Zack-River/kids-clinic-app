@@ -1,4 +1,4 @@
-// Kids Clinic database. 33 tables, MySQL 8.4.
+// Kids Clinic database. 34 tables, MySQL 8.4.
 // Rules Prisma cannot express (checks and triggers) are in the first migration.
 // Nothing is deleted by a link: every foreign key refuses instead.
 
@@ -251,7 +251,8 @@ model Guardian {
   children  ChildGuardian[]
   auditLogs AuditLog[]
 
-  @@index([searchName])
+  @@index([secondPhone])
+  @@fulltext([searchName])
   @@map("guardians")
 }
 
@@ -282,8 +283,8 @@ model Child {
   vaccinations    Vaccination[]
 
   @@unique([id, primaryGuardianId])
-  @@index([searchName])
   @@index([birthDate])
+  @@fulltext([searchName])
   @@map("children")
 }
 
@@ -392,6 +393,7 @@ model Visit {
   @@index([doctorId, startsAt])
   @@index([childId, startsAt])
   @@index([status, startsAt])
+  @@index([startsAt])
   @@map("visits")
 }
 
@@ -507,13 +509,13 @@ model Diagnosis {
   @@map("diagnoses")
 }
 
-/// Matched to a medicine by ingredient, or by family (penicillins).
+/// Matched to a medicine by ingredient, or by family.
 model Allergy {
   id           Int         @id @default(autoincrement()) @db.UnsignedInt
   childId      Int         @map("child_id") @db.UnsignedInt
   substance    String      @db.VarChar(150)
   ingredientId Int?        @map("ingredient_id") @db.UnsignedInt
-  drugFamily   String?     @map("drug_family") @db.VarChar(60)
+  familyId     Int?        @map("family_id") @db.UnsignedInt
   reaction     String?     @db.VarChar(255)
   severity     Severity    @default(UNKNOWN)
   notedOn      DateTime?   @map("noted_on") @db.Date
@@ -523,6 +525,7 @@ model Allergy {
   createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(0)
   child        Child       @relation(fields: [childId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   ingredient   Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  family       DrugFamily? @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recordedBy   User        @relation(fields: [recordedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([childId, endedAt])
@@ -531,17 +534,28 @@ model Allergy {
 
 // ---------------------------------------------------------------- Prescribing
 
+/// Medicines a child may react to together, such as penicillins.
+model DrugFamily {
+  id   Int    @id @default(autoincrement()) @db.UnsignedInt
+  name String @unique @db.VarChar(60)
+
+  ingredients Ingredient[]
+  allergies   Allergy[]
+
+  @@map("drug_families")
+}
+
 model Ingredient {
   id           Int     @id @default(autoincrement()) @db.UnsignedInt
   name         String  @unique @db.VarChar(150)
-  family       String? @db.VarChar(60)
+  familyId     Int?    @map("family_id") @db.UnsignedInt
   isAntibiotic Boolean @default(false) @map("is_antibiotic")
 
+  family    DrugFamily?          @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   medicines MedicineIngredient[]
   doseRules DoseRule[]
   allergies Allergy[]
 
-  @@index([family])
   @@map("ingredients")
 }
 
@@ -727,6 +741,7 @@ model VaccineBatch {
 
   @@unique([vaccineId, batchNumber])
   @@unique([id, vaccineId])
+  @@index([expiresOn])
   @@map("vaccine_batches")
 }
 
@@ -778,6 +793,7 @@ model StockMove {
   user          User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([vaccinationId, reason])
+  @@index([batchId, changeBy])
   @@map("stock_moves")
 }
 

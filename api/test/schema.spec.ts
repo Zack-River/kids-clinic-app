@@ -28,8 +28,7 @@ async function run(...statements: string[]): Promise<string> {
 
 // Seeded ids: children 1 and 2 are siblings with guardian 1; child 3 has guardian 2.
 // Users: 1 owner, 3 doctor, 4 nurse, 5 reception. Visit 1 is finished, 2 is booked, 3 requested.
-const visit = (values: string) =>
-  `INSERT INTO visits (child_id, doctor_id, starts_at, ends_at, updated_at, ${values}`;
+const visit = (values: string) => `INSERT INTO visits (child_id, doctor_id, starts_at, ends_at, updated_at, ${values}`;
 const at = "3, '2030-01-01 10:00', '2030-01-01 10:20', NOW()";
 const payment = (values: string) =>
   `INSERT INTO payments (visit_id, amount, method, request_key, reverses_id, taken_by_id) VALUES (${values}, 5)`;
@@ -39,8 +38,7 @@ const message = (values: string) =>
   `INSERT INTO messages (child_id, guardian_id, consent_id, visit_id, schedule_id, channel, template, send_at, dedupe_key) VALUES (${values})`;
 const item = (values: string) =>
   `INSERT INTO prescription_items (prescription_id, position, medicine_name, dose_text, times_per_day, duration_days) VALUES (1, ${values})`;
-const template =
-  "INSERT INTO prescription_templates (id, doctor_id, name, updated_at) VALUES (900, 3, 'cold', NOW())";
+const template = "INSERT INTO prescription_templates (id, doctor_id, name, updated_at) VALUES (900, 3, 'cold', NOW())";
 const templateItem = (amounts: string) =>
   `INSERT INTO prescription_template_items (template_id, position, medicine_id, times_per_day, duration_days, amount_per_dose, amount_per_kg) VALUES (900, 1, 1, 3, 3, ${amounts})`;
 const rule = (values: string) =>
@@ -48,12 +46,7 @@ const rule = (values: string) =>
 const schedule = (values: string) =>
   `INSERT INTO vaccine_schedule (vaccine_id, dose_number, due_age_days, min_age_days, is_compulsory, source, valid_from, approved_at, approved_by_id) VALUES (${values})`;
 
-const rules: [
-  rule: string,
-  takes: string | string[],
-  refuses: string | string[],
-  because: RegExp,
-][] = [
+const rules: [rule: string, takes: string | string[], refuses: string | string[], because: RegExp][] = [
   // Families
   [
     'a primary guardian must be linked to the child',
@@ -104,9 +97,7 @@ const rules: [
   [
     'a visit must end after it starts',
     visit(`created_by_id) VALUES (1, ${at}, 5)`),
-    visit(
-      "created_by_id) VALUES (1, 3, '2030-01-01 10:20', '2030-01-01 10:00', NOW(), 5)",
-    ),
+    visit("created_by_id) VALUES (1, 3, '2030-01-01 10:20', '2030-01-01 10:00', NOW(), 5)"),
     /visits_time_order/,
   ],
   [
@@ -129,16 +120,10 @@ const rules: [
   ],
   [
     'a queue number is given once a day',
-    visit(
-      `created_by_id, queue_date, queue_number) VALUES (1, ${at}, 5, '2030-01-01', 1)`,
-    ),
+    visit(`created_by_id, queue_date, queue_number) VALUES (1, ${at}, 5, '2030-01-01', 1)`),
     [
-      visit(
-        `created_by_id, queue_date, queue_number) VALUES (1, ${at}, 5, '2030-01-01', 1)`,
-      ),
-      visit(
-        `created_by_id, queue_date, queue_number) VALUES (2, ${at}, 5, '2030-01-01', 1)`,
-      ),
+      visit(`created_by_id, queue_date, queue_number) VALUES (1, ${at}, 5, '2030-01-01', 1)`),
+      visit(`created_by_id, queue_date, queue_number) VALUES (2, ${at}, 5, '2030-01-01', 1)`),
     ],
     /unique|duplicate/i,
   ],
@@ -179,10 +164,7 @@ const rules: [
   [
     'a double click is one payment',
     payment("2, 10, 'CASH', 'k1', NULL"),
-    [
-      payment("2, 10, 'CASH', 'k1', NULL"),
-      payment("2, 10, 'CASH', 'k1', NULL"),
-    ],
+    [payment("2, 10, 'CASH', 'k1', NULL"), payment("2, 10, 'CASH', 'k1', NULL")],
     /unique|duplicate/i,
   ],
   [
@@ -393,30 +375,23 @@ const rules: [
   ],
 ];
 
-describe('the database', () => {
+describe('P0-03 the database', () => {
   it.each(rules)('%s', async (_, takes, refuses, because) => {
     expect(await run(...[takes].flat())).toBe('accepted');
     expect(await run(...[refuses].flat())).toMatch(because);
   });
 
-  it.each(['payments', 'audit_logs', 'stock_moves'])(
-    'never changes or removes a row of %s',
-    async (table) => {
-      expect(await run(`UPDATE ${table} SET id = id + 1000`)).toMatch(
-        /append only/,
-      );
-      expect(await run(`DELETE FROM ${table}`)).toMatch(/append only/);
-    },
-  );
+  it.each(['payments', 'audit_logs', 'stock_moves'])('never changes or removes a row of %s', async (table) => {
+    expect(await run(`UPDATE ${table} SET id = id + 1000`)).toMatch(/append only/);
+    expect(await run(`DELETE FROM ${table}`)).toMatch(/append only/);
+  });
 
   it('tests every check it has', async () => {
     const found = await db.$queryRaw<{ name: string }[]>`
       SELECT constraint_name AS name FROM information_schema.table_constraints
       WHERE table_schema = DATABASE() AND constraint_type = 'CHECK'`;
     const tested = rules.map(([, , , because]) => because.source);
-    expect(
-      found.map(({ name }) => name).filter((name) => !tested.includes(name)),
-    ).toEqual([]);
+    expect(found.map(({ name }) => name).filter((name) => !tested.includes(name))).toEqual([]);
   });
 
   it('refuses, and never cascades, on every link', async () => {

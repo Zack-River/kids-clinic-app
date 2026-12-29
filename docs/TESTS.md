@@ -1,0 +1,42 @@
+# Test results
+
+Written by `scripts/phase.mjs`. Do not edit.
+
+104 tests, 0 failed. Checked up to phase 1.
+
+## Phase 0
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P0-01 | The API runs on Fastify | 1 | Passed |
+| P0-02 | The health page reports the database and Redis, and fails when one is away | 2 | Passed |
+| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 55 | Passed |
+| P0-04 | Wrong input is answered with the name of each wrong field | 2 | Passed |
+| P0-05 | An unknown address gets the same error shape as every other error | 1 | Passed |
+| P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
+| P0-07 | Every answer carries security headers | 1 | Passed |
+| P0-08 | The documentation page lists every endpoint | 1 | Passed |
+| P0-09 | Each frequent query uses an index | 17 | Passed |
+| P0-10 | The schema file and the migrations agree | 1 | Passed |
+| P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
+| P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
+
+## Phase 1
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P1-01 | Staff sign in, stay signed in and sign out | 1 | Passed |
+| P1-02 | A wrong password and an unknown name get the same answer | 1 | Passed |
+| P1-03 | Five wrong tries lock the name | 1 | Passed |
+| P1-04 | New staff must change their password before anything else | 1 | Passed |
+| P1-05 | A password change ends every other session | 1 | Passed |
+| P1-06 | Closing an account ends its access at once | 1 | Passed |
+| P1-07 | Two-step codes are asked for, work once and follow the standard | 2 | Passed |
+| P1-08 | A manager cannot create or change an owner | 2 | Passed |
+| P1-09 | The last owner cannot be removed | 1 | Passed |
+| P1-10 | The change log keeps old and new values, and never a secret | 2 | Passed |
+| P1-11 | Every endpoint says who may use it | 2 | Passed |
+| P1-12 | A write sent from another website is refused | 1 | Passed |
+| P1-13 | A session ends after 30 idle minutes | 1 | Passed |
+| P1-14 | Clinic settings are saved and shown | 1 | Passed |
+| P1-15 | One-click demo roles exist only in demo mode, where passwords cannot change | 1 | Passed |

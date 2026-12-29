@@ -1,0 +1,77 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { AuditService } from '../audit/audit.service.js';
+import type { StaffActor } from '../auth/actor.js';
+import { AppConfig } from '../config.js';
+import { DatabaseService } from '../database/database.service.js';
+
+const fields = {
+  clinic_name: z.string().trim().min(1).max(100),
+  clinic_address: z.string().trim().max(200),
+  clinic_phone: z.string().trim().max(50),
+  print_footer: z.string().trim().max(200),
+  visit_fee: z.coerce.number().min(0).max(100_000).multipleOf(0.01),
+  /** How far ahead a parent may ask for a visit. */
+  booking_days: z.coerce.number().int().min(1).max(180),
+};
+const defaults = {
+  clinic_name: 'Kids Clinic',
+  clinic_address: '',
+  clinic_phone: '',
+  print_footer: '',
+  visit_fee: 0,
+  booking_days: 30,
+};
+
+const ClinicSettings = z.object(fields);
+export type ClinicSettings = z.infer<typeof ClinicSettings>;
+export const SettingsUpdate = ClinicSettings.partial();
+
+@Injectable()
+export class SettingsService {
+  constructor(
+    private readonly config: AppConfig,
+    private readonly database: DatabaseService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async read(): Promise<ClinicSettings> {
+    const rows = await this.database.setting.findMany();
+    return ClinicSettings.parse({ ...defaults, ...Object.fromEntries(rows.map(({ key, value }) => [key, value])) });
+  }
+
+  /** What anyone may know before signing in. */
+  async about() {
+    const { clinic_name, clinic_address, clinic_phone, booking_days } = await this.read();
+    const { timezone, demo } = this.config;
+    return {
+      name: clinic_name,
+      address: clinic_address,
+      phone: clinic_phone,
+      bookingDays: booking_days,
+      timezone,
+      demo,
+    };
+  }
+
+  async save(actor: StaffActor, input: Partial<ClinicSettings>): Promise<ClinicSettings> {
+    const before = await this.read();
+    const sent = Object.entries(input);
+    await this.database.write(async (tx) => {
+      for (const [key, value] of sent) {
+        await tx.setting.upsert({
+          where: { key },
+          create: { key, value: String(value) },
+          update: { value: String(value) },
+        });
+      }
+      await this.audit.record(tx, actor, {
+        action: 'changed',
+        type: 'Settings',
+        before,
+        after: Object.fromEntries(sent),
+      });
+    });
+    return this.read();
+  }
+}

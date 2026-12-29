@@ -1,7 +1,6 @@
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
+import { createApp } from './app.js';
+import { AppConfig } from './config.js';
 
-const app = await NestFactory.create(AppModule);
-app.setGlobalPrefix('api');
+const app = await createApp();
 app.enableShutdownHooks();
-await app.listen(process.env.PORT ?? 4000);
+await app.listen(app.get(AppConfig).port, '0.0.0.0');

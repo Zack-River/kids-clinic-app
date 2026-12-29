@@ -1,0 +1,180 @@
+# Plan
+
+Ten phases, built in order. A phase is finished only when `scripts/phase.mjs` passes for it:
+every test case below, up to and including that phase, must have a passing automated test.
+The latest result is in [TESTS.md](TESTS.md).
+
+How each phase runs:
+
+1. Write its part of the database, with the indexes its frequent queries need.
+2. Build the feature.
+3. Write its test cases, then add its step to the integration story (`api/test/story.spec.ts`).
+4. Run the whole suite, earlier phases included. Fix everything before going on.
+5. Commit, and note any open question in [QUESTIONS.md](QUESTIONS.md).
+
+| Phase | Goal | Features from the list |
+| --- | --- | --- |
+| 0 | Fastify foundation and indexes | 44, 47 |
+| 1 | Sign-in, staff, settings, change log | 2, 37, 38, 39, 41, 42 |
+| 2 | Families, consent, files, allergies | 7, 9, 11, 12, 31 |
+| 3 | Booking, live queue, measurements | 13, 14, 15, 16, 17, 22 |
+| 4 | Medical notes and safe prescribing | 21, 24, 25, 26, 27, 28, 29, 30, 36 |
+| 5 | Vaccines, stock, growth | 18, 19, 20, 23 |
+| 6 | Money and reports | 32, 33, 34, 35 |
+| 7 | Reminders, parent portal, nightly reset | 3, 6, 8, 10 |
+| 8 | All screens, English and Arabic | 4, 5, 45 |
+| 9 | Production, backup, speed | 1, 40, 43, 46 |
+
+## Phase 0: foundation
+
+- P0-01 The API runs on Fastify
+- P0-02 The health page reports the database and Redis, and fails when one is away
+- P0-03 Every rule in the database accepts a good row and refuses a bad one
+- P0-04 Wrong input is answered with the name of each wrong field
+- P0-05 An unknown address gets the same error shape as every other error
+- P0-06 An unexpected error hides its details from the caller
+- P0-07 Every answer carries security headers
+- P0-08 The documentation page lists every endpoint
+- P0-09 Each frequent query uses an index
+- P0-10 The schema file and the migrations agree
+- P0-11 Clinic hours are right in summer and winter time
+- P0-12 A write that meets a deadlock is tried again
+
+## Phase 1: sign-in and staff
+
+- P1-01 Staff sign in, stay signed in and sign out
+- P1-02 A wrong password and an unknown name get the same answer
+- P1-03 Five wrong tries lock the name
+- P1-04 New staff must change their password before anything else
+- P1-05 A password change ends every other session
+- P1-06 Closing an account ends its access at once
+- P1-07 Two-step codes are asked for, work once and follow the standard
+- P1-08 A manager cannot create or change an owner
+- P1-09 The last owner cannot be removed
+- P1-10 The change log keeps old and new values, and never a secret
+- P1-11 Every endpoint says who may use it
+- P1-12 A write sent from another website is refused
+- P1-13 A session ends after 30 idle minutes
+- P1-14 Clinic settings are saved and shown
+- P1-15 One-click demo roles exist only in demo mode, where passwords cannot change
+
+## Phase 2: families
+
+- P2-01 A child and guardian are registered in one step
+- P2-02 One guardian has several children, and one child several guardians
+- P2-03 The primary guardian must be one of the child's guardians
+- P2-04 Registering the same child again gives a warning first
+- P2-05 Search finds Arabic spelling variants, any phone format and the file number
+- P2-06 Saving over someone else's newer change is refused
+- P2-07 A file is archived and restored, never deleted
+- P2-08 Consent is recorded and withdrawn, only by a guardian allowed to consent
+- P2-09 Only real PDF, JPEG and PNG files within the size limit are stored
+- P2-10 Reception cannot open or list medical files
+- P2-11 Opening a child's file or a document is logged
+- P2-12 Allergies are added, ended with a reason, or marked none known
+- P2-13 Each role changes only what it may
+
+## Phase 3: visits
+
+- P3-01 Free times follow the doctor's hours, time off and bookings
+- P3-02 Twelve bookings for one time at once: exactly one is accepted
+- P3-03 A child cannot be in two visits at once
+- P3-04 Booking in the past or outside working hours is refused, but a walk-in is taken
+- P3-05 A visit moves only through its allowed steps
+- P3-06 Queue numbers follow arrival and never repeat in a day
+- P3-07 Cancelling needs a reason, and a visit is missed only after its start
+- P3-08 The nurse records measurements, and impossible values are refused
+- P3-09 The waiting-room screen updates by itself and shows no names
+- P3-10 The waiting time is measured
+- P3-11 Moving a visit keeps every booking rule
+- P3-12 Overlapping working hours are refused
+
+## Phase 4: medical notes and prescribing
+
+- P4-01 A signed note is closed, and later notes are added under it
+- P4-02 Only practitioners read or write medical notes
+- P4-03 A visit has several diagnoses, one of them main
+- P4-04 Every dose in the unsafe set is caught, and every safe one passes
+- P4-05 Going past a dose warning needs a written reason, and is logged
+- P4-06 A medicine on the child's allergy list is stopped, by ingredient and by family
+- P4-07 Nothing is prescribed until allergies are reviewed
+- P4-08 The same ingredient in two medicines is added together
+- P4-09 A dose that cannot be checked says so
+- P4-10 A template fills doses by weight, and is still checked
+- P4-11 The QR page says valid or cancelled and shows no private details
+- P4-12 A prescription is given out or cancelled, and kept
+- P4-13 An antibiotic needs a reason, and each doctor sees only their own rate
+- P4-14 A dose rule counts only after a doctor approves it
+
+## Phase 5: vaccines and growth
+
+- P5-01 Due dates match a hand-checked list
+- P5-02 A late dose moves the doses after it
+- P5-03 Giving a dose takes it from stock
+- P5-04 An expired or empty batch is refused, even for two nurses at once
+- P5-05 A dose too early or too soon is refused
+- P5-06 A dose given elsewhere is recorded without stock
+- P5-07 A voided dose returns to stock and frees its number
+- P5-08 The late list holds the right children
+- P5-09 An unapproved schedule is ignored
+- P5-10 Stock is received, wasted and counted, with its history
+- P5-11 Percentiles match the published reference
+- P5-12 Growth points are placed by age and sex
+- P5-13 Low and expiring stock is listed
+
+## Phase 6: money
+
+- P6-01 Part payments add up to the fee and never pass it
+- P6-02 The same payment sent twice is taken once
+- P6-03 A refund is a new row, once, and the first receipt stays
+- P6-04 A receipt has everything needed to print
+- P6-05 Other income and costs are added, and removed only with a reason
+- P6-06 Day and month totals match the rows
+- P6-07 The Excel file opens in Arabic and cannot run formulas
+- P6-08 Doctors and nurses see no money
+- P6-09 The dashboard counts visits, missed visits, waiting and income
+- P6-10 A paid visit cannot be cancelled before its refund
+
+## Phase 7: reminders and parents
+
+- P7-01 A visit reminder is prepared only with consent
+- P7-02 A vaccine reminder is prepared before its due date
+- P7-03 The same reminder is never prepared twice
+- P7-04 Withdrawn consent or a cancelled visit stops the message
+- P7-05 Messages hold no medical detail
+- P7-06 A failed message is tried again, then marked failed
+- P7-07 A parent signs in with a code that expires, locks and works once
+- P7-08 A parent sees their own children only
+- P7-09 A parent requests a free time, and reception confirms or refuses
+- P7-10 A parent gives and withdraws reminder consent
+- P7-11 An unknown phone gets the same answer as a known one
+- P7-12 The nightly reset restores the invented clinic, only in demo mode
+- P7-13 A parent cannot use any staff endpoint
+
+## Phase 8: screens
+
+Each case runs in a real browser, on a desktop size and a phone size.
+
+- P8-01 One switch changes the words and the page direction
+- P8-02 One click enters each demo role, and each sees only its own pages
+- P8-03 The visit story runs from the parent's request to the owner's dashboard
+- P8-04 The waiting-room screen changes without a refresh
+- P8-05 A dose too high shows the warning and asks for a reason
+- P8-06 Wrong fields are marked beside the field
+- P8-07 An ended session returns to sign-in
+- P8-08 No page scrolls sideways on a phone
+- P8-09 No page has a serious accessibility fault
+- P8-10 Every page says it is a demo and not medical advice
+- P8-11 Receipt, prescription and vaccine card print cleanly
+- P8-12 The guided tour runs and can be skipped
+
+## Phase 9: production
+
+- P9-01 The production images start from nothing and run without root
+- P9-02 A backup is encrypted, and restoring it gives the same data
+- P9-03 The owner is warned when backups stop
+- P9-04 Search and booking are measured with 100,000 children
+- P9-05 Frequent queries still use their index at that size
+- P9-06 A real clinic starts with one owner and no invented data
+- P9-07 The GitHub test file runs the same checks
+- P9-08 Known package faults are listed and none reaches production unexplained

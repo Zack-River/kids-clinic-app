@@ -28,14 +28,9 @@ await db.$transaction(
     });
 
     // "!" is no valid hash, so nobody can sign in with a password yet.
-    const staff = (
-      username: string,
-      name: string,
-      role: Prisma.UserCreateInput['role'],
-      rest = {},
-    ) =>
+    const staff = (username: string, name: string, role: Prisma.UserCreateInput['role'], rest = {}) =>
       tx.user.create({
-        data: { username, name, role, passwordHash: '!', ...rest },
+        data: { username, name, role, passwordHash: '!', mustChangePassword: false, ...rest },
       });
     const owner = await staff('owner', 'سلمى الشريف', 'OWNER', {
       title: 'د.',
@@ -61,8 +56,9 @@ await db.$transaction(
       ),
     });
 
+    const penicillins = await tx.drugFamily.create({ data: { name: 'penicillins' } });
     const penicillin = await tx.ingredient.create({
-      data: { name: 'amoxicillin', family: 'penicillins', isAntibiotic: true },
+      data: { name: 'amoxicillin', familyId: penicillins.id, isAntibiotic: true },
     });
     const paracetamol = await tx.ingredient.create({
       data: { name: 'paracetamol' },
@@ -206,7 +202,7 @@ await db.$transaction(
       data: {
         childId: kids[0].id,
         substance: 'بنسلين',
-        drugFamily: 'penicillins',
+        familyId: penicillins.id,
         reaction: 'طفح جلدي',
         severity: 'MODERATE',
         recordedById: doctor.id,
