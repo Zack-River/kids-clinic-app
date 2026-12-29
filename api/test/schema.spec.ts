@@ -42,7 +42,7 @@ const template = "INSERT INTO prescription_templates (id, doctor_id, name, updat
 const templateItem = (amounts: string) =>
   `INSERT INTO prescription_template_items (template_id, position, medicine_id, times_per_day, duration_days, amount_per_dose, amount_per_kg) VALUES (900, 1, 1, 3, 3, ${amounts})`;
 const rule = (values: string) =>
-  `INSERT INTO dose_rules (ingredient_id, route, min_age_days, max_age_days, min_mg_kg_day, max_mg_kg_day, max_mg_day, source, approved_at, approved_by_id) VALUES (1, 'ORAL', ${values})`;
+  `INSERT INTO dose_rules (ingredient_id, route, min_age_days, max_age_days, min_mg_kg_day, max_mg_kg_day, max_mg_day, source, approved_at, approved_by_id) VALUES (1, 'RECTAL', ${values})`;
 const schedule = (values: string) =>
   `INSERT INTO vaccine_schedule (vaccine_id, dose_number, due_age_days, min_age_days, is_compulsory, source, valid_from, approved_at, approved_by_id) VALUES (${values})`;
 

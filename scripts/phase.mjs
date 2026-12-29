@@ -43,6 +43,6 @@ for (const number of new Set(rows.map((row) => row.phase))) {
 writeFileSync(new URL('docs/TESTS.md', root), page);
 
 for (const test of failed) console.error(`failed: ${test.name}`);
-for (const row of open) console.error(`open:   ${row.id} ${row.text}`);
+for (const row of open.slice(0, 15)) console.error(`open:   ${row.id} ${row.text}`);
 console.log(`phase ${phase}: ${rows.length - open.length} of ${rows.length} cases, ${tests.length} tests, ${failed.length} failed`);
 process.exit(failed.length || open.length ? 1 : 0);

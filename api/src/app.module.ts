@@ -3,11 +3,14 @@ import { APP_FILTER } from '@nestjs/core';
 import { AllergiesModule } from './allergies/allergies.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { ProblemFilter } from './common/problem.filter.js';
+import { ConsultationsModule } from './consultations/consultations.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FamiliesModule } from './families/families.module.js';
 import { FilesModule } from './files/files.module.js';
 import { HealthController } from './health/health.controller.js';
+import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { VisitsModule } from './visits/visits.module.js';
@@ -23,6 +26,9 @@ import { VisitsModule } from './visits/visits.module.js';
     AllergiesModule,
     FilesModule,
     VisitsModule,
+    ConsultationsModule,
+    CatalogueModule,
+    PrescriptionsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],

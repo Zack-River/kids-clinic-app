@@ -88,6 +88,36 @@ await db.$transaction(
       },
     });
 
+    // Round numbers for trying the check. A real clinic enters and approves its own.
+    const limits = {
+      route: 'ORAL',
+      source: 'Demo value, not medical advice',
+      approvedById: doctor.id,
+      approvedAt: daysFromNow(-60),
+    } as const;
+    await tx.doseRule.createMany({
+      data: [
+        {
+          ...limits,
+          ingredientId: paracetamol.id,
+          minAgeDays: 90,
+          maxAgeDays: 6575,
+          minMgKgDay: 30,
+          maxMgKgDay: 75,
+          maxMgDay: 4000,
+        },
+        {
+          ...limits,
+          ingredientId: penicillin.id,
+          minAgeDays: 90,
+          maxAgeDays: 6575,
+          minMgKgDay: 25,
+          maxMgKgDay: 90,
+          maxMgDay: 3000,
+        },
+      ],
+    });
+
     // As described in PMC12831249. Not approved, so the app must not use it yet.
     const source = 'BMC Infect Dis 2025, PMC12831249';
     const plan: [string, number[]][] = [

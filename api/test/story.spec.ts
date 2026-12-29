@@ -58,4 +58,28 @@ describe('the whole story', () => {
     const board = (await clinic.visitor().get('/queue')).body;
     expect(board.now.map((row: { number: number }) => row.number)).toContain(visit.body.queueNumber);
   });
+
+  it('phase 4: the doctor writes the note, is stopped twice, and prescribes safely', async () => {
+    const note = await doctor.put(`/visits/${visitId}/consultation`, {
+      symptoms: 'Fever',
+      diagnoses: [{ label: 'Common cold' }],
+    });
+    const find = async (q: string) => (await doctor.get(`/medicines?q=${q}`)).body[0].id;
+    const write = (item: object) =>
+      doctor.post(`/consultations/${note.body.id}/prescriptions`, {
+        items: [{ timesPerDay: 4, durationDays: 3, ...item }],
+        allergiesConfirmed: true,
+      });
+    // The allergy came from the nurse in phase 2, and the weight in phase 3.
+    const penicillin = { medicineId: await find('amoxi'), amountPerDose: 5, antibioticReason: 'x' };
+    expect((await write(penicillin)).body.code).toBe('allergy_stop');
+    const paracetamol = await find('Sample%20para');
+    expect((await write({ medicineId: paracetamol, amountPerDose: 15 })).body.details.findings[0].code).toBe(
+      'over_dose',
+    );
+    expect((await write({ medicineId: paracetamol, amountPerDose: 7.5 })).status).toBe(201);
+    expect((await doctor.post(`/consultations/${note.body.id}/sign`, { version: 0 })).status).toBe(204);
+    expect((await make.step(doctor, visitId, 'COMPLETED')).status).toBe(204);
+    expect((await reception.get(`/children/${childId}/history`)).status).toBe(403);
+  });
 });

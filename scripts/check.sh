@@ -7,7 +7,7 @@ $run api sh -c 'npx tsc --noEmit -p tsconfig.json && npx oxlint --type-aware src
 $run -v "$out:/out" api npx vitest run --reporter=default --reporter=json --outputFile.json=/out/api.json </dev/null >"$out/tests" 2>&1 & tests=$!
 failed=0
 wait $static || { failed=1; grep -v 'npm notice\|Container' "$out/static" | tail -40; }
-wait $tests || { failed=1; grep -E 'FAIL|Error:|❯ (src|test)|Expected|Received|^ +[-+] ' "$out/tests" | head -${LINES_SHOWN:-70}; }
+wait $tests || { failed=1; grep -E 'FAIL|Error:|❯ (src|test)|Expected|Received|^ +[-+] ' "$out/tests" | cut -c1-300 | head -${LINES_SHOWN:-70}; }
 if [ "$1" -ge 8 ] && [ -f web/results.json ]; then more=web/results.json; fi
 node scripts/phase.mjs "$1" "$out/api.json" $more || failed=1
 [ $failed = 0 ] && echo "phase $1: finished" || echo "phase $1: not finished"

@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-137 tests, 0 failed. Checked up to phase 3.
+174 tests, 0 failed. Checked up to phase 4.
 
 ## Phase 0
 
@@ -75,3 +75,22 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P3-10 | The waiting time is measured | 1 | Passed |
 | P3-11 | Moving a visit keeps every booking rule | 1 | Passed |
 | P3-12 | Overlapping working hours are refused | 1 | Passed |
+
+## Phase 4
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P4-01 | A signed note is closed, and later notes are added under it | 2 | Passed |
+| P4-02 | Only practitioners read or write medical notes | 1 | Passed |
+| P4-03 | A visit has several diagnoses, one of them main | 1 | Passed |
+| P4-04 | Every dose in the unsafe set is caught, and every safe one passes | 23 | Passed |
+| P4-05 | Going past a dose warning needs a written reason, and is logged | 1 | Passed |
+| P4-06 | A medicine on the child's allergy list is stopped, by ingredient and by family | 2 | Passed |
+| P4-07 | Nothing is prescribed until allergies are reviewed | 1 | Passed |
+| P4-08 | The same ingredient in two medicines is added together | 2 | Passed |
+| P4-09 | A dose that cannot be checked says so | 3 | Passed |
+| P4-10 | A template fills doses by weight, and is still checked | 2 | Passed |
+| P4-11 | The QR page says valid or cancelled and shows no private details | 1 | Passed |
+| P4-12 | A prescription is given out or cancelled, and kept | 1 | Passed |
+| P4-13 | An antibiotic needs a reason, and each doctor sees only their own rate | 1 | Passed |
+| P4-14 | A dose rule counts only after a doctor approves it | 1 | Passed |
