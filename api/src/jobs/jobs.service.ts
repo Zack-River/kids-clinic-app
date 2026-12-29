@@ -5,6 +5,7 @@ import { AppConfig } from '../config.js';
 import { ResetService } from '../demo/reset.service.js';
 import { MessagesService } from '../messages/messages.service.js';
 import { RemindersService } from '../messages/reminders.service.js';
+import { BackupsService } from '../system/backups.service.js';
 
 const minute = 60_000;
 
@@ -21,6 +22,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly reminders: RemindersService,
     private readonly messages: MessagesService,
     private readonly reset: ResetService,
+    private readonly backups: BackupsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -49,6 +51,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const once = { attempts: 1 };
     await queue.upsertJobScheduler('prepare', { every: 15 * minute }, { name: 'prepare', opts: once });
     await queue.upsertJobScheduler('dispatch', { every: minute }, { name: 'dispatch', opts: once });
+    await queue.upsertJobScheduler('watch', { every: 60 * minute }, { name: 'watch', opts: once });
     if (this.config.demo) {
       await queue.upsertJobScheduler(
         'reset',
@@ -68,6 +71,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async work(job: Job<{ id: number }>): Promise<void> {
     if (job.name === 'prepare') await this.reminders.prepare();
+    if (job.name === 'watch') await this.backups.watch();
     if (job.name === 'reset') await this.reset.run();
     if (job.name === 'send') await this.messages.send(job.data.id, job.attemptsMade + 1 >= (job.opts.attempts ?? 1));
     if (job.name === 'dispatch') {

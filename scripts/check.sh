@@ -14,6 +14,11 @@ if [ "$1" -ge 8 ]; then
   sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; grep -v '^\[' "$out/screens" | cut -c1-300 | tail -${LINES_SHOWN:-70}; }
   more=web/results.json
 fi
+if [ "$1" -ge 9 ]; then
+  rm -f production.json
+  node scripts/production.mjs >"$out/production" 2>&1 || { failed=1; grep -v 'ExperimentalWarning' "$out/production" | cut -c1-600 | tail -60; }
+  more="$more production.json"
+fi
 node scripts/phase.mjs "$1" "$out/api.json" $more || failed=1
 [ $failed = 0 ] && echo "phase $1: finished" || echo "phase $1: not finished"
 exit $failed

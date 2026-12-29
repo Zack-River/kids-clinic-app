@@ -47,18 +47,29 @@ export class ChildrenService {
   private async idsMatching(q: string): Promise<number[]> {
     const typed = latinDigits(q);
     const phone = phoneStart(q, this.config.phoneCountry);
-    const links: Prisma.ChildGuardianWhereInput[] = [];
-    if (phone) {
-      links.push({ guardian: { phone: { startsWith: phone } } }, { guardian: { secondPhone: { startsWith: phone } } });
-    }
+    const byPhone = async (column: 'phone' | 'secondPhone') =>
+      phone
+        ? this.database.guardian.findMany({
+            where: { [column]: { startsWith: phone } },
+            select: { id: true },
+            take: 200,
+          })
+        : [];
 
-    const [byName, guardianIds] = await Promise.all([
+    // Each lookup has its own index. One condition over both tables would read every family.
+    const [byName, guardianIds, first, second] = await Promise.all([
       idsByName(this.database, 'children', q),
       idsByName(this.database, 'guardians', q),
+      byPhone('phone'),
+      byPhone('secondPhone'),
     ]);
-    if (guardianIds.length) links.push({ guardianId: { in: guardianIds } });
-    const linked = links.length
-      ? await this.database.childGuardian.findMany({ where: { OR: links }, select: { childId: true }, take: 200 })
+    const guardians = [...guardianIds, ...first.map(({ id }) => id), ...second.map(({ id }) => id)];
+    const linked = guardians.length
+      ? await this.database.childGuardian.findMany({
+          where: { guardianId: { in: guardians } },
+          select: { childId: true },
+          take: 200,
+        })
       : [];
     const number = /^\d{1,9}$/.test(typed) ? [Number(typed)] : [];
     return [...new Set([...number, ...byName, ...linked.map(({ childId }) => childId)])];

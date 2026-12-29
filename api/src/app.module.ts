@@ -1,3 +1,4 @@
+import { SystemModule } from './system/system.module.js';
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AllergiesModule } from './allergies/allergies.module.js';
@@ -24,6 +25,7 @@ import { VisitsModule } from './visits/visits.module.js';
 
 @Module({
   imports: [
+    SystemModule,
     DatabaseModule,
     AuditModule,
     AuthModule,

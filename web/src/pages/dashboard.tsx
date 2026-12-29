@@ -36,9 +36,15 @@ export function DashboardPage() {
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const board = useRead<Board>(`/reports/dashboard${search(range)}`, 60_000);
   const { data: stock = [] } = useRead<StockLine[]>('/stock');
+  const { data: system } = useRead<{ backup: { state: string; last: string | null } }>('/reports/system');
   const low = stock.filter((line) => line.low);
   return (
     <Page title={t('nav.dashboard')} note={day(today())}>
+      {system?.backup.state === 'late' && (
+        <Notice tone="bad">
+          {t('backup.late')} {system.backup.last ? day(system.backup.last) : t('never')}
+        </Notice>
+      )}
       <Loaded from={board}>
         {(data) => (
           <>

@@ -127,3 +127,12 @@ test('P8-12 the tour runs to its end, can be skipped, and does not come back', a
   await tour.getByRole('button', { name: 'ابدأ' }).click();
   await expect(tour).toHaveCount(0);
 });
+
+test('P9-03 the owner sees a warning when the backups stop', async ({ browser }) => {
+  const page = await open(browser, 'OWNER');
+  await page.route('**/api/reports/system', (route) =>
+    route.fulfill({ json: { backup: { state: 'late', last: '2026-01-05T02:00:00.000Z' } } }),
+  );
+  await ready(page, '/dashboard');
+  await expect(page.getByRole('alert')).toHaveText('There is no recent backup. The last one: 5 Jan 2026');
+});

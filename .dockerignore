@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+api/src/generated
+.env
+.git
+web/results.json

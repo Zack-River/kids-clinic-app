@@ -52,6 +52,18 @@ export const frequent: { name: string; table: string; index: string; sql: string
     sql: `SELECT id FROM guardians WHERE phone LIKE '+20100000001%'`,
   },
   {
+    name: 'a guardian by second phone',
+    table: 'guardians',
+    index: 'guardians_second_phone_idx',
+    sql: `SELECT id FROM guardians WHERE second_phone LIKE '+20100000001%'`,
+  },
+  {
+    name: 'the children of a guardian',
+    table: 'child_guardians',
+    index: 'child_guardians_guardian_id_fkey',
+    sql: 'SELECT child_id FROM child_guardians WHERE guardian_id IN (1, 2, 3)',
+  },
+  {
     name: "a child's vaccines",
     table: 'vaccinations',
     index: 'vaccinations_child_id_vaccine_id_dose_number_key',

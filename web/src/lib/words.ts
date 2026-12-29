@@ -754,6 +754,7 @@ export const words = {
   'action.consent_given': ['سجّل موافقة', 'Recorded a consent'],
   'action.consent_withdrawn': ['سحب موافقة', 'Withdrew a consent'],
   'action.created': ['أنشأ', 'Created'],
+  'action.health_changed': ['عدّل الحالة الصحية', 'Changed the health details'],
   'action.fee_changed': ['غيّر السعر', 'Changed the fee'],
   'action.guardian_added': ['أضاف ولي أمر', 'Added a guardian'],
   'action.guardian_changed': ['عدّل ولي أمر', 'Changed a guardian'],

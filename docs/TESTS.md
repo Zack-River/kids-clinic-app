@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-264 tests, 0 failed. Checked up to phase 8.
+283 tests, 0 failed. Checked up to phase 9.
 
 ## Phase 0
 
@@ -16,7 +16,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 17 | Passed |
+| P0-09 | Each frequent query uses an index | 19 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -162,3 +162,16 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P8-10 | Every page says it is a demo and not medical advice | 14 | Passed |
 | P8-11 | Receipt, prescription and vaccine card print cleanly | 4 | Passed |
 | P8-12 | The guided tour runs and can be skipped | 1 | Passed |
+
+## Phase 9
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P9-01 | The production images start from nothing and run without root | 3 | Passed |
+| P9-02 | A backup is encrypted, and restoring it gives the same data | 3 | Passed |
+| P9-03 | The owner is warned when backups stop | 4 | Passed |
+| P9-04 | Search and booking are measured with 100,000 children | 2 | Passed |
+| P9-05 | Frequent queries still use their index at that size | 1 | Passed |
+| P9-06 | A real clinic starts with one owner and no invented data | 2 | Passed |
+| P9-07 | The GitHub test file runs the same checks | 1 | Passed |
+| P9-08 | Known package faults are listed and none reaches production unexplained | 1 | Passed |

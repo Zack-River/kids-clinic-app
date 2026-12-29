@@ -6,3 +6,4 @@ coverage/
 api/src/generated/
 *.tsbuildinfo
 web/results.json
+production.json
