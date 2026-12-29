@@ -21,10 +21,17 @@ class Check implements PipeTransform {
 const method = (target: object, key: string | symbol | undefined) =>
   [target, key!, Object.getOwnPropertyDescriptor(target, key!)!] as const;
 
+/** A schema and its type share a name, and the documentation would take the schema for a class. */
+function forgetType(target: object, key: string | symbol | undefined, index: number): void {
+  const types = Reflect.getMetadata('design:paramtypes', target, key!) as unknown[] | undefined;
+  if (types) types[index] = Object;
+}
+
 /** Reads the request body through a schema, and documents it. */
 export const Input =
   (schema: z.ZodType): ParameterDecorator =>
   (target, key, index) => {
+    forgetType(target, key, index);
     Body(new Check(schema))(target, key, index);
     const shape = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any', target: 'openapi-3.0' });
     ApiBody({ schema: shape as object })(...method(target, key));
@@ -34,6 +41,7 @@ export const Input =
 export const Filters =
   (schema: z.ZodObject): ParameterDecorator =>
   (target, key, index) => {
+    forgetType(target, key, index);
     Query(new Check(schema))(target, key, index);
     for (const name of Object.keys(schema.shape)) {
       ApiQuery({ name, required: false })(...method(target, key));

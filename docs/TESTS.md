@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-104 tests, 0 failed. Checked up to phase 1.
+121 tests, 0 failed. Checked up to phase 2.
 
 ## Phase 0
 
@@ -40,3 +40,21 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P1-13 | A session ends after 30 idle minutes | 1 | Passed |
 | P1-14 | Clinic settings are saved and shown | 1 | Passed |
 | P1-15 | One-click demo roles exist only in demo mode, where passwords cannot change | 1 | Passed |
+
+## Phase 2
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P2-01 | A child and guardian are registered in one step | 2 | Passed |
+| P2-02 | One guardian has several children, and one child several guardians | 1 | Passed |
+| P2-03 | The primary guardian must be one of the child's guardians | 1 | Passed |
+| P2-04 | Registering the same child again gives a warning first | 1 | Passed |
+| P2-05 | Search finds Arabic spelling variants, any phone format and the file number | 3 | Passed |
+| P2-06 | Saving over someone else's newer change is refused | 1 | Passed |
+| P2-07 | A file is archived and restored, never deleted | 1 | Passed |
+| P2-08 | Consent is recorded and withdrawn, only by a guardian allowed to consent | 1 | Passed |
+| P2-09 | Only real PDF, JPEG and PNG files within the size limit are stored | 1 | Passed |
+| P2-10 | Reception cannot open or list medical files | 1 | Passed |
+| P2-11 | Opening a child's file or a document is logged | 1 | Passed |
+| P2-12 | Allergies are added, ended with a reason, or marked none known | 1 | Passed |
+| P2-13 | Each role changes only what it may | 1 | Passed |
