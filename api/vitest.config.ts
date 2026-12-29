@@ -12,6 +12,8 @@ export default defineConfig({
       FILES_PATH: '/tmp/clinic-files',
       BACKUPS_PATH: '/tmp/clinic-backups',
       DEMO_MODE: 'false',
+      MESSAGES: 'demo',
+      RUN_JOBS: 'false',
       COOKIE_SECURE: 'true',
     },
     // One database, so one file at a time.

@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-210 tests, 0 failed. Checked up to phase 6.
+227 tests, 0 failed. Checked up to phase 7.
 
 ## Phase 0
 
@@ -127,3 +127,21 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P6-08 | Doctors and nurses see no money | 1 | Passed |
 | P6-09 | The dashboard counts visits, missed visits, waiting and income | 1 | Passed |
 | P6-10 | A paid visit cannot be cancelled before its refund | 2 | Passed |
+
+## Phase 7
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P7-01 | A visit reminder is prepared only with consent | 1 | Passed |
+| P7-02 | A vaccine reminder is prepared before its due date | 1 | Passed |
+| P7-03 | The same reminder is never prepared twice | 1 | Passed |
+| P7-04 | Withdrawn consent or a cancelled visit stops the message | 1 | Passed |
+| P7-05 | Messages hold no medical detail | 1 | Passed |
+| P7-06 | A failed message is tried again, then marked failed | 1 | Passed |
+| P7-07 | A parent signs in with a code that expires, locks and works once | 2 | Passed |
+| P7-08 | A parent sees their own children only | 2 | Passed |
+| P7-09 | A parent requests a free time, and reception confirms or refuses | 1 | Passed |
+| P7-10 | A parent gives and withdraws reminder consent | 1 | Passed |
+| P7-11 | An unknown phone gets the same answer as a known one | 1 | Passed |
+| P7-12 | The nightly reset restores the invented clinic, only in demo mode | 1 | Passed |
+| P7-13 | A parent cannot use any staff endpoint | 2 | Passed |

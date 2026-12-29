@@ -370,7 +370,9 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
   [
     'the same reminder is never sent twice',
     message("3, 2, 6, 2, NULL, 'SMS', 't', NOW(), 'm4'"),
-    message("3, 2, 6, 2, NULL, 'SMS', 't', NOW(), 'visit:2:1d'"),
+    message(
+      "3, 2, 6, 2, NULL, 'SMS', 't', NOW(), (SELECT dedupe_key FROM (SELECT dedupe_key FROM messages LIMIT 1) AS sent)",
+    ),
     /unique|duplicate/i,
   ],
 ];

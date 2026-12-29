@@ -15,6 +15,9 @@ const Environment = z.object({
   FILES_PATH: z.string().default('/data/files'),
   BACKUPS_PATH: z.string().default('/data/backups'),
   PUBLIC_URL: z.string().default('http://localhost:5173'),
+  /** demo sends nothing to anyone. none leaves reminders for reception to give by phone. */
+  MESSAGES: z.enum(['none', 'demo']).default('none'),
+  RUN_JOBS: flag.default(true),
   ALERT_URL: z.string().optional(),
 });
 
@@ -33,6 +36,8 @@ export class AppConfig {
   readonly filesPath = this.env.FILES_PATH;
   readonly backupsPath = this.env.BACKUPS_PATH;
   readonly publicUrl = this.env.PUBLIC_URL;
+  readonly messages = this.env.MESSAGES;
+  readonly runJobs = this.env.RUN_JOBS;
   readonly alertUrl = this.env.ALERT_URL;
   /** An invented clinic that anyone may enter. Never true where real children are. */
   demo = this.env.DEMO_MODE;

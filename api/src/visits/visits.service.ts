@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
-import type { Actor, StaffActor } from '../auth/actor.js';
+import type { Actor, GuardianActor, StaffActor } from '../auth/actor.js';
 import { dayBounds, localDay } from '../common/clock.js';
 import { forbidden, notFound, outdated, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
@@ -157,6 +157,27 @@ export class VisitsService {
       });
     });
     this.queue.changed();
+  }
+
+  /** A parent may cancel a visit that has not begun, from the portal. */
+  cancelByParent(actor: GuardianActor, id: number): Promise<void> {
+    return this.database.write(async (tx) => {
+      await lock(tx, 'visits', id);
+      const visit = await this.find(tx, id);
+      const isComing = (visit.status === 'REQUESTED' || visit.status === 'SCHEDULED') && visit.startsAt > new Date();
+      if (!isComing) throw new Problem('wrong_step', 409);
+      if ((await paidFor(tx, id)).greaterThan(0)) throw new Problem('refund_first', 409);
+      const data = { status: 'CANCELLED' as const, cancelledAt: new Date(), cancelReason: 'Cancelled by the parent' };
+      await this.save(tx, visit, visit.version, data);
+      await tx.message.updateMany({ where: { visitId: id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
+      await this.audit.record(tx, actor, {
+        action: 'step',
+        type: 'Visit',
+        id,
+        before: { status: visit.status },
+        after: data,
+      });
+    });
   }
 
   /** What else changes when a visit enters a state, and what that state demands. */

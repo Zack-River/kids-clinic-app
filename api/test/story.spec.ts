@@ -120,4 +120,18 @@ describe('the whole story', () => {
     expect((await owner.get('/reports/dashboard')).body.incomeToday).toBe(before + 300);
     expect((await doctor.get(`/visits/${visitId}/payments`)).status).toBe(403);
   });
+
+  it('phase 7: the mother signs in, sees the visit and the vaccine, and asks for the next visit', async () => {
+    const { code } = (await reception.post(`/guardians/${guardianId}/portal-code`)).body;
+    const mother = clinic.visitor('10.9.0.2');
+    expect((await mother.post('/portal/sign-in', { phone: '01011112222', code })).status).toBe(204);
+    const page = (await mother.get(`/portal/children/${childId}`)).body;
+    expect(page.visits).toMatchObject([{ id: visitId, status: 'COMPLETED' }]);
+    expect(page.vaccines.given).toMatchObject([{ vaccine: 'MMR', doseNumber: 1 }]);
+    expect(page.reminders.consent).toBeTruthy();
+    const [startsAt] = await make.freeTimes(make.day(2));
+    const asked = await mother.post('/portal/visits', { childId, doctorId: make.doctorId, startsAt });
+    expect((await make.step(reception, asked.body.id, 'SCHEDULED')).status).toBe(204);
+    expect((await mother.get(`/children/${childId}`)).status).toBe(403);
+  });
 });

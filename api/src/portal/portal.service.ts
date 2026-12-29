@@ -1,0 +1,135 @@
+import { Injectable } from '@nestjs/common';
+import type { GuardianActor } from '../auth/actor.js';
+import { addDays, localDay } from '../common/clock.js';
+import { notFound, Problem } from '../common/problem.js';
+import { AppConfig } from '../config.js';
+import { DatabaseService } from '../database/database.service.js';
+import { consentWording } from '../families/consent-wording.js';
+import { ConsentsService } from '../families/consents.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { VaccinationsService } from '../vaccines/vaccinations.service.js';
+import { ScheduleService } from '../visits/schedule.service.js';
+import { VisitsService } from '../visits/visits.service.js';
+import type { VisitRequest } from './portal.controller.js';
+
+const openRequests = 3;
+
+/** What a parent sees and does. Every method starts from the children linked to that parent. */
+@Injectable()
+export class PortalService {
+  constructor(
+    private readonly config: AppConfig,
+    private readonly database: DatabaseService,
+    private readonly settings: SettingsService,
+    private readonly visits: VisitsService,
+    private readonly schedule: ScheduleService,
+    private readonly vaccinations: VaccinationsService,
+    private readonly consents: ConsentsService,
+  ) {}
+
+  async me(me: GuardianActor) {
+    const children = await this.database.child.findMany({
+      where: { archivedAt: null, guardians: { some: { guardianId: me.id } } },
+      select: { id: true, fullName: true, birthDate: true, sex: true },
+      orderBy: { birthDate: 'desc' },
+    });
+    return { name: me.name, children };
+  }
+
+  /** Dates only. What was said in the visit stays with the doctor. */
+  async child(me: GuardianActor, childId: number) {
+    const link = await this.link(me, childId);
+    const [child, visits, { given, due }, consent] = await Promise.all([
+      this.database.child.findUniqueOrThrow({
+        where: { id: childId },
+        select: { id: true, fullName: true, birthDate: true, sex: true },
+      }),
+      this.database.visit.findMany({
+        where: { childId },
+        select: { id: true, startsAt: true, type: true, status: true, doctor: { select: { name: true, title: true } } },
+        orderBy: { startsAt: 'desc' },
+        take: 30,
+      }),
+      this.vaccinations.card(childId),
+      this.database.consent.findFirst({
+        where: { childId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
+        select: { id: true, givenAt: true },
+      }),
+    ]);
+    return {
+      ...child,
+      visits,
+      vaccines: {
+        given: given
+          .filter(({ voidedAt }) => !voidedAt)
+          .map(({ id, vaccine, doseNumber, givenOn, givenElsewhere }) => ({
+            id,
+            vaccine: vaccine.name,
+            doseNumber,
+            givenOn,
+            givenElsewhere,
+          })),
+        due,
+      },
+      reminders: { consent, canConsent: link.canConsent, wording: consentWording.REMINDERS },
+    };
+  }
+
+  doctors() {
+    return this.database.user.findMany({
+      where: { isPractitioner: true, isActive: true },
+      select: { id: true, name: true, title: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async freeTimes(doctorId: number, day: string): Promise<Date[]> {
+    return day > (await this.lastDay()) ? [] : this.schedule.freeTimes(doctorId, day);
+  }
+
+  /** Holds the time until reception answers. */
+  async request(me: GuardianActor, input: VisitRequest) {
+    await this.link(me, input.childId);
+    if (localDay(input.startsAt, this.config.timezone) > (await this.lastDay())) {
+      throw new Problem('check_fields', 422, { startsAt: 'too_far' });
+    }
+    const waiting = await this.database.visit.count({
+      where: { requestedById: me.id, status: 'REQUESTED', startsAt: { gt: new Date() } },
+    });
+    if (waiting >= openRequests) throw new Problem('too_many_open', 409);
+    return this.visits.book(me, { ...input, type: 'ROUTINE' });
+  }
+
+  async cancel(me: GuardianActor, visitId: number): Promise<void> {
+    const visit = await this.database.visit.findUnique({ where: { id: visitId }, select: { childId: true } });
+    if (!visit) throw notFound();
+    await this.link(me, visit.childId);
+    await this.visits.cancelByParent(me, visitId);
+  }
+
+  async allowReminders(me: GuardianActor, childId: number) {
+    await this.link(me, childId);
+    return this.consents.give(me, childId, { guardianId: me.id, purpose: 'REMINDERS' });
+  }
+
+  async stopReminders(me: GuardianActor, childId: number): Promise<void> {
+    await this.link(me, childId);
+    const consent = await this.database.consent.findFirst({
+      where: { childId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
+    });
+    if (consent) await this.consents.withdraw(me, consent.id);
+  }
+
+  /** Another family's child looks the same as no child. */
+  private async link(me: GuardianActor, childId: number) {
+    const link = await this.database.childGuardian.findFirst({
+      where: { childId, guardianId: me.id, child: { archivedAt: null } },
+    });
+    if (!link) throw notFound();
+    return link;
+  }
+
+  private async lastDay(): Promise<string> {
+    return addDays(localDay(new Date(), this.config.timezone), (await this.settings.read()).booking_days);
+  }
+}

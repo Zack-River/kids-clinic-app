@@ -11,7 +11,10 @@ import { FamiliesModule } from './families/families.module.js';
 import { FilesModule } from './files/files.module.js';
 import { GrowthModule } from './growth/growth.module.js';
 import { HealthController } from './health/health.controller.js';
+import { JobsModule } from './jobs/jobs.module.js';
+import { MessagesModule } from './messages/messages.module.js';
 import { MoneyModule } from './money/money.module.js';
+import { PortalModule } from './portal/portal.module.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -37,6 +40,9 @@ import { VisitsModule } from './visits/visits.module.js';
     GrowthModule,
     MoneyModule,
     ReportsModule,
+    MessagesModule,
+    PortalModule,
+    JobsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],

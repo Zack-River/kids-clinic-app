@@ -128,17 +128,32 @@ export class VaccinationsService {
   }
 
   /** Children whose next dose has passed its date, longest wait first, with a number to call. */
-  async late({ underYears, vaccineId, page }: LateFilter) {
+  late({ page, ...filter }: LateFilter) {
+    const yesterday = addDays(this.today(), -1);
+    return this.waiting({ ...filter, from: '1900-01-01', to: yesterday, limit: pageSize, offset: page * pageSize });
+  }
+
+  /** Each child's next missing dose of each vaccine, when it is due between two days. */
+  async waiting(filter: {
+    from: string;
+    to: string;
+    underYears: number;
+    vaccineId?: number;
+    limit: number;
+    offset?: number;
+  }) {
+    const { from, to, underYears, vaccineId, limit, offset = 0 } = filter;
     const today = this.today();
     const plan = (await this.schedule.current(this.database, today)).filter(
       (dose) => !vaccineId || dose.vaccineId === vaccineId,
     );
     if (!plan.length) return [];
     const oldest = addDays(today, -Math.round(underYears * 365.25));
-    // Only the first missing dose is late: a later one waits for it.
+    // Only the first missing dose counts: a later one waits for it.
     const rows = await this.database.$queryRaw<
       {
         childId: bigint;
+        scheduleId: bigint;
         fullName: string;
         birthDate: Date;
         phone: string | null;
@@ -148,28 +163,39 @@ export class VaccinationsService {
       }[]
     >`
       SELECT * FROM (
-        SELECT c.id AS childId, c.full_name AS fullName, c.birth_date AS birthDate, g.phone, x.name AS vaccine, s.dose_number AS doseNumber,
+        SELECT c.id AS childId, s.id AS scheduleId, c.full_name AS fullName, c.birth_date AS birthDate, g.phone,
+          x.name AS vaccine, s.dose_number AS doseNumber,
           CAST(GREATEST(
             DATE_ADD(c.birth_date, INTERVAL s.due_age_days DAY),
             COALESCE(DATE_ADD(p.given_on, INTERVAL COALESCE(s.min_gap_days, ${usualGapDays}) DAY), c.birth_date)
           ) AS DATE) AS dueOn
         FROM vaccine_schedule s
         JOIN vaccines x ON x.id = s.vaccine_id
-        JOIN children c ON c.archived_at IS NULL AND c.birth_date > ${oldest} AND c.birth_date < DATE_SUB(${today}, INTERVAL s.due_age_days DAY)
+        JOIN children c ON c.archived_at IS NULL AND c.birth_date > ${oldest}
+          AND c.birth_date <= DATE_SUB(${to}, INTERVAL s.due_age_days DAY)
         LEFT JOIN guardians g ON g.id = c.primary_guardian_id
         LEFT JOIN vaccinations v ON v.child_id = c.id AND v.vaccine_id = s.vaccine_id AND v.dose_number = s.dose_number
         LEFT JOIN vaccinations p ON p.child_id = c.id AND p.vaccine_id = s.vaccine_id AND p.dose_number = s.dose_number - 1
-        WHERE s.id IN (${Prisma.join(plan.map(({ id }) => id))}) AND v.id IS NULL AND (s.dose_number = 1 OR p.id IS NOT NULL)
+        WHERE s.id IN (${Prisma.join(plan.map(({ id }) => id))})
+          AND v.id IS NULL AND (s.dose_number = 1 OR p.id IS NOT NULL)
       ) AS waiting
-      WHERE dueOn < ${today}
+      WHERE dueOn BETWEEN ${from} AND ${to}
       ORDER BY dueOn, childId, vaccine
-      LIMIT ${pageSize} OFFSET ${page * pageSize}`;
+      LIMIT ${limit} OFFSET ${offset}`;
     return rows.map((row) => ({
       ...row,
       childId: Number(row.childId),
+      scheduleId: Number(row.scheduleId),
       birthDate: isoDay(row.birthDate),
       dueOn: isoDay(row.dueOn),
     }));
+  }
+
+  /** Whether a planned dose has still not been given. */
+  async isMissing(childId: number, scheduleId: number): Promise<boolean> {
+    const dose = await this.database.vaccineSchedule.findUniqueOrThrow({ where: { id: scheduleId } });
+    const { vaccineId, doseNumber } = dose;
+    return !(await this.database.vaccination.count({ where: { childId, vaccineId, doseNumber } }));
   }
 
   /** Refuses a dose that is too early to count. Without an approved schedule it cannot tell. */
