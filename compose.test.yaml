@@ -1,0 +1,34 @@
+# The screens in a real browser, against the test database: sh scripts/screens.sh
+services:
+  api-test:
+    extends: { file: compose.yaml, service: api }
+    command: sh -c "npx prisma migrate deploy && npm run demo:reset && npx tsc -p tsconfig.build.json --outDir /tmp/screens && ln -sfn /app/node_modules /tmp/node_modules && cp package.json /tmp/ && node /tmp/screens/main.js"
+    environment:
+      DATABASE_URL: mysql://clinic:${DB_PASSWORD}@mysql:3306/clinic_test
+      REDIS_URL: redis://redis:6379/1
+      RUN_JOBS: "false"
+    ports: !reset []
+
+  web-test:
+    image: node:24-slim
+    user: node
+    working_dir: /app
+    command: sh -c "npx vite build --outDir /tmp/dist --logLevel warn && npx vite preview --host 0.0.0.0 --port 8080 --outDir /tmp/dist"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 2s
+      retries: 40
+    environment: { API_URL: http://api-test:4000 }
+    volumes: [./web:/app]
+    depends_on:
+      api-test: { condition: service_healthy }
+
+  screens:
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    user: "1000:1000"
+    working_dir: /work/web
+    command: npx playwright test
+    environment: { HOME: /tmp }
+    volumes: [.:/work]
+    depends_on: [web-test]
+    shm_size: 512m

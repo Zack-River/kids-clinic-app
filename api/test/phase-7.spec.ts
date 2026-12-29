@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Queue } from 'bullmq';
 import { addDays, localDay, momentAt } from '../src/common/clock.js';
+import { fillDemo } from '../src/demo/clinic.js';
+import { emptyDatabase } from '../src/demo/empty.js';
 import { ResetService } from '../src/demo/reset.service.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
 import { MessagesService } from '../src/messages/messages.service.js';
@@ -363,6 +365,12 @@ describe('phase 7: reminders and the parent portal', () => {
     }
   });
 
+  // Other files expect the short version of the invented clinic.
+  afterAll(async () => {
+    await emptyDatabase(clinic.database);
+    await fillDemo(clinic.database);
+  });
+
   it('P7-12 restores the invented clinic, only in demo mode', async () => {
     const reset = clinic.app.get(ResetService);
     await make.child();
@@ -370,7 +378,10 @@ describe('phase 7: reminders and the parent portal', () => {
     await expect(reset.run()).rejects.toThrow('not a demo');
     expect(await clinic.database.child.count()).toBe(before);
     await clinic.inDemo(() => reset.run());
-    expect(await clinic.database.child.count()).toBe(6);
+    const children = await clinic.database.child.count();
+    expect(children).toBeGreaterThan(6);
+    await clinic.inDemo(() => reset.run());
+    expect(await clinic.database.child.count()).toBe(children);
     expect(await clinic.database.growthReference.count()).toBe(1048);
     expect((await clinic.as('OWNER')).cookie).toBeTruthy();
     const visitor = clinic.visitor();

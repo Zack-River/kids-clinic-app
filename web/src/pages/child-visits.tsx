@@ -1,0 +1,39 @@
+import { Link } from 'react-router';
+import { useRead } from '../lib/api.ts';
+import { useText } from '../lib/language.tsx';
+import { doctorName } from '../lib/names.ts';
+import type { Visit } from '../lib/types.ts';
+import { Card, Loaded, StatusBadge, Table } from '../ui/basics.tsx';
+import { useChild } from './child.tsx';
+
+export function ChildVisits() {
+  const { t, code, day, time } = useText();
+  const visits = useRead<Visit[]>(`/children/${useChild().id}/visits`);
+  return (
+    <Card title={t('visits')}>
+      <Loaded from={visits}>
+        {(rows) => (
+          <Table
+            label={t('visits')}
+            rows={rows}
+            empty={t('visits.none')}
+            columns={[
+              {
+                title: t('date'),
+                show: (visit) => (
+                  <Link to={`/visits/${visit.id}`}>
+                    {day(visit.startsAt)} {time(visit.startsAt)}
+                  </Link>
+                ),
+              },
+              { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
+              { title: t('visit.type'), show: (visit) => code('type', visit.type) },
+              { title: t('state'), show: (visit) => <StatusBadge status={visit.status} /> },
+              { title: t('note'), show: (visit) => visit.cancelReason ?? visit.note ?? '–' },
+            ]}
+          />
+        )}
+      </Loaded>
+    </Card>
+  );
+}

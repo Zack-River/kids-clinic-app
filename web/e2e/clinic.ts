@@ -1,0 +1,66 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+
+export type Role = 'OWNER' | 'MANAGER' | 'DOCTOR' | 'NURSE' | 'RECEPTION';
+export type Who = Role | 'PARENT' | 'VISITOR';
+
+/** Every page, and who opens it. The numbers belong to the invented clinic. */
+export const pages: Record<Who, string[]> = {
+  VISITOR: ['/sign-in', '/parent/sign-in', '/queue', '/verify/00000000-0000-4000-8000-000000000000'],
+  OWNER: [
+    '/dashboard',
+    '/today',
+    '/children',
+    '/children/1',
+    '/children/1/visits',
+    '/children/1/health',
+    '/children/4/vaccines',
+    '/children/4/growth',
+    '/children/1/history',
+    '/children/1/files',
+    '/visits/1',
+    '/vaccines',
+    '/vaccines/stock',
+    '/vaccines/schedule',
+    '/medicines',
+    '/medicines/rules',
+    '/medicines/mine',
+    '/money',
+    '/money/report',
+    '/money/ledger',
+    '/messages',
+    '/staff',
+    '/settings',
+    '/log',
+    '/account',
+    '/print/receipt/1',
+    '/print/prescription/1',
+    '/print/vaccines/4',
+  ],
+  MANAGER: ['/dashboard', '/money', '/staff', '/settings'],
+  DOCTOR: ['/today', '/children/1/health', '/visits/1'],
+  NURSE: ['/today', '/vaccines/stock'],
+  RECEPTION: ['/today', '/children', '/money'],
+  PARENT: ['/parent', '/parent/children/1'],
+};
+
+/** A new browser window, already signed in, with the tour out of the way. */
+export async function open(browser: Browser, who: Who, language: 'ar' | 'en' = 'en'): Promise<Page> {
+  const context = await browser.newContext();
+  await context.addInitScript((chosen) => {
+    localStorage.setItem('clinic-tour-seen', '1');
+    if (!localStorage.getItem('clinic-language')) localStorage.setItem('clinic-language', chosen);
+  }, language);
+  const page = await context.newPage();
+  if (who === 'PARENT') expect((await page.request.post('/api/portal/demo')).ok()).toBe(true);
+  else if (who !== 'VISITOR') {
+    expect((await page.request.post('/api/auth/demo', { data: { role: who } })).ok()).toBe(true);
+  }
+  return page;
+}
+
+/** Waits until the page has its heading and nothing is still loading. */
+export async function ready(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.getByText(/^(Loading…|جارٍ التحميل…)$/)).toHaveCount(0);
+}

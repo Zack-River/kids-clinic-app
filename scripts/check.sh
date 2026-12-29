@@ -8,7 +8,12 @@ $run -v "$out:/out" -e NO_COLOR=1 api npx vitest run --reporter=default --report
 failed=0
 wait $static || { failed=1; grep -v 'npm notice\|Container' "$out/static" | tail -40; }
 wait $tests || { failed=1; grep -E 'FAIL|Error:|❯ (src|test)|Expected|Received|^ +[-+] ' "$out/tests" | cut -c1-300 | head -${LINES_SHOWN:-70}; }
-if [ "$1" -ge 8 ] && [ -f web/results.json ]; then more=web/results.json; fi
+if [ "$1" -ge 8 ]; then
+  # The screens use the same test database, so they wait for the tests above.
+  $run web sh -c 'npx tsc -b && npx oxlint --deny-warnings && npx prettier --check src e2e "*.ts"' </dev/null >"$out/web" 2>&1 || { failed=1; grep -v 'npm notice\|Container' "$out/web" | tail -30; }
+  sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; grep -v '^\[' "$out/screens" | cut -c1-300 | tail -${LINES_SHOWN:-70}; }
+  more=web/results.json
+fi
 node scripts/phase.mjs "$1" "$out/api.json" $more || failed=1
 [ $failed = 0 ] && echo "phase $1: finished" || echo "phase $1: not finished"
 exit $failed

@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { search, useRead, useSend } from '../lib/api.ts';
+import { useText } from '../lib/language.tsx';
+import { Badge, Button, Card, Loaded, Notice, Page, Table, type Tone } from '../ui/basics.tsx';
+
+interface Message {
+  id: number;
+  childId: number;
+  child: string;
+  guardian: string;
+  phone: string | null;
+  status: string;
+  sendAt: string;
+  error: string | null;
+  text: string;
+}
+const tones: Record<string, Tone> = {
+  WAITING: 'info',
+  SENT: 'good',
+  DELIVERED: 'good',
+  FAILED: 'bad',
+  CANCELLED: 'calm',
+};
+
+export function MessagesPage() {
+  const { t, code, day, time } = useText();
+  const send = useSend();
+  const [status, setStatus] = useState('');
+  const messages = useRead<{ automatic: boolean; messages: Message[] }>(`/messages${search({ status, size: 50 })}`);
+  return (
+    <Page title={t('nav.messages')}>
+      <Card>
+        <div className="filters">
+          <label>
+            {t('state')}
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="">{t('all')}</option>
+              {Object.keys(tones).map((one) => (
+                <option key={one} value={one}>
+                  {code('message', one)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <Loaded from={messages}>
+          {({ automatic, messages: rows }) => (
+            <>
+              {!automatic && <Notice tone="warn">{t('messages.by-hand')}</Notice>}
+              <Table
+                label={t('nav.messages')}
+                rows={rows}
+                empty={t('none')}
+                columns={[
+                  { title: t('messages.when'), show: (row) => `${day(row.sendAt)} ${time(row.sendAt)}` },
+                  { title: t('child'), show: (row) => <Link to={`/children/${row.childId}`}>{row.child}</Link> },
+                  {
+                    title: t('phone'),
+                    show: (row) => (
+                      <>
+                        {row.guardian}{' '}
+                        <a href={`tel:${row.phone}`} dir="ltr">
+                          {row.phone}
+                        </a>
+                      </>
+                    ),
+                  },
+                  {
+                    title: t('messages.text'),
+                    show: (row) => (
+                      <span lang="ar" dir="rtl">
+                        {row.text}
+                      </span>
+                    ),
+                  },
+                  {
+                    title: t('state'),
+                    show: (row) => (
+                      <>
+                        <Badge tone={tones[row.status]}>{code('message', row.status)}</Badge> {row.error}
+                      </>
+                    ),
+                  },
+                  {
+                    title: t('actions'),
+                    show: (row) =>
+                      ['WAITING', 'FAILED'].includes(row.status) && (
+                        <Button look="quiet" onClick={() => send.mutate({ path: `/messages/${row.id}/done` })}>
+                          {t('messages.called')}
+                        </Button>
+                      ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </Loaded>
+      </Card>
+    </Page>
+  );
+}

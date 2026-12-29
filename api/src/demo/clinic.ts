@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { searchable } from '../common/arabic.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 const day = 86_400_000;
@@ -181,7 +182,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
         const guardian = await tx.guardian.create({
           data: {
             fullName: family.parent,
-            searchName: family.parent,
+            searchName: searchable(family.parent),
             phone: `+2010000000${10 + index}`,
             address: 'عنوان تجريبي',
           },
@@ -190,7 +191,7 @@ export async function fillDemo(db: PrismaClient): Promise<void> {
           const child = await tx.child.create({
             data: {
               fullName,
-              searchName: fullName,
+              searchName: searchable(fullName),
               sex,
               birthDate: daysFromNow(-ageDays),
               allergiesReviewedAt: daysFromNow(-30),

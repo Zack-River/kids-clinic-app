@@ -5,3 +5,4 @@ coverage/
 *.log
 api/src/generated/
 *.tsbuildinfo
+web/results.json

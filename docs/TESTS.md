@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-227 tests, 0 failed. Checked up to phase 7.
+264 tests, 0 failed. Checked up to phase 8.
 
 ## Phase 0
 
@@ -145,3 +145,20 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P7-11 | An unknown phone gets the same answer as a known one | 1 | Passed |
 | P7-12 | The nightly reset restores the invented clinic, only in demo mode | 1 | Passed |
 | P7-13 | A parent cannot use any staff endpoint | 2 | Passed |
+
+## Phase 8
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P8-01 | One switch changes the words and the page direction | 3 | Passed |
+| P8-02 | One click enters each demo role, and each sees only its own pages | 6 | Passed |
+| P8-03 | The visit story runs from the parent's request to the owner's dashboard | 3 | Passed |
+| P8-04 | The waiting-room screen changes without a refresh | 1 | Passed |
+| P8-05 | A dose too high shows the warning and asks for a reason | 2 | Passed |
+| P8-06 | Wrong fields are marked beside the field | 2 | Passed |
+| P8-07 | An ended session returns to sign-in | 1 | Passed |
+| P8-08 | No page scrolls sideways on a phone | 14 | Passed |
+| P8-09 | No page has a serious accessibility fault | 14 | Passed |
+| P8-10 | Every page says it is a demo and not medical advice | 14 | Passed |
+| P8-11 | Receipt, prescription and vaccine card print cleanly | 4 | Passed |
+| P8-12 | The guided tour runs and can be skipped | 1 | Passed |
