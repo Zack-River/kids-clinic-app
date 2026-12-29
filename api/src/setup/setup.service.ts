@@ -36,8 +36,8 @@ export class SetupService {
   async apply(actor: StaffActor, key: string) {
     if (actor.role !== 'OWNER') throw forbidden('owner_only');
     if (!Object.hasOwn(profiles, key)) throw notFound();
-    const { size, patients, modules, colour, departments, fields } = profiles[key];
-    const { visit_fee } = await this.settings.save(actor, { size, patients, modules, colour: colour as 'teal' });
+    const { size, patients, modules, departments, fields } = profiles[key];
+    const { visit_fee } = await this.settings.save(actor, { size, patients, modules });
     return this.database.write(async (tx) => {
       const added = await this.fill(tx, { departments, fields }, visit_fee);
       await this.audit.record(tx, actor, {

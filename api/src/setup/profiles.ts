@@ -24,7 +24,6 @@ export interface Profile {
   size: 'CLINIC' | 'CENTRE' | 'HOSPITAL';
   patients: 'CHILDREN' | 'EVERYONE';
   modules: Module[];
-  colour: string;
   departments: DepartmentPlan[];
   fields: FieldPlan[];
 }
@@ -219,7 +218,6 @@ const allFields = [
 ];
 const one = (
   name: Name,
-  colour: string,
   department: DepartmentPlan,
   fields: FieldPlan[] = [],
   modules: Module[] = ['tests'],
@@ -228,7 +226,6 @@ const one = (
   size: 'CLINIC',
   patients: 'EVERYONE',
   modules,
-  colour,
   departments: [department],
   fields: [...adultFields, ...fields],
 });
@@ -240,25 +237,23 @@ export const profiles: Record<string, Profile> = {
     size: 'CLINIC',
     patients: 'CHILDREN',
     modules: ['vaccines', 'growth', 'games'],
-    colour: 'teal',
     departments: [children],
     fields: [],
   },
-  general: one(['عيادة باطنة أو أسرة', 'General or family clinic'], 'blue', general),
-  dental: one(['عيادة أسنان', 'Dental clinic'], 'blue', dental, dentalFields, []),
-  skin: one(['عيادة جلدية', 'Skin clinic'], 'plum', skin, skinFields),
-  eyes: one(['عيادة عيون', 'Eye clinic'], 'blue', eyes, eyeFields, ['surgery']),
-  women: one(['عيادة نساء وتوليد', 'Women’s clinic'], 'violet', women, womenFields),
-  heart: one(['عيادة قلب', 'Heart clinic'], 'plum', heart, heartFields),
-  bones: one(['عيادة عظام', 'Bone clinic'], 'slate', bones, boneFields),
-  physio: one(['مركز علاج طبيعي', 'Physiotherapy centre'], 'forest', physio, [], []),
-  mind: one(['عيادة نفسية', 'Mental health clinic'], 'violet', mind, [], []),
+  general: one(['عيادة باطنة أو أسرة', 'General or family clinic'], general),
+  dental: one(['عيادة أسنان', 'Dental clinic'], dental, dentalFields, []),
+  skin: one(['عيادة جلدية', 'Skin clinic'], skin, skinFields),
+  eyes: one(['عيادة عيون', 'Eye clinic'], eyes, eyeFields, ['surgery']),
+  women: one(['عيادة نساء وتوليد', 'Women’s clinic'], women, womenFields),
+  heart: one(['عيادة قلب', 'Heart clinic'], heart, heartFields),
+  bones: one(['عيادة عظام', 'Bone clinic'], bones, boneFields),
+  physio: one(['مركز علاج طبيعي', 'Physiotherapy centre'], physio, [], []),
+  mind: one(['عيادة نفسية', 'Mental health clinic'], mind, [], []),
   centre: {
     name: ['مركز متعدد التخصصات', 'Centre with many specialities'],
     size: 'CENTRE',
     patients: 'EVERYONE',
     modules: ['vaccines', 'growth', 'games', 'tests', 'bills'],
-    colour: 'blue',
     departments: [...allClinics, { name: ['المعمل', 'Laboratory'], kind: 'LAB' }],
     fields: allFields,
   },
@@ -267,7 +262,6 @@ export const profiles: Record<string, Profile> = {
     size: 'HOSPITAL',
     patients: 'EVERYONE',
     modules: ['vaccines', 'growth', 'games', 'beds', 'surgery', 'emergency', 'tests', 'bills'],
-    colour: 'blue',
     departments: [
       ...allClinics,
       { name: ['قسم الباطنة الداخلي', 'Medical ward'], kind: 'WARD' },

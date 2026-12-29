@@ -276,7 +276,6 @@ export async function fillHospital(
     size: profile.size,
     patients: profile.patients,
     modules: profile.modules.join(','),
-    colour: profile.colour,
   };
   for (const [key, value] of Object.entries(settings))
     await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
