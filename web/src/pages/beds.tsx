@@ -17,7 +17,7 @@ import { dangerTone } from './signs.tsx';
 import { type StayLine, StaySteps } from './stay-steps.tsx';
 
 export const bedStates = ['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED'] as const;
-interface InBed {
+export interface InBed {
   startsAt: string;
   endsAt: string;
   admission: { id: number; priority: number; patient: PatientLine; doctor: Person };

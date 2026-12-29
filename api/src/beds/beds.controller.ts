@@ -102,6 +102,12 @@ export class BedsController {
     return this.beds.admit(me, id, input);
   }
 
+  @Can('admit', 'The free beds that suit a patient now, those of their own ward first')
+  @Get('admissions/:id/beds')
+  choices(@Id() id: number) {
+    return this.beds.choices(id);
+  }
+
   @Can('admit', 'Moves a patient to another bed')
   @Post('admissions/:id/move')
   @HttpCode(204)

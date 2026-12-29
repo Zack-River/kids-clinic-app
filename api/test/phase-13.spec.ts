@@ -222,6 +222,37 @@ describe('phase 13: beds', () => {
     expect((await give({ dueAt: next, state: 'REFUSED' })).body.fields).toEqual({ note: 'needed' });
   });
 
+  it('P13-14 the beds offered to a patient are exactly those that a move accepts', async () => {
+    const [from, dirty] = await room(2);
+    const [women] = await room(1, { guests: 'FEMALE' });
+    const [kept, open] = await room(2);
+    const him = await inBed(from);
+    expect((await nurse.put(`/beds/${dirty}/state`, { state: 'CLEANING' })).status).toBe(204);
+    expect((await act(desk, (await ask()).id, 'reserve', { bedId: kept })).status).toBe(204);
+
+    const offered = async () => (await nurse.get(`/admissions/${him.id}/beds`)).body;
+    const { beds, version: seen } = await offered();
+    const ids = beds.map(({ id }: { id: number }) => id);
+    expect(ids).toContain(open);
+    for (const bedId of [from, dirty, women, kept]) expect(ids).not.toContain(bedId);
+    for (const [bedId, code] of [
+      [dirty, 'bed_not_ready'],
+      [women, 'wrong_guests'],
+      [kept, 'bed_taken'],
+    ])
+      expect((await act(nurse, him.id, 'move', { bedId })).body.code).toBe(code);
+
+    expect((await nurse.post(`/admissions/${him.id}/move`, { bedId: open, version: seen })).status).toBe(204);
+    // A second screen that still shows the old bed is refused.
+    const late = await nurse.post(`/admissions/${him.id}/move`, { bedId: from, version: seen });
+    expect(late.body.code).toBe('changed_by_someone_else');
+    // Now a woman no longer fits beside him.
+    const her = await ask('FEMALE');
+    const forHer = (await nurse.get(`/admissions/${her.id}/beds`)).body.beds.map(({ id }: { id: number }) => id);
+    expect(forHer).toContain(women);
+    expect(forHer).not.toContain(kept);
+  });
+
   it('P13-13 a bed is marked for risk, late signs and a late medicine, and the mark goes when the work is done', async () => {
     const [well, ill, slow] = await room(3);
     const stays = [await inBed(well), await inBed(ill), await inBed(slow)];

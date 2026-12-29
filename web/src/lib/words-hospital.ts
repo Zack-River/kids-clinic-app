@@ -247,6 +247,7 @@ export const hospital = {
   'bed.no-fit': ['لا يوجد سرير مناسب', 'No bed fits'],
   'bed.other-ward': ['قسم آخر', 'Another ward'],
   'bed.other-kind': ['نوع آخر', 'Another kind of room'],
+  'bed.since': ['منذ {day}', 'Since {day}'],
   'bed.until': ['حتى {day}', 'Until {day}'],
   'bed.next': ['محجوز من {day}', 'Reserved from {day}'],
   'bed.ready': ['السرير جاهز', 'Bed is ready'],
@@ -268,6 +269,11 @@ export const hospital = {
   'alarm.count': ['مرضى يحتاجون أحدًا: {count}', 'Patients who need someone: {count}'],
   'bed.reserve': ['حجز سرير', 'Reserve a bed'],
   'bed.admit': ['دخول', 'Admit'],
+  'bed.move-short': ['نقل', 'Move'],
+  'bed.move-name': ['نقل {name}', 'Move {name}'],
+  'bed.move-note': ['ينتظر السرير القديم التنظيف بعد النقل.', 'The old bed waits for cleaning after the move.'],
+  'bed.to': ['إلى', 'To'],
+  'bed.drop': ['ضع المريض على سرير واضح، أو في غرفة أخرى.', 'Drop the patient on a clear bed, or in another room.'],
   'bed.move': ['نقل إلى سرير آخر', 'Move to another bed'],
   'bed.cancel': ['إلغاء الطلب', 'Cancel the request'],
   'bed.kept': ['يدخل المريض إلى السرير المحجوز له.', 'The patient goes to the bed that is reserved.'],
@@ -590,6 +596,11 @@ export const hospital = {
   'error.part_in_use': [
     'لا يمكن إيقاف هذا الجزء وفيه حالات مفتوحة.',
     'This part cannot be turned off while it has open cases.',
+  ],
+  'error.wrong_guests': ['هذه الغرفة لا تناسب جنس المريض.', 'This room is for the other sex.'],
+  'error.less_care': [
+    'هذه الغرفة لا توفر الرعاية التي يحتاجها المريض.',
+    'This room gives less care than the patient needs.',
   ],
   'error.same_bed': ['المريض في هذا السرير بالفعل.', 'The patient is in this bed already.'],
   'error.has_open_surgery': [

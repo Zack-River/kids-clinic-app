@@ -202,6 +202,114 @@ test.describe('a patient through the hospital', () => {
     await expect(place(nurse).locator('.alarm')).toHaveCount(0);
   });
 
+  test('P16-12 a patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident', async () => {
+    type Bed = { id: number; label: string; now: { startsAt: string; admission: { id: number } } | null };
+    type Room = { id: number; name: string; beds: Bed[] };
+    const wards = async (): Promise<Room[]> =>
+      (await (await nurse.request.get('/api/beds')).json()).flatMap((one: { rooms: Room[] }) => one.rooms);
+    const offered = async (
+      admission: number,
+    ): Promise<{ id: number; label: string; room: { id: number; name: string } }[]> =>
+      (await (await nurse.request.get(`/api/admissions/${admission}/beds`)).json()).beds;
+    const where = async (admission: number) => {
+      const room = (await wards()).find(({ beds }) => beds.some(({ now }) => now?.admission.id === admission))!;
+      return room.beds.find(({ now }) => now?.admission.id === admission)!;
+    };
+    // Someone with a bed that suits them in the same room, and another one elsewhere.
+    let found: { room: Room; bed: Bed; near: string; far: string } | undefined;
+    for (const room of await wards())
+      for (const bed of room.beds) {
+        if (found || !bed.now) continue;
+        const beds = await offered(bed.now.admission.id);
+        const [near, far] = [beds.find((one) => one.room.id === room.id), beds.find((one) => one.room.id !== room.id)];
+        if (near && far) found = { room, bed, near: near.label, far: far.room.name };
+      }
+    const { room, bed, near, far } = found!;
+    const admission = bed.now!.admission.id;
+    const one = (label: string) =>
+      nurse.locator('.beds li').filter({ has: nurse.getByText(`Bed ${label}`, { exact: true }) });
+    const middle = async (place: Locator) => {
+      const { x, y, width, height } = (await place.boundingBox())!;
+      return { x: x + width / 2, y: y + height / 2 };
+    };
+    const address = `/beds/room/${room.id}`;
+    await ready(nurse, address);
+    await expect(one(bed.label).getByText(/^Since /)).toBeVisible();
+
+    // Put back with Escape, and dropped on nothing: nobody moves, and the patient's page stays closed.
+    const from = await middle(one(bed.label).locator('.drawn'));
+    for (const putBack of [true, false]) {
+      await nurse.mouse.move(from.x, from.y);
+      await nurse.mouse.down();
+      await nurse.mouse.move(from.x + 30, from.y + 10, { steps: 3 });
+      await expect(nurse.locator('.tray')).toBeVisible();
+      await expect(one(near)).toHaveClass(/fits/);
+      if (putBack) await nurse.keyboard.press('Escape');
+      await nurse.mouse.up();
+      await expect(nurse.locator('.tray')).toHaveCount(0);
+      await expect(box(nurse)).toHaveCount(0);
+      await expect(nurse).toHaveURL(new RegExp(`${address}$`));
+    }
+
+    // On a phone the tray covers the free beds of this room, so the room is in the tray itself.
+    const wide = nurse.viewportSize()!;
+    await nurse.setViewportSize({ width: 390, height: 800 });
+    const narrow = await middle(one(bed.label).locator('.drawn'));
+    await nurse.mouse.move(narrow.x, narrow.y);
+    await nurse.mouse.down();
+    await nurse.mouse.move(narrow.x + 20, narrow.y + 10, { steps: 3 });
+    await expect(nurse.locator('.tray .here')).toHaveText(room.name);
+    await expect(nurse.locator('.tray .here')).toBeVisible();
+    await nurse.keyboard.press('Escape');
+    await nurse.mouse.up();
+    await nurse.setViewportSize(wide);
+
+    // To a bed in the same room with the mouse.
+    const to = await middle(one(near).locator('.drawn'));
+    await nurse.mouse.move(from.x, from.y);
+    await nurse.mouse.down();
+    await nurse.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(one(near)).toHaveClass(/over/);
+    await nurse.mouse.up();
+    await expect(box(nurse).getByLabel('To').locator('option:checked')).toContainText(`Bed ${near}`);
+    expect((await where(admission)).label).toBe(bed.label);
+    await press(box(nurse), 'Move');
+    await expect(box(nurse)).toHaveCount(0);
+    await expect(one(near).locator('.bed.occupied')).toBeVisible();
+    await expect(one(bed.label).getByText('Cleaning', { exact: true })).toBeVisible();
+
+    // To a home in the tray with a finger, after it has rested on the bed.
+    const touch = await nurse.context().newCDPSession(nurse);
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    const start = await middle(one(near).locator('.drawn'));
+    await finger('touchStart', start);
+    await expect(nurse.locator('.tray')).toBeVisible();
+    const home = nurse.locator('.tray li').filter({ has: nurse.getByText(far, { exact: true }) });
+    const there = await middle(home);
+    await finger('touchMove', { x: (start.x + there.x) / 2, y: (start.y + there.y) / 2 });
+    await finger('touchMove', there);
+    await expect(home).toHaveClass(/over/);
+    await finger('touchEnd');
+    await expect(box(nurse).getByLabel('To').locator('option:checked')).toContainText(`Room ${far}`);
+    await press(box(nurse), 'Move');
+    await expect(box(nurse)).toHaveCount(0);
+    await expect(one(near).getByText('Cleaning', { exact: true })).toBeVisible();
+
+    // Back with the button alone, from the keyboard, once the first bed is clean.
+    expect((await nurse.request.put(`/api/beds/${bed.id}/state`, { data: { state: 'READY' } })).status()).toBe(204);
+    const now = await where(admission);
+    const last = (await wards()).find(({ beds }) => beds.some(({ id }) => id === now.id))!;
+    await ready(nurse, `/beds/room/${last.id}`);
+    await one(now.label)
+      .getByRole('button', { name: /^Move / })
+      .press('Enter');
+    await box(nurse).getByLabel('To').selectOption(String(bed.id));
+    await box(nurse).getByRole('button', { name: 'Move', exact: true }).press('Enter');
+    await expect(box(nurse)).toHaveCount(0);
+    expect((await where(admission)).id).toBe(bed.id);
+  });
+
   test('P16-06 a surgery gets a time, and nobody passes the theatre door before the checklist is complete', async () => {
     const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     const busy = await (await owner.request.get('/api/surgeries?status=IN_THEATRE')).json();

@@ -61,6 +61,18 @@ const shown = {
 
 export const yearsOld = (birthDate: Date, at = new Date()) => (at.getTime() - birthDate.getTime()) / (365.25 * day);
 
+const leavesAt = ({ expectedTo }: Pick<Admission, 'expectedTo'>, now: Date) =>
+  new Date(Math.max(expectedTo.getTime(), now.getTime() + hour));
+/** The stays that hold a bed in this time. Someone who should have left but is still there keeps it. */
+const clashing = (startsAt: Date, endsAt: Date) =>
+  ({
+    startsAt: { lt: endsAt },
+    OR: [
+      { status: 'RESERVED', endsAt: { gt: startsAt } },
+      { status: 'OCCUPIED', OR: [{ endsAt: { gt: startsAt } }, ...(startsAt <= new Date() ? [{}] : [])] },
+    ],
+  }) satisfies Prisma.BedStayWhereInput;
+
 /** Who waits for a bed, who lies in which one, and where the next should go. */
 @Injectable()
 export class BedsService {
@@ -369,6 +381,44 @@ export class BedsService {
     });
   }
 
+  /** Where one patient may lie now, by the same rules that a move is checked with. */
+  async choices(id: number) {
+    const now = new Date();
+    const admission = await this.database.admission.findUnique({
+      where: { id },
+      include: { patient: { select: { sex: true, birthDate: true } } },
+    });
+    if (!admission) throw notFound();
+    if (admission.status !== 'WAITING' && admission.status !== 'ADMITTED') throw new Problem('wrong_step', 409);
+    const [beds, occupied] = await Promise.all([
+      this.database.bed.findMany({
+        where: {
+          state: 'READY',
+          room: { isActive: true },
+          stays: { none: { admissionId: { not: id }, ...clashing(now, leavesAt(admission, now)) } },
+          NOT: { stays: { some: { admissionId: id, status: 'OCCUPIED' } } },
+        },
+        include: { room: { include: { department: { select: { id: true, nameAr: true, nameEn: true } } } } },
+        orderBy: [{ roomId: 'asc' }, { id: 'asc' }],
+      }),
+      this.presentIn(this.database, undefined, id),
+    ]);
+    const { roomKind, departmentId, patient, version } = admission;
+    const need = { roomKind, sex: patient.sex, ageYears: yearsOld(patient.birthDate) };
+    const isAway = (bed: (typeof beds)[number]) => Number(bed.room.departmentId !== departmentId);
+    return {
+      version,
+      beds: beds
+        .filter(({ roomId, room }) => !whyNot(need, { ...room, present: occupied.get(roomId) ?? [] }))
+        .toSorted((one, two) => isAway(one) - isAway(two))
+        .map(({ id: bedId, label, room }) => ({
+          id: bedId,
+          label,
+          room: { id: room.id, name: room.name, department: room.department },
+        })),
+    };
+  }
+
   /** How full each ward will be in the next two weeks. */
   async outlook() {
     const now = Date.now();
@@ -423,7 +473,7 @@ export class BedsService {
   private async occupy(tx: Tx, actor: StaffActor, admission: Admission, bedId: number, now: Date): Promise<void> {
     const { state, nightPrice } = await this.fit(tx, admission, bedId);
     if (state !== 'READY') throw new Problem('bed_not_ready', 409);
-    const endsAt = new Date(Math.max(admission.expectedTo.getTime(), now.getTime() + hour));
+    const endsAt = leavesAt(admission, now);
     await this.refuseOverlap(tx, bedId, now, endsAt, admission.id);
     await tx.bedStay.create({
       data: {
@@ -493,18 +543,9 @@ export class BedsService {
     return rooms;
   }
 
-  /** Someone who should have left but is still there keeps the bed. */
   private async refuseOverlap(tx: Tx, bedId: number, startsAt: Date, endsAt: Date, except: number): Promise<void> {
     const clash = await tx.bedStay.findFirst({
-      where: {
-        bedId,
-        admissionId: { not: except },
-        startsAt: { lt: endsAt },
-        OR: [
-          { status: 'RESERVED', endsAt: { gt: startsAt } },
-          { status: 'OCCUPIED', OR: [{ endsAt: { gt: startsAt } }, ...(startsAt <= new Date() ? [{}] : [])] },
-        ],
-      },
+      where: { bedId, admissionId: { not: except }, ...clashing(startsAt, endsAt) },
       select: { status: true, startsAt: true, endsAt: true },
     });
     if (clash) throw new Problem('bed_taken', 409, undefined, { ...clash });

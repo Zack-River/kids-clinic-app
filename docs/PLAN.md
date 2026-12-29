@@ -256,6 +256,7 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P13-11 Reception sees the place and the dates of a stay, and nothing medical
 - P13-12 A bed under repair, broken or removed takes nobody, and a reserved one is not counted as free
 - P13-13 A bed is marked when its patient is at risk or has late signs or a late medicine, and only for those who give care
+- P13-14 The beds offered to a patient are exactly those that a move accepts
 
 ## Phase 14: surgery
 
@@ -293,3 +294,4 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-09 A hospital of a thousand beds stays quick
 - P16-10 The map shows rooms, a room shows its beds in the colour of their state, and a bed opens its patient
 - P16-11 A patient who gets worse is marked on the room and the bed, and reception sees no mark
+- P16-12 A patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident
