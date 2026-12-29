@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { search, useRead, useSend } from '../lib/api.ts';
+import { search, useRead, useReport, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
 import type { ChildLine } from '../lib/types.ts';
 import { Badge, Card, Loaded, Page, Table, Tabs } from '../ui/basics.tsx';
-import { DayBars } from '../ui/chart.tsx';
+import { Bars } from '../ui/chart.tsx';
 import { DialogButton, Field, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
-import { Numbers } from './dashboard.tsx';
+import { Numbers } from '../ui/numbers.tsx';
+import { useRange } from '../ui/range.tsx';
 
 export function MoneyPage() {
   const { t } = useText();
@@ -60,7 +61,11 @@ function Balances() {
             empty={t('visits.none')}
             columns={[
               { title: t('time'), show: (row) => time(row.startsAt) },
-              { title: t('child'), show: (row) => <Link to={`/visits/${row.id}`}>{row.child.fullName}</Link> },
+              {
+                title: t('child'),
+                phone: 'head',
+                show: (row) => <Link to={`/visits/${row.id}`}>{row.child.fullName}</Link>,
+              },
               { title: t('fee'), show: (row) => number(row.fee), isNumber: true },
               { title: t('money.paid'), show: (row) => number(row.paid), isNumber: true },
               {
@@ -76,34 +81,6 @@ function Balances() {
   );
 }
 
-function useRange() {
-  const { t, today } = useText();
-  const [range, setRange] = useState(() => ({ from: `${today().slice(0, 8)}01`, to: today() }));
-  const picker = (
-    <div className="filters">
-      <label>
-        {t('from')}
-        <input
-          type="date"
-          value={range.from}
-          max={range.to}
-          onChange={(event) => event.target.value && setRange({ ...range, from: event.target.value })}
-        />
-      </label>
-      <label>
-        {t('to')}
-        <input
-          type="date"
-          value={range.to}
-          min={range.from}
-          onChange={(event) => event.target.value && setRange({ ...range, to: event.target.value })}
-        />
-      </label>
-    </div>
-  );
-  return { query: search(range), picker };
-}
-
 interface MoneyReport {
   total: Record<'taken' | 'refunded' | 'income' | 'expenses' | 'net', number>;
   byMethod: Record<string, number>;
@@ -112,8 +89,8 @@ interface MoneyReport {
 
 function Report() {
   const { t, code, day, number } = useText();
-  const { query, picker } = useRange();
-  const report = useRead<MoneyReport>(`/reports/money${query}`);
+  const { query, picker } = useRange('month');
+  const report = useReport<MoneyReport>(`/reports/money${query}`);
   return (
     <Card
       title={t('report')}
@@ -140,10 +117,10 @@ function Report() {
                 .map(([method, sum]) => `${code('method', method)}: ${number(sum)}`)
                 .join(' · ')}
             </p>
-            <DayBars
+            <Bars
               title={t('money.by-day')}
               colour="sun"
-              days={days.map((one) => ({ day: one.day, value: Math.max(0, one.taken - one.refunded) }))}
+              bars={days.map((one) => ({ name: day(one.day), value: Math.max(0, one.taken - one.refunded) }))}
             />
             <Table
               label={t('report')}
@@ -155,7 +132,8 @@ function Report() {
                 { title: t('date'), show: (row) => day(row.day) },
                 ...(['taken', 'refunded', 'income', 'expenses', 'net'] as const).map((key) => ({
                   title: t(`money.${key}`),
-                  show: (row: MoneyReport['days'][number]) => <bdi dir="ltr">{number(row[key])}</bdi>,
+                  show: (row: MoneyReport['days'][number]) =>
+                    row[key] ? <bdi dir="ltr">{number(row[key])}</bdi> : '–',
                   isNumber: true,
                 })),
               ]}
@@ -181,10 +159,10 @@ interface Entry {
 
 function Ledger() {
   const { t, code, day, number, today } = useText();
-  const { query, picker } = useRange();
+  const { query, picker } = useRange('month');
   const options = useOptions();
   const send = useSend();
-  const entries = useRead<Entry[]>(`/ledger${query}`);
+  const entries = useReport<Entry[]>(`/ledger${query}`);
   return (
     <Card
       title={t('ledger')}
@@ -220,8 +198,8 @@ function Ledger() {
             columns={[
               { title: t('date'), show: (row) => day(row.entryDate) },
               { title: t('entry.type'), show: (row) => code('entry', row.type) },
-              { title: t('title'), show: (row) => row.title },
-              { title: t('amount'), show: (row) => number(row.amount), isNumber: true },
+              { title: t('title'), phone: 'head', show: (row) => row.title },
+              { title: t('amount'), show: (row) => number(row.amount), isNumber: true, phone: 'corner' },
               {
                 title: t('state'),
                 show: (row) =>

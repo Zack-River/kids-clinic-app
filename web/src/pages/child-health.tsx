@@ -94,6 +94,7 @@ function AllergyTable({ rows }: { rows: Allergy[] }) {
         { title: t('allergy.severity'), show: (one) => code('severity', one.severity) },
         {
           title: t('state'),
+          phone: 'corner',
           show: (one) =>
             one.endedAt ? (
               <Badge>

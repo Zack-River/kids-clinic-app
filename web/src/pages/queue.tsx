@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { useRead } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
+import type { Clinic } from '../lib/types.ts';
 import { Page } from '../ui/basics.tsx';
 import { Giraffe } from '../ui/giraffe.tsx';
 
@@ -39,6 +42,8 @@ export function useLiveVisits(): void {
 export function QueuePage() {
   const { t } = useText();
   const board = useBoard();
+  const { data: clinic } = useRead<Clinic>('/clinic', 60_000);
+  const { data: invite } = useRead<{ link: string; picture: string }>('/queue/invite');
   return (
     <main className="board">
       <Page title={t('queue')}>
@@ -67,6 +72,14 @@ export function QueuePage() {
             ))}
           </ol>
         </section>
+        {clinic?.notice && <p className="announce">{clinic.notice}</p>}
+        <p className="invite">
+          {invite && <img src={invite.picture} alt={t('play.scan')} width="132" height="132" />}
+          <span>
+            <strong>{t('play.invite')}</strong>
+            <Link to="/play">{t('play.open')}</Link>
+          </span>
+        </p>
       </Page>
       <Giraffe />
     </main>

@@ -226,6 +226,109 @@ describe('phase 6: money and reports', () => {
     expect(after.days).toHaveLength(30);
   });
 
+  it('P6-11 compares a period with the same number of days before it', async () => {
+    const zone = clinic.config.timezone;
+    const put = async (day: string, amount: number) => {
+      const id = await visit(amount);
+      const startsAt = momentAt(day, 700, zone);
+      const endsAt = new Date(startsAt.getTime() + 900_000);
+      await clinic.database.visit.update({
+        where: { id },
+        data: { status: 'COMPLETED', startsAt, endsAt, checkedInAt: startsAt, calledAt: endsAt, completedAt: endsAt },
+      });
+      await clinic.database.payment.create({
+        data: { visitId: id, amount, method: 'CASH', requestKey: randomUUID(), takenById: 1, paidAt: startsAt },
+      });
+    };
+    await put('2025-02-01', 100);
+    await put('2025-02-03', 80);
+    await put('2025-02-04', 40);
+    const { before, ...now } = (await owner.get('/reports/dashboard?from=2025-02-03&to=2025-02-04')).body;
+    expect(now).toMatchObject({ seen: 2, income: 120, averageWait: 15 });
+    expect(before).toEqual({
+      from: '2025-02-01',
+      to: '2025-02-02',
+      seen: 1,
+      missed: 0,
+      cancelled: 0,
+      missedRate: 0,
+      averageWait: 15,
+      income: 100,
+    });
+
+    const report = (await owner.get('/reports/doctors?from=2025-02-01&to=2025-02-04')).body;
+    expect(report.doctors.find(({ id }: { id: number }) => id === make.doctorId)).toMatchObject({
+      seen: 3,
+      missed: 0,
+      income: 220,
+      averageWait: 15,
+      averageVisit: 0,
+    });
+    // 700 minutes after midnight is 11:40. The three days were a Saturday, a Monday and a Tuesday.
+    expect(report.hours[11]).toBe(3);
+    expect(report.weekdays).toEqual([0, 1, 1, 0, 0, 0, 1]);
+  });
+
+  it('P6-12 lists what is still owed, and nothing that is paid or did not happen', async () => {
+    const startsAt = momentAt('2025-01-15', 700, clinic.config.timezone);
+    const put = async (fee: number, paid: number, status: 'COMPLETED' | 'CANCELLED' = 'COMPLETED') => {
+      const id = await visit(fee);
+      if (paid) await pay(id, paid);
+      await clinic.database.visit.update({
+        where: { id },
+        data: {
+          status,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 900_000),
+          completedAt: status === 'COMPLETED' ? startsAt : null,
+          cancelledAt: status === 'CANCELLED' ? startsAt : null,
+          cancelReason: status === 'CANCELLED' ? 'Test' : null,
+        },
+      });
+      return id;
+    };
+    const [part, none] = [await put(300, 120.5), await put(200, 0)];
+    await put(150, 150);
+    await put(90, 0, 'CANCELLED');
+    const report = (await owner.get('/reports/owed?from=2025-01-15&to=2025-01-15')).body;
+    expect(report).toMatchObject({ count: 2, total: 379.5 });
+    expect(report.visits.map(({ id, paid, left }: Record<string, number>) => ({ id, paid, left }))).toEqual([
+      { id: part, paid: 120.5, left: 179.5 },
+      { id: none, paid: 0, left: 200 },
+    ]);
+    expect(report.visits[0].guardian.phone).toMatch(/^\+/);
+  });
+
+  it('P6-13 shows what each member of staff did', async () => {
+    const mine = async () => {
+      const { id } = (await desk.get('/auth/me')).body;
+      return (await owner.get('/reports/team')).body.staff.find((one: { id: number }) => one.id === id);
+    };
+    const before = await mine();
+    const paid = (await pay(await visit(100), 100)).body.id;
+    expect((await refund(paid)).status).toBe(201);
+    const after = await mine();
+    expect(after.taken - before.taken).toBeCloseTo(100, 2);
+    expect(after.refunded - before.refunded).toBeCloseTo(100, 2);
+    expect(after.refunds - before.refunds).toBe(1);
+    expect(after.actions).toBeGreaterThan(before.actions);
+    expect(after.lastActionAt).not.toBeNull();
+  });
+
+  it('P6-14 lets the owner decide whether reception gives money back', async () => {
+    const manager = await clinic.as('MANAGER');
+    const paid = (await pay(await visit(100), 100)).body.id;
+    expect((await manager.patch('/clinic/settings', { desk_refunds: false })).body.code).toBe('owner_only');
+    expect((await owner.patch('/clinic/settings', { desk_refunds: false })).status).toBe(200);
+    try {
+      expect((await refund(paid)).body.code).toBe('refunds_closed');
+      const body = { note: 'Changed their mind', requestKey: randomUUID() };
+      expect((await manager.post(`/payments/${paid}/refund`, body)).status).toBe(201);
+    } finally {
+      expect((await owner.patch('/clinic/settings', { desk_refunds: true })).status).toBe(200);
+    }
+  });
+
   it('P6-10 cancels a paid visit only after its refund', async () => {
     const id = await visit(300);
     const payment = (await pay(id, 100)).body.id;

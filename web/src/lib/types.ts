@@ -42,6 +42,8 @@ export interface Clinic {
   phone: string;
   printFooter: string;
   bookingDays: number;
+  bookingOpen: boolean;
+  notice: string;
   timezone: string;
 }
 export interface Person {

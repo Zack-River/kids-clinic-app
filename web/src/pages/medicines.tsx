@@ -108,6 +108,7 @@ function List() {
               { title: t('form'), show: (row) => code('form', row.form) },
               {
                 title: t('ingredient'),
+                phone: 'whole',
                 show: (row) =>
                   row.ingredients.map(({ ingredient, strengthMg }) => (
                     <span key={ingredient.id}>
@@ -120,6 +121,7 @@ function List() {
               },
               {
                 title: t('state'),
+                phone: 'corner',
                 show: (row) => (
                   <Button
                     look="quiet"
@@ -211,7 +213,7 @@ function Rules() {
                 ),
               },
               { title: t('rule.day'), show: (row) => number(Number(row.maxMgDay)), isNumber: true },
-              { title: t('source'), show: (row) => <bdi className="muted">{row.source}</bdi> },
+              { title: t('source'), phone: 'whole', show: (row) => <bdi className="muted">{row.source}</bdi> },
               {
                 title: t('approved'),
                 show: (row) =>

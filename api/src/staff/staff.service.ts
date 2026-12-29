@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
+import { SessionService } from '../auth/session.service.js';
 import type { StaffActor } from '../auth/actor.js';
 import { forbidden, notFound, Problem } from '../common/problem.js';
 import { hashPassword } from '../common/secret.js';
@@ -27,6 +28,7 @@ export class StaffService {
   constructor(
     private readonly database: DatabaseService,
     private readonly audit: AuditService,
+    private readonly sessions: SessionService,
   ) {}
 
   list() {
@@ -80,6 +82,16 @@ export class StaffService {
       await this.audit.record(tx, actor, { action: 'sign_in_reset', type: 'User', id });
     });
     return { password };
+  }
+
+  /** For a lost phone or a shared computer. The account itself stays open. */
+  async signOut(actor: StaffActor, id: number): Promise<void> {
+    if (id === actor.id) throw new Problem('not_yourself');
+    await this.database.write(async (tx) => {
+      await this.find(tx, actor, id);
+      await this.audit.record(tx, actor, { action: 'signed_out', type: 'User', id });
+    });
+    await this.sessions.closeAll('staff', id);
   }
 
   private async find(tx: Tx, actor: StaffActor, id: number): Promise<User> {

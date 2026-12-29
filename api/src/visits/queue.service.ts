@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Redis } from 'ioredis';
+import QRCode from 'qrcode';
 import { debounceTime, from, interval, map, merge, type Observable, share, startWith, Subject, switchMap } from 'rxjs';
 import { localDay } from '../common/clock.js';
 import { AppConfig } from '../config.js';
@@ -59,6 +60,12 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       now: visits.filter(({ status }) => status === 'WITH_DOCTOR').map(row),
       waiting: visits.filter(({ status }) => status === 'CHECKED_IN').map(row),
     };
+  }
+
+  /** For the screen on the wall: a family scans it and plays on their own phone. */
+  async invite() {
+    const link = `${this.config.publicUrl}/play`;
+    return { link, picture: await QRCode.toDataURL(link, { margin: 1 }) };
   }
 
   /** The board now, each time it changes, and a sign of life that keeps the line open. */

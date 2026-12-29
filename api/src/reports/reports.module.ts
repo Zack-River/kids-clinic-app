@@ -17,6 +17,24 @@ export class ReportsController {
     return this.reports.dashboard(range);
   }
 
+  @Can('report.read', 'Visits, income and time of each doctor, and the busy hours')
+  @Get('reports/doctors')
+  doctors(@Filters(Range) range: Range) {
+    return this.reports.doctors(range);
+  }
+
+  @Can('report.read', 'Finished visits that are not paid in full')
+  @Get('reports/owed')
+  owed(@Filters(Range) range: Range) {
+    return this.reports.owed(range);
+  }
+
+  @Can('report.read', 'What each member of staff did')
+  @Get('reports/team')
+  team(@Filters(Range) range: Range) {
+    return this.reports.team(range);
+  }
+
   @Can('report.read', 'Money by day and in total')
   @Get('reports/money')
   money(@Filters(Range) range: Range) {

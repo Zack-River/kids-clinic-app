@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { open, password, ready, stateOf } from './clinic.ts';
+import { expect, type Page } from '@playwright/test';
+import { open, password, ready, stateOf, test } from './clinic.ts';
 
 async function signIn(page: Page, username: string): Promise<void> {
   await page.getByLabel('Username').fill(username);

@@ -27,10 +27,12 @@ export function TodayPage() {
     { title: t('time'), show: (visit) => (visit.isWalkIn ? t('walk-in.short') : time(visit.startsAt)) },
     {
       title: t('turn'),
+      phone: 'corner',
       show: (visit) => (visit.queueNumber ? <span className="turn">{visit.queueNumber}</span> : '–'),
     },
     {
       title: t('child'),
+      phone: 'head',
       show: (visit) => (
         <PersonLine name={visit.child.fullName} id={visit.child.id} note={age(visit.child.birthDate)}>
           <Link to={`/visits/${visit.id}`}>
@@ -68,10 +70,11 @@ export function TodayPage() {
               { title: t('date'), show: (visit) => `${show(visit.startsAt)} ${time(visit.startsAt)}` },
               {
                 title: t('child'),
+                phone: 'head',
                 show: (visit) => <Link to={`/children/${visit.child.id}`}>{visit.child.fullName}</Link>,
               },
               { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
-              { title: t('note'), show: (visit) => visit.note ?? '–' },
+              { title: t('note'), phone: 'whole', show: (visit) => visit.note ?? '–' },
               { title: t('actions'), show: (visit) => <VisitSteps visit={visit} /> },
             ]}
           />

@@ -494,3 +494,4 @@ Tested on every run in P0-09, and with 100,000 children in P9-05.
 | A doctor's month of prescriptions | `prescriptions_doctor_id_created_at_idx` |
 | Messages to send now | `messages_status_send_at_idx` |
 | The history of one file | `audit_logs_subject_type_subject_id_idx` |
+| What the staff did this month | `audit_logs_created_at_idx` |

@@ -54,9 +54,14 @@ export function MessagesPage() {
                 empty={t('none')}
                 columns={[
                   { title: t('messages.when'), show: (row) => `${day(row.sendAt)} ${time(row.sendAt)}` },
-                  { title: t('child'), show: (row) => <Link to={`/children/${row.childId}`}>{row.child}</Link> },
+                  {
+                    title: t('child'),
+                    phone: 'head',
+                    show: (row) => <Link to={`/children/${row.childId}`}>{row.child}</Link>,
+                  },
                   {
                     title: t('phone'),
+                    phone: 'whole',
                     show: (row) => (
                       <>
                         {row.guardian}{' '}
@@ -68,6 +73,7 @@ export function MessagesPage() {
                   },
                   {
                     title: t('messages.text'),
+                    phone: 'whole',
                     show: (row) => (
                       <span lang="ar" dir="rtl">
                         {row.text}
@@ -76,6 +82,7 @@ export function MessagesPage() {
                   },
                   {
                     title: t('state'),
+                    phone: 'corner',
                     show: (row) => (
                       <>
                         <Badge tone={tones[row.status]}>{code('message', row.status)}</Badge> {row.error}

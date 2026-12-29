@@ -40,4 +40,11 @@ export class StaffController {
   reset(@Id() id: number, @Me() me: StaffActor) {
     return this.staff.resetSignIn(me, id);
   }
+
+  @Can('staff.manage', 'Signs a staff member out on every device')
+  @Post(':id/sign-out')
+  @HttpCode(204)
+  signOut(@Id() id: number, @Me() me: StaffActor) {
+    return this.staff.signOut(me, id);
+  }
 }

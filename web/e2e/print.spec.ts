@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { open, ready } from './clinic.ts';
+import { expect } from '@playwright/test';
+import { open, ready, test } from './clinic.ts';
 
 const papers = {
   '/print/receipt/1': ['إيصال 1', 'ياسين أحمد محمود', '250'],

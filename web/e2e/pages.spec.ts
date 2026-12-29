@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
-import { open, pages, ready, type Who } from './clinic.ts';
+import { expect } from '@playwright/test';
+import { open, pages, ready, type Who, test } from './clinic.ts';
 
 for (const who of Object.keys(pages) as Who[]) {
   test(`P8-08 P8-09 P8-10 each page of ${who} fits, is accessible and has one heading`, async ({ browser }) => {

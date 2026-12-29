@@ -57,6 +57,7 @@ How each phase runs:
 - P1-13 A session ends after 30 idle minutes
 - P1-14 Clinic settings are saved and shown
 - P1-15 There is no way in without a password, and no feature is turned off
+- P1-16 The owner signs a person out on every device
 
 ## Phase 2: families
 
@@ -88,6 +89,7 @@ How each phase runs:
 - P3-10 The waiting time is measured
 - P3-11 Moving a visit keeps every booking rule
 - P3-12 Overlapping working hours are refused
+- P3-13 One step closes the clinic for every doctor
 
 ## Phase 4: medical notes and prescribing
 
@@ -134,6 +136,10 @@ How each phase runs:
 - P6-08 Doctors and nurses see no money
 - P6-09 The dashboard counts visits, missed visits, waiting and income
 - P6-10 A paid visit cannot be cancelled before its refund
+- P6-11 A period is compared with the same number of days before it, for the clinic and each doctor
+- P6-12 The list of debts holds every finished visit not paid in full, and no other
+- P6-13 The owner sees what each member of staff did, refunds included
+- P6-14 Only the owner decides whether reception gives money back
 
 ## Phase 7: reminders and parents
 
@@ -150,6 +156,7 @@ How each phase runs:
 - P7-11 An unknown phone gets the same answer as a known one
 - P7-12 The dummy data loads into an empty clinic, and replaces a full one only when told to
 - P7-13 A parent cannot use any staff endpoint
+- P7-14 No parent can ask for a visit while the clinic has booking closed
 
 ## Phase 8: screens
 
@@ -167,6 +174,9 @@ Each case runs in a real browser, on a desktop size and a phone size.
 - P8-10 Every page has one heading, and the browser tab carries its name
 - P8-11 Receipt, prescription and vaccine card print cleanly
 - P8-12 The guided tour runs and can be skipped
+- P8-13 Every page fits every size, from a small phone to a wide screen, in both languages
+- P8-14 A waiting family plays both games by touch or keyboard, and is told when their turn comes
+- P8-15 The owner compares periods, sees debts and staff, and closes booking or refunds
 
 ## Phase 9: production
 

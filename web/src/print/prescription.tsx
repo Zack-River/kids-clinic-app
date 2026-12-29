@@ -25,8 +25,8 @@ export function PrintPrescription() {
             <dl className="facts">
               <dt>{t('child')}</dt>
               <dd>
-                {child.fullName} · {age(child.birthDate)}{' '}
-                {row.weightKg && `· ${number(Number(row.weightKg))} ${t('kg')}`}
+                <bdi>{child.fullName}</bdi> · <bdi>{age(child.birthDate)}</bdi>{' '}
+                {row.weightKg && <bdi>{`· ${number(Number(row.weightKg))} ${t('kg')}`}</bdi>}
               </dd>
               <dt>{t('date')}</dt>
               <dd>{day(row.createdAt)}</dd>
@@ -38,8 +38,8 @@ export function PrintPrescription() {
                 <li key={item.id}>
                   <strong dir="auto">{item.medicineName}</strong>
                   <br />
-                  <bdi>{item.doseText}</bdi>، {t('times', { n: item.timesPerDay })}،{' '}
-                  {t('for-days', { n: item.durationDays })}
+                  <bdi>{item.doseText}</bdi> · <bdi>{t('times', { n: item.timesPerDay })}</bdi> ·{' '}
+                  <bdi>{t('for-days', { n: item.durationDays })}</bdi>
                   {item.instructions && (
                     <>
                       <br />

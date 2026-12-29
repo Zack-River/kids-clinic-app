@@ -1,5 +1,5 @@
-import { type ButtonHTMLAttributes, type ReactNode, useEffect } from 'react';
-import { Link, NavLink } from 'react-router';
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
 import type { ApiError } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import type { VisitStatus } from '../lib/types.ts';
@@ -143,7 +143,14 @@ export interface Column<T> {
   show: (row: T) => ReactNode;
   /** Lines numbers up. */
   isNumber?: boolean;
+  /** Its place on a phone, where a row is a card: the heading, the corner beside it, or a line of its own.
+   *  The first column is the heading unless another one is. Everything else stands two to a line. */
+  phone?: 'head' | 'corner' | 'whole';
 }
+
+/** Nothing to say about a row. A phone leaves these out. */
+const isBlank = (value: ReactNode) =>
+  value === null || value === undefined || typeof value === 'boolean' || value === '' || value === '–';
 
 /** A table that becomes a list of cards on a phone, so nothing scrolls sideways. */
 export function Table<T extends { id: number | string }>({
@@ -157,7 +164,15 @@ export function Table<T extends { id: number | string }>({
   empty: string;
   label: string;
 }) {
+  const { t } = useText();
   if (!rows.length) return <p className="muted pad">{empty}</p>;
+  const head = Math.max(
+    0,
+    columns.findIndex(({ phone }) => phone === 'head'),
+  );
+  const places = columns.map(({ title, phone }, index) =>
+    index === head ? 'head' : title === t('actions') ? 'actions' : (phone ?? 'pair'),
+  );
   return (
     <table aria-label={label}>
       <thead>
@@ -172,11 +187,15 @@ export function Table<T extends { id: number | string }>({
       <tbody>
         {rows.map((row) => (
           <tr key={row.id}>
-            {columns.map(({ title, show, isNumber }) => (
-              <td key={title} data-title={title} className={isNumber ? 'number' : undefined}>
-                {show(row)}
-              </td>
-            ))}
+            {columns.map(({ title, show, isNumber }, index) => {
+              const value = show(row);
+              const look = [places[index], isNumber && 'number', isBlank(value) && 'blank'].filter(Boolean).join(' ');
+              return (
+                <td key={title} data-title={title} className={look}>
+                  {value}
+                </td>
+              );
+            })}
           </tr>
         ))}
       </tbody>
@@ -184,13 +203,20 @@ export function Table<T extends { id: number | string }>({
   );
 }
 
-/** Links that look like tabs, so each tab has its own address. */
-export const Tabs = ({ items, label }: { items: { to: string; title: string }[]; label: string }) => (
-  <nav className="tabs" aria-label={label}>
-    {items.map(({ to, title }) => (
-      <NavLink key={to} to={to} end replace>
-        {title}
-      </NavLink>
-    ))}
-  </nav>
-);
+/** Links that look like tabs, so each tab has its own address. On a phone they slide, and the open one stays in view. */
+export function Tabs({ items, label }: { items: { to: string; title: string }[]; label: string }) {
+  const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    nav.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname]);
+  return (
+    <nav ref={nav} className="tabs" aria-label={label}>
+      {items.map(({ to, title }) => (
+        <NavLink key={to} to={to} end replace>
+          {title}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}

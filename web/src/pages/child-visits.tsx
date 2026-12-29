@@ -28,8 +28,8 @@ export function ChildVisits() {
               },
               { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
               { title: t('visit.type'), show: (visit) => code('type', visit.type) },
-              { title: t('state'), show: (visit) => <StatusBadge status={visit.status} /> },
-              { title: t('note'), show: (visit) => visit.cancelReason ?? visit.note ?? '–' },
+              { title: t('state'), phone: 'corner', show: (visit) => <StatusBadge status={visit.status} /> },
+              { title: t('note'), phone: 'whole', show: (visit) => visit.cancelReason ?? visit.note ?? '–' },
             ]}
           />
         )}

@@ -251,6 +251,25 @@ describe('phase 7: reminders and the parent portal', () => {
     expect(page).not.toMatch(/Private|fee|note/);
   });
 
+  it('P7-14 asks for no visit from home while the clinic has booking closed', async () => {
+    const owner = await clinic.as('OWNER');
+    const child = await make.child();
+    const me = await parent(child.guardianId);
+    const free = `/portal/doctors/3/free-times?day=${make.day(1)}`;
+    const [startsAt] = (await me.get(free)).body;
+    const say = (body: object) => owner.patch('/clinic/settings', body);
+    expect((await say({ online_booking: false, notice: 'Closed for the feast' })).status).toBe(200);
+    expect((await clinic.visitor().get('/clinic')).body).toMatchObject({
+      bookingOpen: false,
+      notice: 'Closed for the feast',
+    });
+    expect((await me.get(free)).body).toEqual([]);
+    const ask = () => me.post('/portal/visits', { childId: child.id, doctorId: 3, startsAt });
+    expect((await ask()).body.code).toBe('booking_closed');
+    await say({ online_booking: true, notice: '' });
+    expect((await ask()).status).toBe(201);
+  });
+
   it('P7-09 asks for a free time, and reception answers', async () => {
     const child = await make.child();
     await allow(child);

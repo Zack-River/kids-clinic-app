@@ -1,7 +1,6 @@
-/** The clinic's sign: a giraffe that looks at you. */
-export const Mark = () => (
-  <svg className="mark" viewBox="0 0 40 40" aria-hidden="true">
-    <rect width="40" height="40" rx="12" fill="#0d5c57" />
+/** The giraffe's face, on a 40 by 40 square. */
+export const Head = () => (
+  <>
     <path d="M15 13V6M25 13V6" stroke="#ffb491" strokeWidth="2.6" strokeLinecap="round" />
     <circle cx="15" cy="5.5" r="2.4" fill="#ff8a65" />
     <circle cx="25" cy="5.5" r="2.4" fill="#ff8a65" />
@@ -15,6 +14,14 @@ export const Mark = () => (
     <circle cx="17" cy="27" r="1" fill="#8a3d12" />
     <circle cx="23" cy="27" r="1" fill="#8a3d12" />
     <path d="M16.5 30.500q3.5 2.6 7 0" fill="none" stroke="#8a3d12" strokeWidth="1.3" strokeLinecap="round" />
+  </>
+);
+
+/** The clinic's sign: a giraffe that looks at you. */
+export const Mark = () => (
+  <svg className="mark" viewBox="0 0 40 40" aria-hidden="true">
+    <rect width="40" height="40" rx="12" fill="#0d5c57" />
+    <Head />
   </svg>
 );
 

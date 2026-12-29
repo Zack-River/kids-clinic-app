@@ -42,7 +42,7 @@ export function ChildGrowth() {
                 empty={t('none')}
                 columns={[
                   { title: t('date'), show: (row) => day(row.on) },
-                  { title: t('measurement'), show: (row) => code('growth', row.indicator) },
+                  { title: t('measurement'), phone: 'head', show: (row) => code('growth', row.indicator) },
                   { title: t('value'), show: (row) => number(row.value), isNumber: true },
                   {
                     title: t('growth.percentile'),

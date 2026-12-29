@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-288 tests, 0 failed. Checked up to phase 9.
+321 tests, 0 failed. Checked up to phase 9.
 
 ## Phase 0
 
@@ -16,7 +16,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 19 | Passed |
+| P0-09 | Each frequent query uses an index | 20 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -40,6 +40,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P1-13 | A session ends after 30 idle minutes | 1 | Passed |
 | P1-14 | Clinic settings are saved and shown | 1 | Passed |
 | P1-15 | There is no way in without a password, and no feature is turned off | 1 | Passed |
+| P1-16 | The owner signs a person out on every device | 1 | Passed |
 
 ## Phase 2
 
@@ -75,6 +76,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P3-10 | The waiting time is measured | 1 | Passed |
 | P3-11 | Moving a visit keeps every booking rule | 1 | Passed |
 | P3-12 | Overlapping working hours are refused | 1 | Passed |
+| P3-13 | One step closes the clinic for every doctor | 1 | Passed |
 
 ## Phase 4
 
@@ -127,6 +129,10 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P6-08 | Doctors and nurses see no money | 1 | Passed |
 | P6-09 | The dashboard counts visits, missed visits, waiting and income | 1 | Passed |
 | P6-10 | A paid visit cannot be cancelled before its refund | 2 | Passed |
+| P6-11 | A period is compared with the same number of days before it, for the clinic and each doctor | 1 | Passed |
+| P6-12 | The list of debts holds every finished visit not paid in full, and no other | 1 | Passed |
+| P6-13 | The owner sees what each member of staff did, refunds included | 1 | Passed |
+| P6-14 | Only the owner decides whether reception gives money back | 1 | Passed |
 
 ## Phase 7
 
@@ -145,6 +151,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P7-11 | An unknown phone gets the same answer as a known one | 1 | Passed |
 | P7-12 | The dummy data loads into an empty clinic, and replaces a full one only when told to | 1 | Passed |
 | P7-13 | A parent cannot use any staff endpoint | 2 | Passed |
+| P7-14 | No parent can ask for a visit while the clinic has booking closed | 1 | Passed |
 
 ## Phase 8
 
@@ -162,6 +169,9 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P8-10 | Every page has one heading, and the browser tab carries its name | 14 | Passed |
 | P8-11 | Receipt, prescription and vaccine card print cleanly | 4 | Passed |
 | P8-12 | The guided tour runs and can be skipped | 1 | Passed |
+| P8-13 | Every page fits every size, from a small phone to a wide screen, in both languages | 18 | Passed |
+| P8-14 | A waiting family plays both games by touch or keyboard, and is told when their turn comes | 4 | Passed |
+| P8-15 | The owner compares periods, sees debts and staff, and closes booking or refunds | 3 | Passed |
 
 ## Phase 9
 

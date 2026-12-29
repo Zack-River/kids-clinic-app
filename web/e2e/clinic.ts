@@ -1,13 +1,23 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, test as base, type Browser, type Page } from '@playwright/test';
 
 export type Role = 'OWNER' | 'MANAGER' | 'DOCTOR' | 'NURSE' | 'RECEPTION';
 export type Who = Role | 'PARENT' | 'VISITOR';
 
 /** Every page, and who opens it. The numbers belong to the invented clinic. */
 export const pages: Record<Who, string[]> = {
-  VISITOR: ['/sign-in', '/parent/sign-in', '/queue', '/verify/00000000-0000-4000-8000-000000000000'],
+  VISITOR: [
+    '/sign-in',
+    '/parent/sign-in',
+    '/queue',
+    '/play',
+    '/play/pairs',
+    '/verify/00000000-0000-4000-8000-000000000000',
+  ],
   OWNER: [
     '/dashboard',
+    '/dashboard/doctors',
+    '/dashboard/owed',
+    '/dashboard/team',
     '/today',
     '/children',
     '/children/1',
@@ -56,6 +66,17 @@ export async function open(browser: Browser, who: Who, language: 'ar' | 'en' = '
   }, language);
   return context.newPage();
 }
+
+/** Closes a test's windows when it ends. Left open, they fill the memory until every page stalls. */
+export const test = base.extend<{ tidy: void }>({
+  tidy: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
+});
 
 /** Waits until the page has its heading and nothing is still loading. */
 export async function ready(page: Page, path: string): Promise<void> {

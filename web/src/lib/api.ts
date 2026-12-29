@@ -1,4 +1,12 @@
-import { MutationCache, QueryCache, QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 /** Any refusal by the server, in the one shape the API uses. */
 export class ApiError extends Error {
@@ -69,6 +77,15 @@ export const useRead = <T>(path: string | null, every?: number) =>
     queryFn: () => call<T>('GET', path!),
     enabled: path !== null,
     refetchInterval: every,
+  });
+
+/** Reads a report. The last one stays on the screen until the one for a new period is here. */
+export const useReport = <T>(path: string) =>
+  useQuery<T, ApiError>({
+    queryKey: [path],
+    queryFn: () => call<T>('GET', path),
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
   });
 
 /** Sends a change, then reads again whatever is on the screen. */

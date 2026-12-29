@@ -262,6 +262,21 @@ describe('phase 1: sign-in and staff', () => {
     expect((await owner.patch('/clinic/settings', { visit_fee: -5 })).body.fields).toHaveProperty('visit_fee');
   });
 
+  it('P1-16 signs a person out on every device, and lets them in again', async () => {
+    const { id, username, password, client } = await member();
+    const second = clinic.visitor('10.1.9.1');
+    expect((await second.post('/auth/sign-in', { username, password })).status).toBe(200);
+    expect((await owner.post(`/staff/${id}/sign-out`)).status).toBe(204);
+    for (const device of [client, second]) expect((await device.get('/auth/me')).status).toBe(401);
+    expect((await second.post('/auth/sign-in', { username, password })).status).toBe(200);
+    expect((await second.get('/auth/me')).status).toBe(200);
+    expect((await second.post(`/staff/${id}/sign-out`)).status).toBe(403);
+    const { body: me } = await owner.get('/auth/me');
+    expect((await owner.post(`/staff/${me.id}/sign-out`)).body.code).toBe('not_yourself');
+    expect((await manager.post(`/staff/${me.id}/sign-out`)).body.code).toBe('owner_only');
+    expect((await owner.get('/auth/me')).status).toBe(200);
+  });
+
   it('P1-15 has no way in without a password, and turns off nothing', async () => {
     const visitor = clinic.visitor();
     for (const path of ['/auth/demo', '/portal/demo']) {

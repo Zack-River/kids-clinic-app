@@ -39,6 +39,7 @@ export function ParentShell() {
           </button>
         </div>
       </header>
+      {clinic?.notice && <p className="announce">{clinic.notice}</p>}
       <main>{data ? <Outlet context={data} /> : error ? <Failure error={error} /> : <Loading />}</main>
     </div>
   );

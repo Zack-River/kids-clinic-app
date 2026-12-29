@@ -32,6 +32,7 @@ export function ChildVaccines() {
                 { title: t('vaccine.due'), show: (dose) => day(dose.dueOn) },
                 {
                   title: t('state'),
+                  phone: 'corner',
                   show: (dose) => <Badge tone={doseTone[dose.state]}>{code('dose', dose.state)}</Badge>,
                 },
                 {
@@ -63,6 +64,7 @@ export function ChildVaccines() {
                 },
                 {
                   title: t('state'),
+                  phone: 'corner',
                   show: (dose) =>
                     dose.voidedAt ? (
                       <Badge tone="bad">

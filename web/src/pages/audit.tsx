@@ -30,17 +30,18 @@ export function AuditPage() {
                 empty={t('none')}
                 columns={[
                   { title: t('date'), show: (row) => `${day(row.createdAt)} ${time(row.createdAt)}` },
-                  { title: t('who'), show: (row) => row.actorName },
+                  { title: t('who'), phone: 'head', show: (row) => row.actorName },
                   { title: t('did'), show: (row) => code('action', row.action) },
                   {
                     title: t('about'),
-                    show: (row) => (
-                      <>
-                        {code('subject', row.subjectType)} {row.subjectId}
-                      </>
-                    ),
+                    show: (row) =>
+                      row.subjectType ? `${code('subject', row.subjectType)} ${row.subjectId ?? ''}` : '–',
                   },
-                  { title: t('changes'), show: (row) => <Changes line={row} /> },
+                  {
+                    title: t('changes'),
+                    phone: 'whole',
+                    show: (row) => (row.newValues ? <Changes line={row} /> : '–'),
+                  },
                 ]}
               />
               <div className="row end">

@@ -214,6 +214,7 @@ function Consents({ child }: { child: Child }) {
               { title: t('date'), show: (one) => day(one.givenAt) },
               {
                 title: t('state'),
+                phone: 'corner',
                 show: (one) =>
                   one.withdrawnAt ? (
                     <Badge>

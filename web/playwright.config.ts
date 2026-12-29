@@ -5,7 +5,8 @@ export default defineConfig({
   globalSetup: './e2e/setup.ts',
   outputDir: '/tmp/screens-out',
   // The story moves one clinic through one day, so its file runs in order. The others only read.
-  workers: 3,
+  // Two at a time: three fill a computer with 4 GB.
+  workers: 2,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [['line'], ['json', { outputFile: 'results.json' }]],

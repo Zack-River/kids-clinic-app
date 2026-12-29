@@ -29,6 +29,7 @@ export function ParentSignIn() {
   return (
     <Door>
       <Page title={t('parent.door')} note={clinic?.name}>
+        {clinic?.notice && <Notice>{clinic.notice}</Notice>}
         {ended && <Notice tone="warn">{t('sign-in.ended')}</Notice>}
         {code === null ? (
           <Form<{ phone: string }>
@@ -73,7 +74,8 @@ export function ParentSignIn() {
             />
           </Form>
         )}
-        <p>
+        <p className="row">
+          <Link to="/play">{t('play.open')}</Link>
           <Link to="/sign-in">{t('staff.door')}</Link>
         </p>
       </Page>

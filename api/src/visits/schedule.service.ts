@@ -63,21 +63,39 @@ export class ScheduleService {
   async addAbsence(actor: StaffActor, doctorId: number, input: Absence) {
     return this.database.write(async (tx) => {
       await this.checkDoctor(tx, doctorId);
-      const data = {
-        doctorId,
-        startsOn: new Date(input.startsOn),
-        endsOn: new Date(input.endsOn),
-        reason: input.reason,
-      };
-      const absence = await tx.doctorAbsence.create({ data });
-      const from = dayBounds(input.startsOn, this.config.timezone).from;
-      const to = dayBounds(input.endsOn, this.config.timezone).to;
-      const toMove = await tx.visit.count({
-        where: { doctorId, startsAt: { gte: from, lt: to }, status: { in: ['REQUESTED', 'SCHEDULED'] } },
-      });
-      await this.audit.record(tx, actor, { action: 'time_off_added', type: 'User', id: doctorId, after: input });
-      return { id: absence.id, toMove };
+      return this.putAbsence(tx, actor, doctorId, input);
     });
+  }
+
+  /** A holiday: the same days off for every doctor, all or none. */
+  async closeClinic(actor: StaffActor, input: Absence) {
+    return this.database.write(async (tx) => {
+      const doctors = await tx.user.findMany({
+        where: { isPractitioner: true, isActive: true },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      let toMove = 0;
+      for (const { id } of doctors) toMove += (await this.putAbsence(tx, actor, id, input)).toMove;
+      return { doctors: doctors.length, toMove };
+    });
+  }
+
+  private async putAbsence(tx: Tx, actor: StaffActor, doctorId: number, input: Absence) {
+    const data = {
+      doctorId,
+      startsOn: new Date(input.startsOn),
+      endsOn: new Date(input.endsOn),
+      reason: input.reason,
+    };
+    const absence = await tx.doctorAbsence.create({ data });
+    const from = dayBounds(input.startsOn, this.config.timezone).from;
+    const to = dayBounds(input.endsOn, this.config.timezone).to;
+    const toMove = await tx.visit.count({
+      where: { doctorId, startsAt: { gte: from, lt: to }, status: { in: ['REQUESTED', 'SCHEDULED'] } },
+    });
+    await this.audit.record(tx, actor, { action: 'time_off_added', type: 'User', id: doctorId, after: input });
+    return { id: absence.id, toMove };
   }
 
   async removeAbsence(actor: StaffActor, id: number): Promise<void> {

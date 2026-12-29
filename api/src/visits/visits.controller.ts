@@ -116,6 +116,12 @@ export class VisitsController {
     return this.schedule.addAbsence(me, id, input);
   }
 
+  @Can('settings.manage', 'Closes the clinic: the same days off for every doctor')
+  @Post('absences')
+  closeClinic(@Input(Absence) input: Absence, @Me() me: StaffActor) {
+    return this.schedule.closeClinic(me, input);
+  }
+
   @Can('settings.manage', 'Removes time off')
   @Delete('absences/:id')
   @HttpCode(204)
@@ -133,6 +139,12 @@ export class VisitsController {
   @Get('queue')
   board() {
     return this.queue.board();
+  }
+
+  @Public('The address of the waiting game, as a code to scan')
+  @Get('queue/invite')
+  invite() {
+    return this.queue.invite();
   }
 
   @Public('The same board, sent again each time it changes')

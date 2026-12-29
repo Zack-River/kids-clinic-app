@@ -84,12 +84,14 @@ export class PortalService {
   }
 
   async freeTimes(doctorId: number, day: string): Promise<Date[]> {
+    if (!(await this.settings.read()).online_booking) return [];
     return day > (await this.lastDay()) ? [] : this.schedule.freeTimes(doctorId, day);
   }
 
   /** Holds the time until reception answers. */
   async request(me: GuardianActor, input: VisitRequest) {
     await this.link(me, input.childId);
+    if (!(await this.settings.read()).online_booking) throw new Problem('booking_closed', 409);
     if (localDay(input.startsAt, this.config.timezone) > (await this.lastDay())) {
       throw new Problem('check_fields', 422, { startsAt: 'too_far' });
     }

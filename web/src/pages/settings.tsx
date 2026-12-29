@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { ApiError, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
-import { doctorName } from '../lib/names.ts';
+import { doctorName, week } from '../lib/names.ts';
+import { useMe } from '../lib/session.tsx';
 import type { Person } from '../lib/types.ts';
-import { Button, Card, Loaded, Page, Table } from '../ui/basics.tsx';
-import { DialogButton, Field, Form, Pick } from '../ui/form.tsx';
+import { Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
+import { Area, Check, DialogButton, Field, Form, Pick } from '../ui/form.tsx';
 
 type Settings = Record<'clinic_name' | 'clinic_address' | 'clinic_phone' | 'print_footer', string> &
-  Record<'visit_fee' | 'booking_days' | 'low_stock' | 'expiry_days', number>;
+  Record<'visit_fee' | 'booking_days' | 'low_stock' | 'expiry_days', number> & {
+    online_booking: boolean;
+    desk_refunds: boolean;
+    notice: string;
+  };
 interface Hour {
   weekday: number;
   startMinute: number;
@@ -20,12 +25,65 @@ interface Hours {
 }
 
 export function SettingsPage() {
-  const { t } = useText();
-  const send = useSend();
+  const { t, today } = useText();
+  const me = useMe();
+  const send = useSend<{ doctors: number; toMove: number }>();
+  const [closed, setClosed] = useState<number | null>(null);
   const settings = useRead<Settings>('/clinic/settings');
   const { data: doctors = [] } = useRead<Person[]>('/staff/doctors');
   return (
-    <Page title={t('nav.settings')}>
+    <Page
+      title={t('nav.settings')}
+      actions={
+        <DialogButton title={t('clinic.close')}>
+          {(close) => (
+            <Form<object>
+              action={t('clinic.close')}
+              look="danger"
+              submit={async (body) => {
+                setClosed((await send.mutateAsync({ path: '/absences', body })).toMove);
+                close();
+              }}
+            >
+              <p className="wide">{t('clinic.close-note')}</p>
+              <Field label={t('from')} name="startsOn" type="date" min={today()} defaultValue={today()} />
+              <Field label={t('to')} name="endsOn" type="date" min={today()} defaultValue={today()} />
+              <Field label={t('reason')} name="reason" wide />
+            </Form>
+          )}
+        </DialogButton>
+      }
+    >
+      <Card title={t('control')}>
+        {closed !== null && (
+          <Notice tone={closed ? 'warn' : 'good'}>
+            {t('clinic.closed')} {t('absence.to-move', { n: closed })}
+          </Notice>
+        )}
+        <Loaded from={settings}>
+          {({ online_booking, desk_refunds, notice }) => (
+            <Form<object>
+              key={JSON.stringify([online_booking, desk_refunds, notice])}
+              action={t('save')}
+              submit={(body) => send.mutateAsync({ method: 'PATCH', path: '/clinic/settings', body })}
+            >
+              <div className="wide">
+                <Check label={t('setting.online_booking')} name="online_booking" defaultChecked={online_booking} />
+                {me.role === 'OWNER' && (
+                  <Check label={t('setting.desk_refunds')} name="desk_refunds" defaultChecked={desk_refunds} />
+                )}
+              </div>
+              <Area
+                label={t('setting.notice')}
+                name="notice"
+                hint={t('setting.notice-hint')}
+                defaultValue={notice}
+                rows={2}
+              />
+            </Form>
+          )}
+        </Loaded>
+      </Card>
       <Card title={t('clinic')}>
         <Loaded from={settings}>
           {(values) => (
@@ -60,8 +118,6 @@ export function SettingsPage() {
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 const minutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
-/** The week starts on Saturday in Egypt. */
-const week = [6, 0, 1, 2, 3, 4, 5];
 
 function DoctorHours({ doctor }: { doctor: Person }) {
   const { t, code, day, today } = useText();

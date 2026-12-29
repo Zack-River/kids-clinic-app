@@ -111,6 +111,7 @@ sequenceDiagram
 ```
 
 A session ends after 30 minutes without use, after 12 hours in any case, and when the password changes.
+An owner or manager can also end every session of a member of staff at once.
 
 ## A visit
 
@@ -162,7 +163,8 @@ flowchart LR
   read --> screens[Every open screen, over one open line]
 ```
 
-It shows numbers and doctors, never a child's name.
+It shows numbers and doctors, never a child's name. The page with the games (`/play`) listens to the same line, so a phone
+knows when its number is called. The number stays on the phone and is never sent.
 
 ## Writing a prescription
 
@@ -216,16 +218,20 @@ flowchart TD
   children[Children] --> child[Child's file]
   child --> tabs[Health, visits, history,<br/>vaccines, growth, files]
   tabs --> card[Vaccine card]
+  dashboard --> results[Doctors, unpaid visits, team]
   dashboard --> money[Money, staff, settings,<br/>change log, messages]
   today --> vaccines[Vaccines and stock]
   today --> medicines[Medicines and dose rules]
   psignin[Parent sign in] --> phome[My children] --> pchild[Visits, vaccines,<br/>ask for a time]
-  queue[Waiting-room screen]
+  queue[Waiting-room screen] -->|code to scan| play[Games and turn alert]
+  phome --> play
   verify[Check a prescription by its code]
 ```
 
 Each role sees only the pages it may use, and the API checks the same permission again.
 Arabic runs from right to left and is the first language. English is one click away.
+
+On a phone each table row becomes a small card, and the menu folds into one button.
 
 ## Checks
 
@@ -233,7 +239,7 @@ Arabic runs from right to left and is the first language. English is one click a
 flowchart LR
   code[A change] --> static[Types, lint, format]
   static --> api[API and database tests]
-  api --> screens[Browser tests, computer and phone]
+  api --> screens[Browser tests, every page<br/>at 12 screen sizes]
   screens --> production[Production images: start, backup,<br/>restore, 100,000 children]
   production --> result[TESTS.md]
 ```

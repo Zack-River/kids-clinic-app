@@ -140,7 +140,10 @@ function Stock() {
                   </>
                 ),
               },
-              { title: t('batch'), show: (row) => <bdi dir="ltr">{row.batchNumber}</bdi> },
+              {
+                title: t('batch'),
+                show: (row) => (row.batchNumber === '–' ? '–' : <bdi dir="ltr">{row.batchNumber}</bdi>),
+              },
               {
                 title: t('expires'),
                 show: (row) =>
@@ -233,7 +236,7 @@ function Schedule() {
                     .map(({ dueAgeDays }) => (dueAgeDays ? number(dueAgeDays / 30.4375, 1) : t('schedule.birth')))
                     .join('، '),
               },
-              { title: t('source'), show: (row) => <bdi className="muted">{row.doses[0].source}</bdi> },
+              { title: t('source'), phone: 'whole', show: (row) => <bdi className="muted">{row.doses[0].source}</bdi> },
               {
                 title: t('approved'),
                 show: (row) =>

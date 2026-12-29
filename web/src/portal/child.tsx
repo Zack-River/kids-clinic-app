@@ -5,7 +5,7 @@ import { doctorName } from '../lib/names.ts';
 import type { ChildLine, Clinic, DueDose, Person, VisitStatus } from '../lib/types.ts';
 import { TimeFields } from '../pages/booking.tsx';
 import { doseTone } from '../pages/child-vaccines.tsx';
-import { Badge, Button, Card, Loaded, Page, StatusBadge, Table } from '../ui/basics.tsx';
+import { Badge, Button, Card, Loaded, Notice, Page, StatusBadge, Table } from '../ui/basics.tsx';
 import { Face } from '../ui/face.tsx';
 import { DialogButton, Field, Form } from '../ui/form.tsx';
 
@@ -48,8 +48,18 @@ export function ParentChildPage() {
   return (
     <Loaded from={child}>
       {({ fullName, birthDate, visits, vaccines, reminders }) => (
-        <Page title={fullName} note={age(birthDate)} face={<Face name={fullName} id={Number(id)} big />} actions={ask}>
+        <Page
+          title={fullName}
+          note={age(birthDate)}
+          face={<Face name={fullName} id={Number(id)} big />}
+          actions={clinic?.bookingOpen !== false && ask}
+        >
           <Card title={t('visits')}>
+            {clinic?.bookingOpen === false && (
+              <Notice tone="warn">
+                {t('error.booking_closed')} {clinic.phone && <bdi dir="ltr">{clinic.phone}</bdi>}
+              </Notice>
+            )}
             <Table
               label={t('visits')}
               rows={visits}
@@ -57,7 +67,7 @@ export function ParentChildPage() {
               columns={[
                 { title: t('date'), show: (visit) => `${day(visit.startsAt)} ${time(visit.startsAt)}` },
                 { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
-                { title: t('state'), show: (visit) => <StatusBadge status={visit.status} /> },
+                { title: t('state'), phone: 'corner', show: (visit) => <StatusBadge status={visit.status} /> },
                 {
                   title: t('actions'),
                   show: (visit) =>
@@ -95,6 +105,7 @@ export function ParentChildPage() {
                 { title: t('vaccine.due'), show: (dose) => day(dose.dueOn) },
                 {
                   title: t('state'),
+                  phone: 'corner',
                   show: (dose) => <Badge tone={doseTone[dose.state]}>{code('dose', dose.state)}</Badge>,
                 },
               ]}

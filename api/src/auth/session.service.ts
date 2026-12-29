@@ -18,6 +18,8 @@ interface Session {
   opened: number;
 }
 
+const endedKey = (kind: Actor['kind'], id: number): string => `sessions-ended:${kind}:${id}`;
+
 /** Changes when the password or phone does, which ends every older session. */
 const stampOf = (secret: string): string => digest(secret).slice(0, 16);
 
@@ -43,6 +45,11 @@ export class SessionService {
     reply.clearCookie(COOKIE, { path: '/' });
   }
 
+  /** Ends every session that is open now, on every device. A new sign-in works at once. */
+  async closeAll(kind: Actor['kind'], id: number): Promise<void> {
+    await this.redis.set(endedKey(kind, id), Date.now(), 'PX', longest);
+  }
+
   /** Reads the person again each time, so a closed account or new role counts at once. */
   async actor(request: FastifyRequest): Promise<Actor | undefined> {
     const token = request.cookies[COOKIE];
@@ -52,6 +59,8 @@ export class SessionService {
     if (!stored) return undefined;
     const session = JSON.parse(stored) as Session;
     if (Date.now() - session.opened > longest) return undefined;
+    const ended = await this.redis.get(endedKey(session.kind, session.id));
+    if (ended && session.opened <= Number(ended)) return undefined;
 
     if (session.kind === 'guardian') {
       const guardian = await this.database.guardian.findUnique({ where: { id: session.id } });

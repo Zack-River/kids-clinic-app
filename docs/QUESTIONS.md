@@ -9,7 +9,7 @@ Collected while building. Nothing here stopped the work: each line says what was
 | 3 | Which service should receive error alerts? | A health page, and an optional alert address |
 | 4 | Where should files go when the server grows: the same disk or a file storage service? | They stay on the server's disk, in a private folder |
 | 5 | Where should a second copy of the backups go, away from the server? | They are encrypted and kept on the server only |
-| 6 | May reception give money back, or should a manager do it? | Reception may, and each refund is in the change log |
+| 6 | May reception give money back, or should a manager do it? | The owner decides with a switch in the settings. It starts on, and each refund is in the change log |
 | 7 | Update Prisma to version 8? It removes the one known package fault, which never reaches a clinic | Version 7 stays, see [PACKAGES.md](PACKAGES.md) |
 
 ## Medical content

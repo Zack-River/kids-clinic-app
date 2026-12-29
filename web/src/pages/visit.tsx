@@ -231,6 +231,9 @@ function Payments({ visitId }: { visitId: number }) {
   const options = useOptions();
   const send = useSend();
   const balance = useRead<Balance>(`/visits/${visitId}/payments`);
+  const { data: rules } = useRead<{ desk_refunds: boolean }>('/clinic/settings');
+  const me = useMe();
+  const canRefund = me.role !== 'RECEPTION' || Boolean(rules?.desk_refunds);
   return (
     <Loaded from={balance}>
       {({ fee, paid, left, version, payments }) => (
@@ -290,9 +293,14 @@ function Payments({ visitId }: { visitId: number }) {
             empty={t('payments.none')}
             columns={[
               { title: t('number'), show: ({ id }) => id },
-              { title: t('date'), show: ({ paidAt }) => `${day(paidAt)} ${time(paidAt)}` },
+              { title: t('date'), phone: 'head', show: ({ paidAt }) => `${day(paidAt)} ${time(paidAt)}` },
               { title: t('method'), show: ({ method }) => code('method', method) },
-              { title: t('amount'), show: ({ amount }) => <bdi dir="ltr">{number(amount)}</bdi>, isNumber: true },
+              {
+                title: t('amount'),
+                show: ({ amount }) => <bdi dir="ltr">{number(amount)}</bdi>,
+                isNumber: true,
+                phone: 'corner',
+              },
               {
                 title: t('actions'),
                 show: (row) => (
@@ -300,7 +308,7 @@ function Payments({ visitId }: { visitId: number }) {
                     <ButtonLink to={`/print/receipt/${row.id}`} look="quiet">
                       {t('receipt')}
                     </ButtonLink>
-                    {row.amount > 0 && !row.refunded && (
+                    {row.amount > 0 && !row.refunded && canRefund && (
                       <ReasonButton
                         title="refund"
                         look="quiet"

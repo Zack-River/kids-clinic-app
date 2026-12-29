@@ -448,7 +448,7 @@ main:focus {
   padding-inline: 0.5rem;
 }
 td > .button.quiet:first-child,
-td > .row > .button.quiet:first-child {
+td > .row > .button.quiet {
   margin-inline-start: -0.5rem;
 }
 .button.quiet:hover {
@@ -611,7 +611,9 @@ tbody tr:last-child td {
 
 .tabs {
   display: flex;
-  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 0.25rem;
   margin-bottom: 1.25rem;
   padding: 0.4rem;
@@ -621,11 +623,16 @@ tbody tr:last-child td {
   justify-self: start;
 }
 .tabs a {
+  flex: none;
   padding: 0.5rem 1.15rem;
   border-radius: 99px;
   color: var(--soft);
   font-weight: 600;
   text-decoration: none;
+}
+.tabs a:focus-visible {
+  outline-offset: -3px;
+  box-shadow: none;
 }
 .tabs a:hover {
   background: var(--page);
@@ -674,12 +681,14 @@ dialog::backdrop {
 }
 
 .numbers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
 .numbers div {
+  flex: 1 1 9.5rem;
+  min-width: 0;
   display: flex;
   flex-direction: column-reverse;
   justify-content: flex-end;
@@ -1054,6 +1063,180 @@ summary {
     max-height: 92vh;
   }
 }
+.numbers .change {
+  order: -1;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.announce {
+  padding: 0.75rem var(--gutter);
+  background: var(--peach);
+  color: var(--coral-ink);
+  font-weight: 600;
+  text-align: center;
+  white-space: pre-line;
+}
+.board .announce {
+  margin-bottom: 2rem;
+  border-radius: 18px;
+  font-size: 1.4rem;
+}
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--round);
+  background: var(--lilac);
+  color: var(--lilac-ink);
+}
+.invite strong {
+  display: block;
+  font-family: var(--title);
+  font-size: 1.25rem;
+}
+.invite a {
+  color: inherit;
+  font-weight: 600;
+}
+.invite img {
+  border-radius: 12px;
+}
+.board .invite {
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* The games */
+.my-turn {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.my-turn > p:first-child {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.95rem;
+}
+.my-turn input {
+  display: block;
+  width: 7rem;
+  font-family: var(--title);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+}
+.my-turn .news {
+  grid-column: 1 / -1;
+  color: var(--soft);
+}
+.my-turn .called {
+  color: var(--good);
+  font-weight: 600;
+}
+.feed,
+.pairs {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+.feed > p,
+.pairs > p {
+  text-align: center;
+}
+.feed-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+}
+.feed-top b {
+  font-family: var(--title);
+  font-size: 1.4rem;
+}
+/* A name keeps to two lines on a tablet. */
+@media (min-width: 48rem) and (max-width: 60rem) {
+  .shell td.head {
+    min-width: 8.5rem;
+  }
+}
+/* As wide as fits, but never taller than the screen. */
+.meadow {
+  position: relative;
+  width: min(100%, 30rem, max(15rem, (100dvh - 9rem) * 0.857));
+  overflow: hidden;
+  border-radius: 26px;
+  background: #e3f3fb;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+.meadow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.over-meadow {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: rgb(8 68 64 / 0.55);
+  color: #fff;
+  text-align: center;
+}
+.over-meadow p > * {
+  display: block;
+}
+.over-meadow strong {
+  font-family: var(--title);
+  font-size: 1.5rem;
+}
+.over-meadow .button.main {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: var(--ink);
+  font-size: 1.2rem;
+}
+.pairs ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.4rem, 2vw, 0.75rem);
+  width: min(100%, 30rem);
+}
+.flip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 14%;
+  border: 0;
+  border-radius: 18px;
+  background: var(--main-pale);
+  cursor: pointer;
+}
+.flip svg {
+  width: 100%;
+  height: 100%;
+}
+.flip.open {
+  background: var(--peach);
+}
+.flip.found {
+  background: var(--good-pale);
+  cursor: default;
+}
+.pairs-end {
+  justify-content: center;
+}
+
+/* A tablet: the pictures stand in one row over the page. */
 @media (max-width: 60rem) {
   .board .giraffe {
     display: none;
@@ -1064,44 +1247,14 @@ summary {
   .side {
     position: static;
     height: auto;
-    padding: 0.6rem var(--gutter);
+    padding: 0.4rem 0.75rem;
   }
   .side .brand {
-    justify-content: start;
-  }
-  .side .brand strong {
-    display: block;
+    display: none;
   }
   .side nav {
-    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
-  }
-  .top .clinic {
-    display: none;
-  }
-  .top .row {
-    gap: 0.25rem;
-    font-size: 0.925rem;
-  }
-  .top a {
-    margin-inline-end: 0.5rem;
-  }
-  .menu {
-    display: block;
-    margin-inline-start: auto;
-    min-height: 2.75rem;
-    padding: 0 1.25rem;
-    border: 0;
-    border-radius: 99px;
-    background: var(--peach);
-    color: var(--coral-ink);
-    font-family: inherit;
-    font-weight: 600;
-  }
-  .side:not(.open) > nav {
-    display: none;
-  }
-  .tabs {
-    border-radius: 24px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
   .page-head .giraffe {
     display: none;
@@ -1119,9 +1272,116 @@ summary {
     height: auto;
     margin-top: 0.5rem;
   }
+  .numbers div {
+    flex-basis: 28%;
+  }
+  .numbers:has(> :nth-child(4):last-child) > div {
+    flex-basis: 21%;
+  }
 }
-@media (max-width: 48rem) {
-  /* Each row becomes a card, with the heading beside each value. */
+/* A phone: one bar, and everything else behind its button. */
+@media (max-width: 47.99rem) {
+  .side {
+    padding: 0.5rem var(--gutter);
+  }
+  .side .brand {
+    display: flex;
+    justify-content: start;
+  }
+  .side .brand strong {
+    display: block;
+    min-width: 0;
+    font-size: 1.05rem;
+  }
+  .mark {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .menu {
+    display: block;
+    flex: none;
+    margin-inline-start: auto;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: 99px;
+    background: var(--peach);
+    color: var(--coral-ink);
+    font-family: inherit;
+    font-weight: 600;
+  }
+  .side nav {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  }
+  .side:not(.open) > nav,
+  .side:not(.open) + div > .top,
+  .top .clinic {
+    display: none;
+  }
+  .top {
+    padding-block: 0.6rem;
+    border-bottom: 1px solid #3a7d78;
+  }
+  .top .row > a {
+    flex: 1 1 100%;
+  }
+  .top .link {
+    min-height: 2.75rem;
+    margin-inline-end: 1rem;
+  }
+  .parent > header {
+    flex-wrap: nowrap;
+    padding-block: 0.5rem;
+  }
+  .parent > header .brand {
+    min-width: 0;
+    font-size: 1.05rem;
+  }
+  .parent > header .row {
+    flex-wrap: nowrap;
+    flex: none;
+    font-size: 0.95rem;
+  }
+  .shell .page-head,
+  .parent .page-head {
+    min-height: 0;
+  }
+  .numbers {
+    gap: 0.6rem;
+  }
+  .numbers div,
+  .numbers:has(> :nth-child(4):last-child) > div {
+    flex-basis: 40%;
+    padding: 0.7rem 0.9rem 0.8rem;
+  }
+  .numbers dt {
+    line-height: 1.35;
+  }
+  .numbers dd {
+    font-size: 1.75rem;
+  }
+  .card-head > .row:has(.filters) {
+    width: 100%;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr));
+    width: 100%;
+  }
+  .filters > label:not(.check) {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .filters input[type='date'] {
+    padding-inline: 0.45rem;
+  }
+  .filters > label:has([type='search']),
+  .filters > .usual {
+    grid-column: 1 / -1;
+  }
+
+  /* Each row becomes a card: a heading, a corner, then two values to a line. */
   .shell table,
   .parent table,
   .shell tbody,
@@ -1138,51 +1398,85 @@ summary {
   }
   .shell tr,
   .parent tr {
-    display: block;
-    padding-block: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 0.45rem 4%;
+    padding-block: 0.9rem;
     border-bottom: 1px solid var(--line);
+  }
+  .shell tr:first-child,
+  .parent tr:first-child {
+    padding-top: 0.25rem;
   }
   .shell tr:last-child,
   .parent tr:last-child {
+    padding-bottom: 0;
     border-bottom: 0;
   }
   .shell td,
   .parent td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.25rem 0;
+    flex: 0 0 48%;
+    min-width: 0;
+    padding: 0;
     border: 0;
-    text-align: end;
+    line-height: 1.45;
+    text-align: start;
     overflow-wrap: anywhere;
   }
-  .shell td::before,
-  .parent td::before {
-    content: attr(data-title);
-    color: var(--soft);
-    font-size: 0.9rem;
-    flex: none;
-    text-align: start;
+  .shell td.head,
+  .parent td.head {
+    order: -2;
+    flex: 1 1 55%;
+    font-weight: 600;
   }
-  .shell td .person,
-  .parent td .person {
-    flex-direction: row-reverse;
+  .shell td.corner,
+  .parent td.corner {
+    order: -1;
+    flex: 0 1 auto;
+    max-width: 41%;
     text-align: end;
+  }
+  .shell td.corner.number,
+  .parent td.corner.number {
+    font-family: var(--title);
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .shell td.whole,
+  .parent td.whole,
+  .shell td.actions,
+  .parent td.actions {
+    flex-basis: 100%;
+  }
+  td.pair::before,
+  td.whole::before {
+    content: attr(data-title);
+    display: block;
+    color: var(--soft);
+    font-size: 0.82rem;
+    font-weight: 400;
+  }
+  .sheet td::before {
+    display: none;
   }
   .shell tbody tr:hover {
     background: none;
   }
-  td .row {
-    justify-content: flex-end;
-  }
+  .shell td.blank,
+  .parent td.blank,
   .shell td:empty,
   .parent td:empty,
-  td:has(> .steps:empty) {
+  .shell td:has(> .steps:empty) {
     display: none;
   }
-  .chart text {
-    font-size: 17px;
+  .sheet {
+    padding: 1rem;
+  }
+  .sheet th,
+  .sheet td {
+    padding-inline: 0.3rem;
+    font-size: 0.9rem;
   }
 }
 @media print {

@@ -58,6 +58,7 @@ export function ChildrenPage() {
                   { title: t('file.number'), show: ({ id }) => id },
                   {
                     title: t('name'),
+                    phone: 'head',
                     show: ({ id, fullName }) => (
                       <PersonLine name={fullName} id={id}>
                         <Link to={`/children/${id}`}>
@@ -71,7 +72,8 @@ export function ChildrenPage() {
                   { title: t('guardian'), show: ({ primaryGuardian: main }) => main?.guardian.fullName ?? '–' },
                   {
                     title: t('phone'),
-                    show: ({ primaryGuardian: main }) => <bdi dir="ltr">{main?.guardian.phone ?? '–'}</bdi>,
+                    show: ({ primaryGuardian: main }) =>
+                      main?.guardian.phone ? <bdi dir="ltr">{main.guardian.phone}</bdi> : '–',
                   },
                 ]}
               />

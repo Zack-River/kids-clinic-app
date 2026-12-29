@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { StaffActor } from '../auth/actor.js';
 import { dayBounds, localDay } from '../common/clock.js';
-import { notFound, outdated, Problem } from '../common/problem.js';
+import { forbidden, notFound, outdated, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import { type Payment, Prisma } from '../generated/prisma/client.js';
@@ -90,7 +90,8 @@ export class PaymentsService {
   }
 
   /** Takes back one whole payment. */
-  refund(actor: StaffActor, paymentId: number, { note, requestKey }: Refund) {
+  async refund(actor: StaffActor, paymentId: number, { note, requestKey }: Refund) {
+    if (actor.role === 'RECEPTION' && !(await this.settings.read()).desk_refunds) throw forbidden('refunds_closed');
     return this.database.write(async (tx) => {
       const payment = await tx.payment.findUnique({ where: { id: paymentId } });
       if (!payment) throw notFound();

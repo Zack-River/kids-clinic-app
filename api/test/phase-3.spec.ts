@@ -55,6 +55,20 @@ describe('phase 3: visits', () => {
     expect(await make.freeTimes(sunday)).toHaveLength(23);
   });
 
+  it('P3-13 closes the clinic for every doctor in one step', async () => {
+    const day = make.day(1, 5);
+    const doctors = (await desk.get('/staff/doctors')).body as { id: number }[];
+    const { id } = await make.child();
+    expect((await book(id, (await make.freeTimes(day))[0])).status).toBe(201);
+    expect((await desk.post('/absences', { startsOn: day, endsOn: day })).status).toBe(403);
+    expect((await owner.post('/absences', { startsOn: day, endsOn: '2020-01-01' })).status).toBe(422);
+    const closed = await owner.post('/absences', { startsOn: day, endsOn: day, reason: 'Holiday' });
+    expect(closed).toMatchObject({ status: 201, body: { doctors: doctors.length, toMove: 1 } });
+    for (const doctor of doctors) expect(await make.freeTimes(day, doctor.id)).toEqual([]);
+    await clinic.database.doctorAbsence.deleteMany({ where: { startsOn: new Date(day) } });
+    expect(await make.freeTimes(day)).toHaveLength(23);
+  });
+
   it('P3-02 accepts exactly one of twelve bookings made at once', async () => {
     const [time] = await make.freeTimes(make.day(1, 2));
     const children = await Promise.all(Array.from({ length: 12 }, () => make.child()));

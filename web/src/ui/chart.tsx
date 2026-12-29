@@ -1,9 +1,31 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useText } from '../lib/language.tsx';
 import type { GrowthChart as Data } from '../lib/types.ts';
 
-const [width, height, left, bottom, top, right] = [440, 280, 40, 34, 12, 72];
+const [height, left, bottom, top, right] = [280, 40, 34, 12, 72];
 const lines = ['p3', 'p15', 'p50', 'p85', 'p97'] as const;
+
+/** Draws a chart in the pixels it really has, so its letters are as large on a phone as on a desk. */
+function useWidth() {
+  const box = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(440);
+  useLayoutEffect(() => {
+    const element = box.current!;
+    const measure = () => setWidth(Math.max(200, Math.round(element.clientWidth)));
+    measure();
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(element);
+    return () => watcher.disconnect();
+  }, []);
+  return [box, width] as const;
+}
+
+/** Moves labels apart that would stand on each other. Goes from the lowest on the page upwards. */
+function apart(places: number[], gap = 15): number[] {
+  const moved: number[] = [];
+  for (const place of places) moved.push(Math.min(place, (moved.at(-1) ?? Infinity) - gap));
+  return moved;
+}
 
 /** Round steps for an axis: 1, 2 or 5 times a power of ten. */
 function ticks(from: number, to: number, about = 6): number[] {
@@ -20,6 +42,7 @@ function ticks(from: number, to: number, about = 6): number[] {
 export function GrowthChart({ chart }: { chart: Data }) {
   const { t, code, number, day } = useText();
   const id = useId();
+  const [box, width] = useWidth();
   const latest = Math.max(365, ...chart.points.map(({ ageDays }) => ageDays)) * 1.25;
   const curves = chart.curves.filter(
     ({ ageDays }, index) => index === 0 || chart.curves[index - 1].ageDays <= latest || ageDays <= latest,
@@ -35,9 +58,10 @@ export function GrowthChart({ chart }: { chart: Data }) {
   const unit = inYears ? 365.25 : 30.4375;
   const label = code('growth', chart.indicator);
   const newest = chart.points.at(-1);
+  const names = apart(lines.map((line) => y(curves.at(-1)![line]) + 4));
 
   return (
-    <figure className="chart" dir="ltr">
+    <figure ref={box} className="chart" dir="ltr">
       <figcaption id={id} dir="auto">
         <strong>{label}</strong>
         {newest && newest.percentile !== null && (
@@ -53,7 +77,7 @@ export function GrowthChart({ chart }: { chart: Data }) {
             </text>
           </g>
         ))}
-        {ticks(first / unit, last / unit).map((age) => (
+        {ticks(first / unit, last / unit, (width - left - right) / 50).map((age) => (
           <text key={age} x={x(age * unit)} y={height - 12} textAnchor="middle">
             {number(age, 1)}
           </text>
@@ -61,10 +85,10 @@ export function GrowthChart({ chart }: { chart: Data }) {
         <text x={width - right} y={height - 12} textAnchor="start" dx="8">
           {t(inYears ? 'years' : 'months')}
         </text>
-        {lines.map((line) => (
+        {lines.map((line, index) => (
           <g key={line}>
             <path className={`curve ${line}`} d={path(curves.map((row) => [row.ageDays, row[line]]))} />
-            <text x={width - right + 6} y={y(curves.at(-1)![line]) + 4}>
+            <text x={width - right + 6} y={names[index]}>
               {line.slice(1)}
             </text>
           </g>
@@ -82,61 +106,78 @@ export function GrowthChart({ chart }: { chart: Data }) {
   );
 }
 
-/** Bars for each day. The table under it holds the same numbers for a screen reader. */
-export function DayBars({
-  days,
+/** Keeps an Arabic date in its own order inside a chart that runs left to right. */
+const apartFrom = (text: string) => `\u2068${text}\u2069`;
+
+/** Bars for each day, or for anything else that has a name. A table or a tile near it holds the numbers. */
+export function Bars({
+  bars,
   title,
   colour = 'main',
+  names = 'ends',
 }: {
-  days: { day: string; value: number }[];
+  bars: { name: string; value: number }[];
   title: string;
   colour?: 'main' | 'sun';
+  /** Names under every bar, or only under the first and the last. */
+  names?: 'all' | 'ends';
 }) {
-  const { day, number } = useText();
+  const { number } = useText();
   const id = useId();
-  const start = 72;
-  const most = Math.max(1, ...days.map(({ value }) => value));
-  // Room on the left for a day's income in the thousands, also in the larger letters of a phone.
-  const step = (640 - start) / days.length;
+  const [box, width] = useWidth();
+  const most = Math.max(1, ...bars.map(({ value }) => value));
+  const levels = ticks(0, most, 3);
+  const start = 14 + 8 * Math.max(...levels.map((value) => number(value, 1).length));
+  const step = (width - start) / bars.length;
+  const y = (value: number) => 150 - (value / most) * 135;
+  // On a narrow screen every second or third name, so they never touch.
+  const every = Math.ceil((6.2 * Math.max(...bars.map(({ name }) => name.length))) / step);
   return (
-    <figure className="chart" dir="ltr">
+    <figure ref={box} className="chart" dir="ltr">
       <figcaption id={id} dir="auto">
         <strong>{title}</strong>
       </figcaption>
-      <svg viewBox="0 0 640 180" role="img" aria-labelledby={id}>
-        {ticks(0, most, 3).map((value) => (
+      <svg viewBox={`0 0 ${width} 180`} role="img" aria-labelledby={id}>
+        {levels.map((value) => (
           <g key={value}>
-            <line
-              className="grid"
-              x1={start}
-              x2="640"
-              y1={150 - (value / most) * 135}
-              y2={150 - (value / most) * 135}
-            />
-            <text x={start - 6} y={154 - (value / most) * 135} textAnchor="end">
+            <line className="grid" x1={start} x2={width} y1={y(value)} y2={y(value)} />
+            <text x={start - 6} y={y(value) + 4} textAnchor="end">
               {number(value, 1)}
             </text>
           </g>
         ))}
-        {days.map((one, index) => (
+        {bars.map(({ name, value }, index) => (
           <rect
-            key={one.day}
+            key={name}
             className={`bar ${colour}`}
             x={start + index * step + step * 0.15}
             width={step * 0.7}
-            y={150 - (one.value / most) * 135}
-            height={(one.value / most) * 135}
+            y={y(value)}
+            height={150 - y(value)}
             rx="2"
           >
-            <title>{`${day(one.day)}: ${number(one.value)}`}</title>
+            <title>{`${name}: ${number(value)}`}</title>
           </rect>
         ))}
-        <text x={start} y="172">
-          {day(days[0].day)}
-        </text>
-        <text x="640" y="172" textAnchor="end">
-          {day(days.at(-1)!.day)}
-        </text>
+        {names === 'all' ? (
+          bars.map(
+            ({ name }, index) =>
+              index % every === 0 && (
+                <text key={name} x={start + (index + 0.5) * step} y="172" textAnchor="middle">
+                  {name}
+                </text>
+              ),
+          )
+        ) : (
+          <>
+            <text x={start} y="172">
+              {apartFrom(bars[0].name)}
+            </text>
+            <text x={width} y="172" textAnchor="end">
+              {bars.length > 1 && apartFrom(bars.at(-1)!.name)}
+            </text>
+          </>
+        )}
       </svg>
     </figure>
   );

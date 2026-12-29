@@ -14,6 +14,9 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 
 - **Booking that cannot double.** Two people asking for the same time at once: one gets it.
 - **A waiting room that updates by itself**, with numbers only and no names.
+- **Two small games for waiting families.** A code on the screen opens them on a phone, and the page tells the family when its number is called.
+- **A dashboard for the owner:** results against the period before, each doctor, busy hours, unpaid visits and what each member of staff did.
+- **Control for the owner:** close the clinic for some days, stop online booking, stop refunds at the desk, show families a message, or sign someone out everywhere.
 - **Prescriptions checked while they are written** against the child's weight, age and allergies. A match with an allergy is refused, and an unusual dose needs a written reason.
 - **Vaccines by batch**, with stock, expiry dates and a list of late children.
 - **A change log that cannot be edited.** The database itself refuses every change and delete.
@@ -25,12 +28,14 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 | ![The owner's dashboard](docs/screens/dashboard.png) | ![Reception's list of today's visits, in Arabic](docs/screens/today.png) |
 | ![A child's growth over the reference curves](docs/screens/growth.png) | ![The waiting-room screen, with numbers only](docs/screens/waiting-room.png) |
 | ![The sign-in page, with a giraffe beside a child](docs/screens/sign-in.png) | <img src="docs/screens/parent-ar.png" alt="A parent's page on a phone, in Arabic" width="260"> |
+| <img src="docs/screens/dashboard-phone.png" alt="The dashboard on a phone" width="260"> | <img src="docs/screens/play.png" alt="The game Feed the giraffe on a phone, in Arabic" width="260"> |
 
 ## How it was checked
 
-- 122 written test cases, covered by 288 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- 132 written test cases, covered by 321 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
 - With 100,000 invented children, 95% of searches were answered within 175 ms and bookings within 204 ms, on one ordinary computer. [All times](docs/SPEED.md).
 - 35 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
+- Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
 ## Start it
 

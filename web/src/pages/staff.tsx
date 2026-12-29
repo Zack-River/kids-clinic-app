@@ -111,6 +111,22 @@ export function StaffPage() {
                           {t('staff.reset')}
                         </Button>
                       )}
+                      {one.id !== me.id && one.isActive && (
+                        <DialogButton title={t('staff.sign-out')} look="quiet">
+                          {(close) => (
+                            <Form
+                              action={t('staff.sign-out')}
+                              look="danger"
+                              submit={async () => {
+                                await send.mutateAsync({ path: `/staff/${one.id}/sign-out` });
+                                close();
+                              }}
+                            >
+                              <p className="wide">{t('staff.sign-out-note', { name: doctorName(one) })}</p>
+                            </Form>
+                          )}
+                        </DialogButton>
+                      )}
                     </div>
                   ),
                 },

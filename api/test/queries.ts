@@ -117,4 +117,10 @@ export const frequent: { name: string; table: string; index: string; sql: string
     index: 'audit_logs_subject_type_subject_id_idx',
     sql: `SELECT * FROM audit_logs WHERE subject_type = 'Child' AND subject_id = 1 ORDER BY id DESC LIMIT 20`,
   },
+  {
+    name: 'what the staff did this month',
+    table: 'audit_logs',
+    index: 'audit_logs_created_at_idx',
+    sql: `SELECT user_id, action, COUNT(*) FROM audit_logs WHERE created_at >= '2026-03-02' AND created_at < '2026-03-03' GROUP BY user_id, action`,
+  },
 ];
