@@ -8,14 +8,14 @@ Requests go through the web server, sign-in checks included.
 
 | Action | Requests | At once | Half within | 95% within | Limit for 95% |
 | --- | --- | --- | --- | --- | --- |
-| Search for a child | 300 | 10 | 46 ms | 79 ms | 300 ms |
-| Book a visit | 200 | 5 | 128 ms | 142 ms | 500 ms |
-| Open a child’s file | 100 | 5 | 37 ms | 53 ms | 300 ms |
-| A day of 600 visits | 30 | 3 | 68 ms | 193 ms | 700 ms |
-| The owner’s dashboard | 20 | 2 | 94 ms | 217 ms | 1500 ms |
-| Late vaccines | 5 | 1 | 556 ms | 616 ms | 3000 ms |
+| Search for a child | 300 | 10 | 50 ms | 81 ms | 300 ms |
+| Book a visit | 200 | 5 | 129 ms | 141 ms | 500 ms |
+| Open a child’s file | 100 | 5 | 39 ms | 59 ms | 300 ms |
+| A day of 600 visits | 30 | 3 | 69 ms | 239 ms | 700 ms |
+| The owner’s dashboard | 20 | 2 | 92 ms | 231 ms | 1500 ms |
+| Late vaccines | 5 | 1 | 554 ms | 640 ms | 3000 ms |
 
-- Backup of everything: 5.0 s
-- Restore of everything: 78.7 s
+- Backup of everything: 4.9 s
+- Restore of everything: 63.2 s
 
 Every query in `api/test/queries.ts` used its own index at this size.

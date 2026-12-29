@@ -65,7 +65,8 @@ class Browser {
     const isForm = body instanceof FormData;
     const reply = await fetch(`${site}/api${path}`, {
       method,
-      headers: { cookie: this.cookie, ...(body && !isForm ? { 'content-type': 'application/json' } : {}) },
+      // This script stands still while docker works, and a kept connection may be closed meanwhile.
+      headers: { connection: 'close', cookie: this.cookie, ...(body && !isForm ? { 'content-type': 'application/json' } : {}) },
       body: body && !isForm ? JSON.stringify(body) : body,
     });
     const cookie = reply.headers.getSetCookie()[0];
@@ -91,7 +92,7 @@ async function test(name, work) {
     console.log(`passed  ${name} (${seconds(start)} s)`);
   } catch (error) {
     results.push({ fullName: name, status: 'failed' });
-    console.log(`FAILED  ${name}\n        ${String(error.stderr || error.stack).slice(0, 1500)}`);
+    console.log(`FAILED  ${name}\n        ${String(error.stderr || error.stack).slice(0, 1500)}${error.cause ? `\n        Cause: ${error.cause.code} ${error.cause.message}` : ''}`);
   }
 }
 
@@ -193,6 +194,26 @@ try {
     await measure('A day of 600 visits', 700, 3, repeat('/visits?day=2026-03-02'));
     await measure('The owner’s dashboard', 1500, 2, repeat('/reports/dashboard?from=2026-03-01&to=2026-03-31', 20));
     await measure('Late vaccines', 3000, 1, repeat('/vaccines/late', 5));
+  });
+
+  await test('P9-01 the live waiting room passes through the web server at once', async () => {
+    const stop = new AbortController();
+    const reply = await fetch(`${site}/api/queue/live`, { signal: stop.signal });
+    const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
+    /** Reads on until a whole board is there. It may come in pieces. */
+    const board = async () => {
+      const late = setTimeout(() => stop.abort(new Error('no board within 3 s')), 3000);
+      for (let text = ''; ; ) {
+        const { value, done } = await reader.read();
+        must(!done, 'the line was closed');
+        text += value;
+        if (/"waiting":.*\n\n/.test(text)) return clearTimeout(late);
+      }
+    };
+    await board();
+    compose('exec', '-T', 'redis', 'redis-cli', 'publish', 'queue-changed', '1');
+    await board();
+    stop.abort();
   });
 
   const browserFile = Buffer.concat([Buffer.from('%PDF-1.4\n'), randomBytes(200_000)]);

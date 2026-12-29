@@ -114,6 +114,8 @@ function Writer({ noteId, childId, onClose }: { noteId: number; childId: number;
   const [checked, setChecked] = useState<Checked | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const next = useRef(1);
+  /** Counts what was asked, since an older answer may arrive last and must not hide a newer warning. */
+  const asked = useRef(0);
   const active = allergies?.allergies.filter(({ endedAt }) => !endedAt) ?? [];
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -121,11 +123,17 @@ function Writer({ noteId, childId, onClose }: { noteId: number; childId: number;
   /** Checks while the doctor types. The server checks again on saving, so this only informs. */
   function check({ items }: { items?: Item[] }) {
     clearTimeout(timer.current);
+    const turn = ++asked.current;
+    const show = (answer: Checked | null) => turn === asked.current && setChecked(answer);
     timer.current = setTimeout(() => {
-      call<Checked>('POST', `/consultations/${noteId}/prescriptions/check`, { items }).then(setChecked, () =>
-        setChecked(null),
-      );
+      call<Checked>('POST', `/consultations/${noteId}/prescriptions/check`, { items }).then(show, () => show(null));
     }, 400);
+  }
+  /** Shows an answer that came another way, and drops any check still on its way. */
+  function replace(answer: Checked | null) {
+    clearTimeout(timer.current);
+    asked.current++;
+    setChecked(answer);
   }
   async function save(values: object) {
     try {
@@ -133,7 +141,7 @@ function Writer({ noteId, childId, onClose }: { noteId: number; childId: number;
       onClose();
     } catch (error) {
       if (error instanceof ApiError && error.details.findings)
-        setChecked((before) => ({ weightKg: before?.weightKg ?? null, findings: error.details.findings as Finding[] }));
+        replace({ weightKg: checked?.weightKg ?? null, findings: error.details.findings as Finding[] });
       throw error;
     }
   }
@@ -141,7 +149,7 @@ function Writer({ noteId, childId, onClose }: { noteId: number; childId: number;
     if (!templateId) return;
     const filled = await call<Checked & { items: Item[] }>('POST', `/consultations/${noteId}/templates/${templateId}`);
     setLines(filled.items.map((start) => ({ key: next.current++, start })));
-    setChecked(filled);
+    replace(filled);
   }
 
   return (
@@ -184,7 +192,7 @@ function Writer({ noteId, childId, onClose }: { noteId: number; childId: number;
             lines.length > 1
               ? () => {
                   setLines(lines.filter((line) => line.key !== key));
-                  setChecked(null);
+                  replace(null);
                 }
               : undefined
           }

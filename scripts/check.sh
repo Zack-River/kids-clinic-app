@@ -14,6 +14,7 @@ if [ "$1" -ge 8 ]; then
   sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; grep -v '^\[' "$out/screens" | cut -c1-300 | tail -${LINES_SHOWN:-70}; }
   more=web/results.json
 fi
+node scripts/tables.mjs
 if [ "$1" -ge 9 ]; then
   rm -f production.json
   node scripts/production.mjs >"$out/production" 2>&1 || { failed=1; grep -v 'ExperimentalWarning' "$out/production" | cut -c1-600 | tail -60; }

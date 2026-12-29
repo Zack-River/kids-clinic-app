@@ -102,6 +102,36 @@ test.describe('the story of a visit', () => {
     await expect(doctor.getByText('Despite the warning: تجربة التحذير')).toBeVisible();
   });
 
+  test('P8-05 an older answer that arrives last does not hide the warning', async () => {
+    await doctor.getByRole('button', { name: 'New prescription' }).click();
+    const line = doctor.getByRole('group', { name: 'Medicine 1' });
+    await line.getByLabel('Medicine', { exact: true }).selectOption({ label: 'Sample paracetamol 120 mg / 5 ml' });
+    await line.getByLabel('Times a day').fill('4');
+    await line.getByLabel('Days').fill('3');
+
+    const check = '**/prescriptions/check';
+    const isSafe = (body: string | null) => body?.includes('"amountPerDose":10,') ?? false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await doctor.route(check, async (route) => {
+      const response = await route.fetch();
+      if (isSafe(route.request().postData())) await held;
+      await route.fulfill({ response });
+    });
+    const safe = doctor.waitForRequest((request) => request.url().endsWith('/check') && isSafe(request.postData()));
+    await line.getByLabel('Amount each time').fill('10');
+    await safe;
+    await line.getByLabel('Amount each time').fill('30');
+    await expect(line.getByText('Dose above the limit:')).toBeVisible();
+    const old = doctor.waitForResponse((response) => isSafe(response.request().postData()));
+    release();
+    await (await old).finished();
+    await doctor.waitForTimeout(300);
+    await expect(line.getByText('Dose above the limit:')).toBeVisible();
+    await doctor.unroute(check);
+    await doctor.getByRole('button', { name: 'Close' }).click();
+  });
+
   test('P8-05 an allergy stops the prescription completely', async () => {
     await doctor.getByRole('button', { name: 'New prescription' }).click();
     const line = doctor.getByRole('group', { name: 'Medicine 1' });

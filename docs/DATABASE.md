@@ -1,0 +1,81 @@
+# Database
+
+MySQL 8.4 with InnoDB. The drawings of every table are in [TABLES.md](TABLES.md), and the source is
+[schema.prisma](../api/prisma/schema.prisma).
+
+## The main path
+
+```mermaid
+erDiagram
+  children ||--o{ child_guardians : has
+  guardians ||--o{ child_guardians : "cares for"
+  child_guardians ||--o{ consents : gives
+  children ||--o{ visits : attends
+  users ||--o{ visits : sees
+  visits ||--o| measurements : "measured in"
+  visits ||--o| consultations : "written in"
+  visits ||--o{ payments : "paid by"
+  consultations ||--o{ diagnoses : names
+  consultations ||--o{ prescriptions : orders
+  prescriptions ||--|{ prescription_items : lists
+  children ||--o{ vaccinations : receives
+  vaccine_batches |o--o{ vaccinations : "comes from"
+  vaccine_batches ||--o{ stock_moves : "counted by"
+  consents ||--o{ messages : allows
+```
+
+## Normal form
+
+Every table is in third normal form: a fact is written once, in the table of the thing it describes.
+
+- **Lists are rows, not text.** Diagnoses, prescription items, ingredients and doctor hours each have a table.
+- **Links between two things have their own table.** `child_guardians` says who a child's guardians are, and `medicine_ingredients` what a medicine holds.
+- **Sums are not stored.** What a visit still owes is its fee minus its payments. The doses left in a batch are the sum of its stock moves.
+- **Age is not stored.** It comes from the birth date.
+- **A link never repeats what it can reach.** A prescription points to its note, the note to its visit, and the visit to the child.
+
+### Copies that are there on purpose
+
+| Copy | Reason |
+| --- | --- |
+| `prescription_items.medicine_name`, `dose_text` | An old prescription must print as it was signed, even if the medicine is renamed |
+| `prescriptions.weight_kg` | The weight the dose was checked with |
+| `visits.fee` | A new price must not change old visits |
+| `audit_logs.actor_name` | The log stays readable, and also keeps names that failed to sign in |
+| `children.search_name`, `guardians.search_name` | The same name without Arabic spelling differences, for the search index |
+| `consultations.doctor_id`, `prescriptions.doctor_id` | The person who wrote it, who may not be the one it was booked with |
+| `queue_days.last_number` | One row to lock, so two patients never get the same number |
+| `child_id` beside a link, in `attachments`, `vaccinations`, `messages` and `consents` | Part of a double key: the database itself refuses a file or a consent of another child |
+
+## Rules the database keeps by itself
+
+`api/test/schema.spec.ts` tries each one with a good row and a bad row.
+
+- Links refuse a delete. Nothing disappears because something else did.
+- Checks refuse impossible rows, such as a visit that ends before it starts, a payment of zero, or a completed visit without a time.
+- `payments`, `stock_moves` and `audit_logs` refuse every change and delete, through triggers.
+- Unique keys stop double work: a payment sent twice, a second dose with the same number, a queue number used twice.
+
+Rules over several rows are kept by the API inside one transaction that locks first:
+no double booking, no payment above the fee, no dose from an empty batch.
+Locks are always taken in the same order: doctor, child, visit.
+
+## Indexes
+
+Each index serves a query that runs often. The full list is in [TABLES.md](TABLES.md#frequent-queries-and-their-indexes).
+
+- **Order of columns.** What is compared with `=` comes first, then the range or the order. `(doctor_id, starts_at)` finds one doctor's day already sorted.
+- **Names** use a full-text index over the cleaned name, so any word may be typed first.
+- **Phones** are stored in one international form, so the beginning of a number can use a normal index.
+- **`(batch_id, change_by)`** holds everything the stock sum needs, so the table itself is not read.
+- **Lists turn pages by the last id seen**, so page 500 costs the same as page 1.
+
+Measured times with 100,000 children are in [SPEED.md](SPEED.md). The first measurement found one slow search:
+a phone number read every family, because one condition covered two tables. It now asks each index on its own,
+and 95% of searches went from 1430 ms to under 100 ms.
+
+## Changing it
+
+1. Edit `api/prisma/schema.prisma`.
+2. Run `sh scripts/migration.sh <name>` and add any `CHECK` by hand to the file it prints.
+3. Add a row for each new check to `api/test/schema.spec.ts`, and each new frequent query to `api/test/queries.ts`.

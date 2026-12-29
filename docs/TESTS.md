@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-283 tests, 0 failed. Checked up to phase 9.
+285 tests, 0 failed. Checked up to phase 9.
 
 ## Phase 0
 
@@ -154,7 +154,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P8-02 | One click enters each demo role, and each sees only its own pages | 6 | Passed |
 | P8-03 | The visit story runs from the parent's request to the owner's dashboard | 3 | Passed |
 | P8-04 | The waiting-room screen changes without a refresh | 1 | Passed |
-| P8-05 | A dose too high shows the warning and asks for a reason | 2 | Passed |
+| P8-05 | A dose too high shows the warning and asks for a reason | 3 | Passed |
 | P8-06 | Wrong fields are marked beside the field | 2 | Passed |
 | P8-07 | An ended session returns to sign-in | 1 | Passed |
 | P8-08 | No page scrolls sideways on a phone | 14 | Passed |
@@ -167,7 +167,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 
 | Case | What must be true | Tests | Result |
 | --- | --- | --- | --- |
-| P9-01 | The production images start from nothing and run without root | 3 | Passed |
+| P9-01 | The production images start from nothing and run without root | 4 | Passed |
 | P9-02 | A backup is encrypted, and restoring it gives the same data | 3 | Passed |
 | P9-03 | The owner is warned when backups stop | 4 | Passed |
 | P9-04 | Search and booking are measured with 100,000 children | 2 | Passed |
