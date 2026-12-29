@@ -11,6 +11,8 @@ Collected while building. Nothing here stopped the work: each line says what was
 | 5 | Where should a second copy of the backups go, away from the server? | They are encrypted and kept on the server only |
 | 6 | May reception give money back, or should a manager do it? | The owner decides with a switch in the settings. It starts on, and each refund is in the change log |
 | 7 | Update Prisma to version 8? It removes the one known package fault, which never reaches a clinic | Version 7 stays, see [PACKAGES.md](PACKAGES.md) |
+| 8 | Should the entrance open a real door or turnstile? That needs a device to be chosen | A tablet screen checks families in, and reception sees who needs help |
+| 9 | May families take a turn without a booking by themselves? | Yes, until the doctor's day is likely to be full. The owner can switch it off |
 
 ## Medical content
 

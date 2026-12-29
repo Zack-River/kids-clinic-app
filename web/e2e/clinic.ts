@@ -1,7 +1,7 @@
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
 
 export type Role = 'OWNER' | 'MANAGER' | 'DOCTOR' | 'NURSE' | 'RECEPTION';
-export type Who = Role | 'PARENT' | 'VISITOR';
+export type Who = Role | 'PARENT' | 'VISITOR' | 'GATE';
 
 /** Every page, and who opens it. The numbers belong to the invented clinic. */
 export const pages: Record<Who, string[]> = {
@@ -53,6 +53,7 @@ export const pages: Record<Who, string[]> = {
   NURSE: ['/today', '/vaccines/stock', '/warnings'],
   RECEPTION: ['/today', '/children', '/money'],
   PARENT: ['/parent', '/parent/children/1'],
+  GATE: ['/gate'],
 };
 
 export const password = process.env.DUMMY_PASSWORD ?? '';

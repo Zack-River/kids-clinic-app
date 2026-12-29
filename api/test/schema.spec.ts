@@ -198,6 +198,19 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     /ledger_entries_amount/,
   ],
 
+  [
+    'a call from the entrance is answered by someone',
+    [
+      "INSERT INTO gates (name, key_hash, opened_by_id) VALUES ('a', 'a', 1)",
+      'INSERT INTO gate_calls (gate_id, kind, answered_at, answered_by_id) VALUES (LAST_INSERT_ID(), "HELP", NOW(), 1)',
+    ],
+    [
+      "INSERT INTO gates (name, key_hash, opened_by_id) VALUES ('a', 'a', 1)",
+      'INSERT INTO gate_calls (gate_id, kind, answered_at) VALUES (LAST_INSERT_ID(), "HELP", NOW())',
+    ],
+    /gate_calls_answer/,
+  ],
+
   // Care
   [
     'a visit has one consultation',

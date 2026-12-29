@@ -10,6 +10,7 @@ import { PersonLine } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
 import { Finishing, Plans, TurnTime, useDay } from './day.tsx';
 import { useLiveVisits } from './queue.tsx';
+import { GateCalls } from './gates.tsx';
 import { VisitSteps } from './steps.tsx';
 
 export function TodayPage() {
@@ -86,6 +87,7 @@ export function TodayPage() {
         )
       }
     >
+      {can('visit.write') && <GateCalls />}
       {requests.data && requests.data.length > 0 && (
         <Card title={t('requests', { n: requests.data.length })}>
           <Table

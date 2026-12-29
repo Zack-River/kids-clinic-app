@@ -10,6 +10,6 @@ import { VisitsService } from './visits.service.js';
   imports: [DayModule],
   controllers: [VisitsController],
   providers: [VisitsService, ScheduleService, MeasurementsService, QueueService],
-  exports: [VisitsService, ScheduleService],
+  exports: [VisitsService, ScheduleService, QueueService],
 })
 export class VisitsModule {}

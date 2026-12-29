@@ -13,6 +13,8 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 ## What it does
 
 - **It predicts each child's turn** from how long visits really take, and shows the family a time to come instead of a long wait.
+- **An entrance screen where families check themselves in,** for a booking or for a turn without one. It uses only the phone number and the child's date of birth, or a code that changes every few minutes.
+- **A private page that follows one turn live** on the family's phone, without a name, and says how long they may step out.
 - **It finds a better plan when a doctor runs late,** and tells reception which families to call.
 - **It plans vaccine catch-up** in the fewest useful visits, and gives the reason for each date.
 - **It warns early** about a child leaving their own growth curve, an illness on the rise, and a vaccine that will run out or expire.
@@ -33,6 +35,7 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 | ![A child's growth over the reference curves](docs/screens/growth.png) | ![The waiting-room screen, with numbers only](docs/screens/waiting-room.png) |
 | ![The sign-in page, with a giraffe beside a child](docs/screens/sign-in.png) | <img src="docs/screens/parent-ar.png" alt="A parent's page on a phone, in Arabic" width="260"> |
 | <img src="docs/screens/dashboard-phone.png" alt="The dashboard on a phone" width="260"> | <img src="docs/screens/play.png" alt="The game Feed the giraffe on a phone, in Arabic" width="260"> |
+| ![The entrance screen, in Arabic](docs/screens/gate.png) | <img src="docs/screens/turn.png" alt="A family follows its turn on a phone, in Arabic" width="260"> |
 
 ## How it thinks ahead
 
@@ -56,9 +59,9 @@ It is weak in places too: an illness twice as common as usual is found in only 1
 
 ## How it was checked
 
-- 148 written test cases, covered by 374 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
-- With 100,000 invented children, 95% of searches were answered within 137 ms and bookings within 182 ms, on one ordinary computer. [All times](docs/SPEED.md).
-- 35 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
+- 156 written test cases, covered by 408 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- With 100,000 invented children, 95% of searches were answered within 175 ms and bookings within 208 ms, on one ordinary computer. [All times](docs/SPEED.md).
+- 37 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
 ## Start it
@@ -106,6 +109,7 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 
 - A doctor must enter and approve the dose rules, the vaccine schedule and which vaccines are live.
 - Reminders are prepared, and reception sends each one from a WhatsApp link. No company sends them automatically yet.
+- The entrance screen is software on a tablet. It opens no door or turnstile.
 - Backups stay on the same server until you copy them elsewhere.
 
 [PRODUCTION.md](docs/PRODUCTION.md) has the setup, and [QUESTIONS.md](docs/QUESTIONS.md) the open decisions.
@@ -117,7 +121,7 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts work together, with drawings |
 | [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds |
 | [ENGINE.md](docs/ENGINE.md), [MEASURED.md](docs/MEASURED.md) | How the predictions work, where they are weak, and what they achieve |
-| [PLAN.md](docs/PLAN.md) | The eleven phases and their test cases |
+| [PLAN.md](docs/PLAN.md) | The twelve phases and their test cases |
 | [PACKAGES.md](docs/PACKAGES.md) | Known faults in packages, and why none reaches a clinic |
 
 ## Work on it
@@ -130,7 +134,7 @@ Its API describes itself at http://localhost:4000/api/docs. On Linux, the contai
 | Fill it with the invented clinic | `docker compose exec api npm run dummy` |
 | Run the API tests | `docker compose exec api npm test` |
 | Run the browser tests | `sh scripts/screens.sh` |
-| Run every check, about 10 minutes, with Node 22 or later | `sh scripts/check.sh 10` |
+| Run every check, about 13 minutes, with Node 22 or later | `sh scripts/check.sh 11` |
 | Change the database | See [DATABASE.md](docs/DATABASE.md#changing-it) |
 
 Tests use their own database and never touch your data.

@@ -9,9 +9,8 @@ import { Button, Page, Tabs } from '../ui/basics.tsx';
 import { Dialog } from '../ui/form.tsx';
 import { Mark } from '../ui/giraffe.tsx';
 import { Feed } from './feed.tsx';
+import { myNumber } from './my-number.ts';
 import { Pairs } from './pairs.tsx';
-
-const key = 'clinic-my-turn';
 
 /** Games for a family that waits. The page watches the queue for them, so nobody misses their turn. */
 export function PlayPage() {
@@ -19,7 +18,7 @@ export function PlayPage() {
   const { tab } = useParams();
   const { data: clinic } = useRead<Clinic>('/clinic');
   const board = useBoard();
-  const [mine, setMine] = useState(() => sessionStorage.getItem(key) ?? '');
+  const [mine, setMine] = useState(myNumber.get);
   /** The number whose call the family has already seen. */
   const [seen, setSeen] = useState('');
   const call = board?.now.find((one) => String(one.number) === mine);
@@ -77,7 +76,7 @@ export function PlayPage() {
                 value={mine}
                 onChange={({ target }) => {
                   const typed = target.value.replace(/\D/g, '').replace(/^0+/, '');
-                  sessionStorage.setItem(key, typed);
+                  myNumber.set(typed);
                   setMine(typed);
                 }}
               />

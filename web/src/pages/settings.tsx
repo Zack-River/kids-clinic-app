@@ -5,11 +5,13 @@ import { doctorName, week } from '../lib/names.ts';
 import { useMe } from '../lib/session.tsx';
 import type { Person } from '../lib/types.ts';
 import { Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
+import { Gates } from './gates.tsx';
 import { Area, Check, DialogButton, Field, Form, Pick } from '../ui/form.tsx';
 
 type Settings = Record<'clinic_name' | 'clinic_address' | 'clinic_phone' | 'print_footer', string> &
   Record<'visit_fee' | 'booking_days' | 'low_stock' | 'expiry_days', number> & {
     online_booking: boolean;
+    gate_turns: boolean;
     desk_refunds: boolean;
     notice: string;
   };
@@ -61,14 +63,15 @@ export function SettingsPage() {
           </Notice>
         )}
         <Loaded from={settings}>
-          {({ online_booking, desk_refunds, notice }) => (
+          {({ online_booking, gate_turns, desk_refunds, notice }) => (
             <Form<object>
-              key={JSON.stringify([online_booking, desk_refunds, notice])}
+              key={JSON.stringify([online_booking, gate_turns, desk_refunds, notice])}
               action={t('save')}
               submit={(body) => send.mutateAsync({ method: 'PATCH', path: '/clinic/settings', body })}
             >
               <div className="wide">
                 <Check label={t('setting.online_booking')} name="online_booking" defaultChecked={online_booking} />
+                <Check label={t('setting.gate_turns')} name="gate_turns" defaultChecked={gate_turns} />
                 {me.role === 'OWNER' && (
                   <Check label={t('setting.desk_refunds')} name="desk_refunds" defaultChecked={desk_refunds} />
                 )}
@@ -84,6 +87,7 @@ export function SettingsPage() {
           )}
         </Loaded>
       </Card>
+      <Gates />
       <Card title={t('clinic')}>
         <Loaded from={settings}>
           {(values) => (

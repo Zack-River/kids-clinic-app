@@ -27,6 +27,12 @@ export default async function setup(config: FullConfig): Promise<void> {
   await must(await parent.post('/api/portal/sign-in', { data: { phone, code } }));
   await parent.storageState({ path: stateOf('PARENT') });
 
+  // The owner makes an entrance screen of another device, which signs them out there.
+  const gate = await visitor();
+  await must(await gate.post('/api/auth/sign-in', { data: { username: 'owner', password } }));
+  await must(await gate.post('/api/gates', { data: { name: 'Main door' } }));
+  await gate.storageState({ path: stateOf('GATE') });
+
   const hours = Array.from({ length: 7 }, (_, weekday) => ({
     weekday,
     startMinute: 0,

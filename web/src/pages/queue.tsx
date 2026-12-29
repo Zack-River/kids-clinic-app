@@ -35,7 +35,9 @@ export function useLiveVisits(): void {
   const client = useQueryClient();
   useEffect(() => {
     if (board)
-      void client.invalidateQueries({ predicate: ({ queryKey: [path] }) => /^\/(visits|day)/.test(String(path)) });
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [path] }) => /^\/(visits|day|gate-calls)/.test(String(path)),
+      });
   }, [board, client]);
 }
 

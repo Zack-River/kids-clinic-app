@@ -32,6 +32,9 @@ const shown = {
   measurement: { select: { id: true } },
 } as const satisfies Prisma.VisitSelect;
 
+/** A family may check in at the entrance this long before its time. Earlier, it would pass those who are booked sooner. */
+export const earliest = 60 * 60_000;
+
 /** A time with a doctor. An extra child, like a walk-in, takes none of the booked times. */
 type Slot = Pick<Visit, 'childId' | 'doctorId' | 'startsAt' | 'endsAt' | 'isWalkIn'>;
 
@@ -98,12 +101,14 @@ export class VisitsService {
   }
 
   /** Someone at the door: no appointment time is used, and they join the queue now. */
-  async walkIn(actor: StaffActor, { fee, ...input }: WalkIn) {
-    const amount = fee ?? (await this.settings.read()).visit_fee;
+  async walkIn(actor: Actor, { fee, ...input }: WalkIn) {
+    const byStaff = actor.kind === 'staff';
+    const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
     const result = await this.database.write(async (tx) => {
       await this.schedule.checkDoctor(tx, input.doctorId);
       await this.lockChild(tx, input.childId);
       await this.refuseIfWaiting(tx, input.childId);
+      if (!byStaff && (await this.bookedToday(tx, input.childId))) throw new Problem('child_has_visit', 409);
       const now = new Date();
       const visit = await tx.visit.create({
         data: {
@@ -114,12 +119,17 @@ export class VisitsService {
           startsAt: now,
           endsAt: new Date(now.getTime() + 15 * 60_000),
           checkedInAt: now,
-          createdById: actor.id,
+          ...(byStaff ? { createdById: actor.id } : { requestedById: actor.id }),
           ...(await this.nextNumber(tx)),
         },
       });
       const after = { childId: input.childId, doctorId: input.doctorId, queueNumber: visit.queueNumber };
-      await this.audit.record(tx, actor, { action: 'walked_in', type: 'Visit', id: visit.id, after });
+      await this.audit.record(tx, actor, {
+        action: byStaff ? 'walked_in' : 'gate_turn',
+        type: 'Visit',
+        id: visit.id,
+        after,
+      });
       return { id: visit.id, queueNumber: visit.queueNumber };
     });
     this.queue.changed();
@@ -167,6 +177,36 @@ export class VisitsService {
       for (const visit of moved) await this.refuseClash(tx, visit, visit.id);
     });
     this.queue.changed();
+  }
+
+  /** The family says at the entrance that the child is here. Said twice, it is still one arrival. */
+  async arrive(actor: GuardianActor, childId: number): Promise<number> {
+    const id = await this.database.write(async (tx) => {
+      const waiting = { childId, status: { in: ['CHECKED_IN' as const, 'WITH_DOCTOR' as const] } };
+      const seen = await this.bookedToday(tx, childId);
+      if (seen) await lock(tx, 'users', seen.doctorId);
+      await this.lockChild(tx, childId);
+      const here = await tx.visit.findFirst({ where: waiting, select: { id: true } });
+      if (here) return here.id;
+      if (!seen) throw new Problem('no_visit_today', 409);
+      await lock(tx, 'visits', seen.id);
+      const visit = await this.find(tx, seen.id);
+      if (visit.status !== 'SCHEDULED') throw outdated();
+      const now = new Date();
+      if (visit.startsAt.getTime() - now.getTime() > earliest) throw new Problem('gate_too_early', 409);
+      const number = visit.queueNumber ? {} : await this.nextNumber(tx);
+      await this.save(tx, visit, visit.version, { status: 'CHECKED_IN', checkedInAt: now, ...number });
+      await this.audit.record(tx, actor, {
+        action: 'gate_arrival',
+        type: 'Visit',
+        id: visit.id,
+        before: { status: visit.status },
+        after: { status: 'CHECKED_IN' },
+      });
+      return visit.id;
+    });
+    this.queue.changed();
+    return id;
   }
 
   /** Moves a visit along its allowed path. */
@@ -292,6 +332,14 @@ export class VisitsService {
     if (!(await lock(tx, 'children', id))) throw notFound();
     const child = await tx.child.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
     if (child.archivedAt) throw new Problem('child_archived', 409);
+  }
+
+  private bookedToday(tx: Tx, childId: number): Promise<Visit | null> {
+    const { from, to } = dayBounds(this.today(), this.config.timezone);
+    return tx.visit.findFirst({
+      where: { childId, status: 'SCHEDULED', startsAt: { gte: from, lt: to } },
+      orderBy: { startsAt: 'asc' },
+    });
   }
 
   private async refuseIfWaiting(tx: Tx, childId: number): Promise<void> {

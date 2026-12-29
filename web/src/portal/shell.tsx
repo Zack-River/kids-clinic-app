@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useNavigate, useOutletContext } from 'react-router';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { call, queryClient, useRead } from '../lib/api.ts';
 import { LanguageSwitch, useText } from '../lib/language.tsx';
 import type { ChildLine, Clinic } from '../lib/types.ts';
@@ -13,9 +13,10 @@ export interface Parent {
 export function ParentShell() {
   const { t } = useText();
   const navigate = useNavigate();
+  const { pathname: to } = useLocation();
   const { data: clinic } = useRead<Clinic>('/clinic');
   const { data, error } = useRead<Parent>('/portal/me', 60_000);
-  if (error?.status === 401) return <Navigate to="/parent/sign-in" replace state={{ ended: Boolean(data) }} />;
+  if (error?.status === 401) return <Navigate to="/parent/sign-in" replace state={{ ended: Boolean(data), to }} />;
   if (error?.status === 403) return <Navigate to="/" replace />;
   return (
     <div className="parent">

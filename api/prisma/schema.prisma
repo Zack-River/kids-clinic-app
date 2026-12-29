@@ -172,6 +172,8 @@ model User {
   vaccinationsGiven    Vaccination[]          @relation("VaccinationGiver")
   vaccinationsRecorded Vaccination[]          @relation("VaccinationRecorder")
   stockMoves           StockMove[]
+  gates                Gate[]
+  gateCallsAnswered    GateCall[]
 
   @@index([role, isActive])
   @@map("users")
@@ -400,6 +402,42 @@ model Visit {
 }
 
 /// The last number given out each day. Changing the row holds it, so no number repeats.
+/// A screen at the entrance. Its cookie proves which one it is, and only the hash is kept.
+model Gate {
+  id         Int       @id @default(autoincrement()) @db.UnsignedInt
+  name       String    @db.VarChar(60)
+  keyHash    String    @unique @map("key_hash") @db.Char(64)
+  openedById Int       @map("opened_by_id") @db.UnsignedInt
+  openedAt   DateTime  @default(now()) @map("opened_at") @db.DateTime(0)
+  seenAt     DateTime? @map("seen_at") @db.DateTime(0)
+  closedAt   DateTime? @map("closed_at") @db.DateTime(0)
+  openedBy   User      @relation(fields: [openedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  calls GateCall[]
+
+  @@map("gates")
+}
+
+/// A family at the entrance who needs a person from reception.
+model GateCall {
+  id           Int          @id @default(autoincrement()) @db.UnsignedInt
+  gateId       Int          @map("gate_id") @db.UnsignedInt
+  kind         GateCallKind
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(0)
+  answeredAt   DateTime?    @map("answered_at") @db.DateTime(0)
+  answeredById Int?         @map("answered_by_id") @db.UnsignedInt
+  gate         Gate         @relation(fields: [gateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  answeredBy   User?        @relation(fields: [answeredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([answeredAt, createdAt])
+  @@map("gate_calls")
+}
+
+enum GateCallKind {
+  NEW_FAMILY
+  HELP
+}
+
 model QueueDay {
   day        DateTime @id @db.Date
   lastNumber Int      @map("last_number") @db.UnsignedSmallInt

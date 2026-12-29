@@ -23,6 +23,8 @@ const fields = {
   expiry_days: z.coerce.number().int().min(1).max(365),
   /** Parents may ask for a visit from home. */
   online_booking: flag,
+  /** A family may take a turn without a booking at the entrance screen. */
+  gate_turns: flag,
   /** Reception may give money back. Only an owner decides this. */
   desk_refunds: flag,
   /** A line for families, on their pages and on the waiting-room screen. */
@@ -43,6 +45,7 @@ const defaults = {
   low_stock: 5,
   expiry_days: 60,
   online_booking: true,
+  gate_turns: true,
   desk_refunds: true,
   notice: '',
 };

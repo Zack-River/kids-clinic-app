@@ -267,7 +267,7 @@ try {
 
   await test('P9-07 the GitHub file is valid and runs the same checks', () => {
     const file = readFileSync(join(root, '.github/workflows/test.yml'), 'utf8');
-    must(file.includes('scripts/check.sh 10'), 'it runs something else');
+    must(file.includes('scripts/check.sh 11'), 'it runs something else');
     run('docker', ['run', '--rm', '-v', `${root}:/work:ro`, '-w', '/work', 'rhysd/actionlint:latest', '-color=false', '.github/workflows/test.yml']);
   });
 

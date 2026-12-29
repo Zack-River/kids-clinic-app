@@ -11,6 +11,7 @@ import { DayModule } from './day/day.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { FamiliesModule } from './families/families.module.js';
 import { FilesModule } from './files/files.module.js';
+import { GateModule } from './gate/gate.module.js';
 import { GrowthModule } from './growth/growth.module.js';
 import { HealthController } from './health/health.controller.js';
 import { JobsModule } from './jobs/jobs.module.js';
@@ -38,6 +39,7 @@ import { WarningsModule } from './warnings/warnings.module.js';
     FilesModule,
     DayModule,
     VisitsModule,
+    GateModule,
     ConsultationsModule,
     CatalogueModule,
     PrescriptionsModule,

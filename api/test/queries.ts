@@ -4,6 +4,12 @@
  */
 export const frequent: { name: string; table: string; index: string; sql: string }[] = [
   {
+    name: 'families waiting at the entrance',
+    table: 'gate_calls',
+    index: 'gate_calls_answered_at_created_at_idx',
+    sql: 'SELECT * FROM gate_calls WHERE answered_at IS NULL ORDER BY created_at',
+  },
+  {
     name: "a doctor's day",
     table: 'visits',
     index: 'visits_doctor_id_starts_at_idx',

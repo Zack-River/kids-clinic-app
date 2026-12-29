@@ -61,6 +61,9 @@ flowchart TD
   growth --> families
   day[day: predictions and plans] --> visits
   portal --> day
+  gate[gate: check-in and live turn] --> visits
+  gate --> day
+  gate --> families
   warnings --> growth
   warnings --> consultations
   warnings --> vaccines
@@ -73,6 +76,10 @@ flowchart TD
     settings
   end
 ```
+
+An entrance screen is a device that a manager has opened. It holds its own secret cookie and no staff session, so it can only
+find a family by phone and date of birth, check a child in and call reception. Its code for phones is signed and changes every five minutes.
+The address that follows a turn is signed too, and works only on that day.
 
 The arrows show which part needs the data of which. Each request takes the same way:
 
@@ -249,4 +256,4 @@ flowchart LR
   production --> result[TESTS.md]
 ```
 
-`sh scripts/check.sh 10` runs all of it, here and on GitHub.
+`sh scripts/check.sh 11` runs all of it, here and on GitHub.

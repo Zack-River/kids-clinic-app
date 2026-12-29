@@ -13,6 +13,7 @@ const areas = {
   ],
   'Vaccines and growth': ['Vaccine', 'VaccineSchedule', 'VaccineBatch', 'Vaccination', 'StockMove', 'GrowthReference'],
   Reminders: ['Message'],
+  'The entrance': ['Gate', 'GateCall'],
 };
 
 const source = readFileSync('api/prisma/schema.prisma', 'utf8');

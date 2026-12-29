@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-321 tests, 0 failed. Checked up to phase 9.
+408 tests, 0 failed. Checked up to phase 11.
 
 ## Phase 0
 
@@ -10,13 +10,13 @@ Written by `scripts/phase.mjs`. Do not edit.
 | --- | --- | --- | --- |
 | P0-01 | The API runs on Fastify | 1 | Passed |
 | P0-02 | The health page reports the database and Redis, and fails when one is away | 2 | Passed |
-| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 55 | Passed |
+| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 56 | Passed |
 | P0-04 | Wrong input is answered with the name of each wrong field | 2 | Passed |
 | P0-05 | An unknown address gets the same error shape as every other error | 1 | Passed |
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 20 | Passed |
+| P0-09 | Each frequent query uses an index | 23 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -164,12 +164,12 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P8-05 | A dose too high shows the warning and asks for a reason | 3 | Passed |
 | P8-06 | Wrong fields are marked beside the field | 2 | Passed |
 | P8-07 | An ended session returns to sign-in | 1 | Passed |
-| P8-08 | No page scrolls sideways on a phone | 14 | Passed |
-| P8-09 | No page has a serious accessibility fault | 16 | Passed |
-| P8-10 | Every page has one heading, and the browser tab carries its name | 14 | Passed |
+| P8-08 | No page scrolls sideways on a phone | 16 | Passed |
+| P8-09 | No page has a serious accessibility fault | 18 | Passed |
+| P8-10 | Every page has one heading, and the browser tab carries its name | 16 | Passed |
 | P8-11 | Receipt, prescription and vaccine card print cleanly | 4 | Passed |
 | P8-12 | The guided tour runs and can be skipped | 1 | Passed |
-| P8-13 | Every page fits every size, from a small phone to a wide screen, in both languages | 18 | Passed |
+| P8-13 | Every page fits every size, from a small phone to a wide screen, in both languages | 20 | Passed |
 | P8-14 | A waiting family plays both games by touch or keyboard, and is told when their turn comes | 4 | Passed |
 | P8-15 | The owner compares periods, sees debts and staff, and closes booking or refunds | 3 | Passed |
 
@@ -185,3 +185,37 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P9-06 | A real clinic starts with one owner and no invented data | 2 | Passed |
 | P9-07 | The GitHub test file runs the same checks | 1 | Passed |
 | P9-08 | Known package faults are listed and none reaches production unexplained | 1 | Passed |
+
+## Phase 10
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P10-01 | The day is simulated correctly: with fixed lengths, every turn is exact | 3 | Passed |
+| P10-02 | Predicted turns are closer than the booked lengths, and eight of ten real times fall inside their range | 3 | Passed |
+| P10-03 | The longer a booked child does not come, the less the plan waits for them | 1 | Passed |
+| P10-04 | The chance of a missed visit is learned only when that beats the average | 2 | Passed |
+| P10-05 | A new plan keeps every rule, and is offered only when it also helps on days it was not chosen on | 2 | Passed |
+| P10-06 | A plan is saved for all its families or none, and each new time is in the log | 2 | Passed |
+| P10-07 | The best times for one more child come first, also beside a family that often misses | 3 | Passed |
+| P10-08 | Staff, the waiting-room screen and each parent see the same turns, and a parent only their own | 2 | Passed |
+| P10-09 | The vaccine plan costs the same as the best one found by trying every way | 1 | Passed |
+| P10-10 | A plan respects ages, gaps, live vaccines, closed days and expiry dates, and says why each day was chosen | 5 | Passed |
+| P10-11 | Two live vaccines are given on one day or four weeks apart, never between | 1 | Passed |
+| P10-12 | A child whose growth leaves their own curve is found, and one wrong number is not enough | 5 | Passed |
+| P10-13 | A rise in one illness is found, and a steady clinic is seldom warned | 4 | Passed |
+| P10-14 | The coming need for each vaccine is forecast, with what to order and what will expire | 2 | Passed |
+| P10-15 | Each role reaches only the predictions of its work | 1 | Passed |
+| P10-16 | The screens for all of this work on a phone and a computer, in both languages | 14 | Passed |
+
+## Phase 11
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P11-01 | Only a device that a manager has opened is an entrance screen, it holds no staff session, and closing it works at once | 4 | Passed |
+| P11-02 | A family is found only by phone and date of birth together, and guessing is stopped | 4 | Passed |
+| P11-03 | A booked child gets one number, also when several press at once, and not hours before the time | 2 | Passed |
+| P11-04 | A child without a booking gets a turn with a doctor who has room, and the owner can switch this off | 2 | Passed |
+| P11-05 | The code on the screen works for a few minutes, and only for the parent's own children | 2 | Passed |
+| P11-06 | The private page follows one turn without names, only today, and its address cannot be guessed | 3 | Passed |
+| P11-07 | Reception sees a new family or a call for help until someone answers | 3 | Passed |
+| P11-08 | The entrance screen and the private page work on a phone and a computer, in both languages | 8 | Passed |

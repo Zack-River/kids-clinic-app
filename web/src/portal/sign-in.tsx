@@ -11,7 +11,7 @@ export function ParentSignIn() {
   const { t } = useText();
   const navigate = useNavigate();
   const { data: clinic } = useRead<Clinic>('/clinic');
-  const { ended } = (useLocation().state ?? {}) as { ended?: boolean };
+  const { ended, to = '/parent' } = (useLocation().state ?? {}) as { ended?: boolean; to?: string };
   // Null until there is a code to type. Reception may have given one before the parent came here.
   const [code, setCode] = useState<{ sentTo?: string } | null>(null);
   const phone = (
@@ -54,7 +54,7 @@ export function ParentSignIn() {
             submit={async (values) => {
               await call('POST', '/portal/sign-in', { phone: code.sentTo, ...values });
               queryClient.clear();
-              void navigate('/parent', { replace: true });
+              void navigate(to, { replace: true });
             }}
             more={
               <Button look="quiet" onClick={() => setCode(null)}>

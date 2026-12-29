@@ -3,6 +3,7 @@ import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { forbidden, Problem } from '../common/problem.js';
 import { ACCESS, type Access } from './access.js';
+import { GateDoorService } from './gate-door.service.js';
 import { SessionService } from './session.service.js';
 
 @Injectable()
@@ -12,6 +13,7 @@ export class AccessGuard implements CanActivate, OnModuleInit {
     private readonly discovery: DiscoveryService,
     private readonly scanner: MetadataScanner,
     private readonly sessions: SessionService,
+    private readonly gates: GateDoorService,
   ) {}
 
   /** A forgotten access rule stops the server instead of opening a door. */
@@ -36,6 +38,11 @@ export class AccessGuard implements CanActivate, OnModuleInit {
     if (request.method !== 'GET' && from && from !== 'same-origin' && from !== 'none') throw forbidden('other_website');
 
     if (access === 'public') return true;
+    if (access === 'gate') {
+      request.gate = await this.gates.gate(request);
+      if (!request.gate) throw forbidden('gate_closed');
+      return true;
+    }
 
     const actor = await this.sessions.actor(request);
     if (!actor) throw new Problem('sign_in_needed', 401);

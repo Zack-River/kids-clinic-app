@@ -218,12 +218,16 @@ describe('phase 1: sign-in and staff', () => {
     const closed = Object.entries<Record<string, { description: string }>>(paths).flatMap(([path, methods]) =>
       Object.entries(methods)
         .filter(([, operation]) => !operation.description.startsWith('Open'))
-        .map(([method]) => [method.toUpperCase(), path.replace('/api', '').replace(/\{\w+\}/g, '1')] as const),
+        .map(([method, { description }]) => {
+          // An entrance screen has no session to renew, so it hears that it is closed.
+          const refusal = description === 'Needs an open entrance screen.' ? 403 : 401;
+          return [method.toUpperCase(), path.replace('/api', '').replace(/\{\w+\}/g, '1'), refusal] as const;
+        }),
     );
     expect(closed.length).toBeGreaterThan(8);
-    for (const [method, path] of closed) {
+    for (const [method, path, refusal] of closed) {
       const answer = await clinic.visitor().send(method as 'GET', path, method === 'GET' ? undefined : {});
-      expect(`${method} ${path} ${answer.status}`).toBe(`${method} ${path} 401`);
+      expect(`${method} ${path} ${answer.status}`).toBe(`${method} ${path} ${refusal}`);
     }
   });
 

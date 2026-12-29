@@ -2,7 +2,7 @@
 
 Written by `scripts/tables.mjs` from the schema file. Do not edit. The reasons are in [DATABASE.md](DATABASE.md).
 
-35 tables. PK is the key, FK a link, UK a value that cannot repeat.
+37 tables. PK is the key, FK a link, UK a value that cannot repeat.
 Most tables also name the staff member who wrote the row. Those links are drawn only where they matter.
 
 ## Staff, settings and the change log
@@ -470,12 +470,37 @@ erDiagram
   }
 ```
 
+## The entrance
+
+```mermaid
+erDiagram
+  gates {
+    int id PK
+    string name
+    string key_hash UK
+    int opened_by_id FK
+    datetime opened_at
+    datetime seen_at
+    datetime closed_at
+  }
+  gates ||--o{ gate_calls : gate
+  gate_calls {
+    int id PK
+    int gate_id FK
+    gatecallkind kind
+    datetime created_at
+    datetime answered_at
+    int answered_by_id FK
+  }
+```
+
 ## Frequent queries and their indexes
 
 Tested on every run in P0-09, and with 100,000 children in P9-05.
 
 | Query | Index |
 | --- | --- |
+| Families waiting at the entrance | `gate_calls_answered_at_created_at_idx` |
 | A doctor's day | `visits_doctor_id_starts_at_idx` |
 | The clinic's day | `visits_starts_at_idx` |
 | Requests waiting for reception | `visits_status_starts_at_idx` |

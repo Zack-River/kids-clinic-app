@@ -14,6 +14,7 @@ import { ChildVaccines } from './pages/child-vaccines.tsx';
 import { ChildVisits } from './pages/child-visits.tsx';
 import { ChildrenPage } from './pages/children.tsx';
 import { DashboardPage } from './pages/dashboard.tsx';
+import { GatePage } from './pages/gate.tsx';
 import { MedicinesPage } from './pages/medicines.tsx';
 import { MessagesPage } from './pages/messages.tsx';
 import { MoneyPage } from './pages/money.tsx';
@@ -22,11 +23,13 @@ import { SettingsPage } from './pages/settings.tsx';
 import { SignInPage } from './pages/sign-in.tsx';
 import { StaffPage } from './pages/staff.tsx';
 import { TodayPage } from './pages/today.tsx';
+import { TurnPage } from './pages/turn.tsx';
 import { VaccinesPage } from './pages/vaccines.tsx';
 import { VerifyPage } from './pages/verify.tsx';
 import { VisitPage } from './pages/visit.tsx';
 import { WarningsPage } from './pages/warnings.tsx';
 import { PlayPage } from './play/page.tsx';
+import { ParentArrive } from './portal/arrive.tsx';
 import { ParentChildPage } from './portal/child.tsx';
 import { ParentHome } from './portal/home.tsx';
 import { ParentShell } from './portal/shell.tsx';
@@ -43,6 +46,8 @@ const only = (to: Permission | Permission[], page: ReactNode) => <Allowed to={[t
 export const router = createBrowserRouter([
   { path: 'sign-in', element: <SignInPage /> },
   { path: 'queue', element: <QueuePage /> },
+  { path: 'gate', element: <GatePage /> },
+  { path: 'turn/:key', element: <TurnPage /> },
   { path: 'play/:tab?', element: <PlayPage /> },
   { path: 'verify/:code', element: <VerifyPage /> },
   { path: 'parent/sign-in', element: <ParentSignIn /> },
@@ -52,6 +57,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <ParentHome /> },
       { path: 'children/:id', element: <ParentChildPage /> },
+      { path: 'arrive/:code', element: <ParentArrive /> },
     ],
   },
   {

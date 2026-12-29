@@ -25,6 +25,7 @@ How each phase runs:
 | 8 | All screens, English and Arabic | 4, 5, 45 |
 | 9 | Production, backup, speed | 1, 40, 43, 46 |
 | 10 | Predictions, replanning, catch-up plans, early warnings | New |
+| 11 | Check-in at the entrance, and a private page that follows each turn | New |
 
 ## Phase 0: foundation
 
@@ -210,3 +211,14 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P10-14 The coming need for each vaccine is forecast, with what to order and what will expire
 - P10-15 Each role reaches only the predictions of its work
 - P10-16 The screens for all of this work on a phone and a computer, in both languages
+
+## Phase 11: the entrance
+
+- P11-01 Only a device that a manager has opened is an entrance screen, it holds no staff session, and closing it works at once
+- P11-02 A family is found only by phone and date of birth together, and guessing is stopped
+- P11-03 A booked child gets one number, also when several press at once, and not hours before the time
+- P11-04 A child without a booking gets a turn with a doctor who has room, and the owner can switch this off
+- P11-05 The code on the screen works for a few minutes, and only for the parent's own children
+- P11-06 The private page follows one turn without names, only today, and its address cannot be guessed
+- P11-07 Reception sees a new family or a call for help until someone answers
+- P11-08 The entrance screen and the private page work on a phone and a computer, in both languages
