@@ -5,6 +5,7 @@ import { fitsEverySize, looksRight } from '../looks.ts';
 /** The pages of a hospital, for whoever opens them. The numbers of the records are looked up. */
 async function pagesOf(role: Role, request: APIRequestContext): Promise<string[]> {
   const read = async (path: string) => (await request.get(`/api${path}`)).json();
+  const rooms = async () => (await read('/beds')).flatMap((ward: { rooms: { id: number }[] }) => ward.rooms);
   if (role === 'OWNER') {
     const [[surgery], [bill]] = [await read('/surgeries?status=REQUESTED'), await read('/bills?status=ISSUED')];
     const tabs = 'departments services questions positions rooms theatres procedures equipment tests insurers';
@@ -12,6 +13,7 @@ async function pagesOf(role: Role, request: APIRequestContext): Promise<string[]
       '/setup',
       ...tabs.split(' ').map((tab) => `/setup/${tab}`),
       '/beds',
+      ...(await rooms()).slice(0, 2).map(({ id }: { id: number }) => `/beds/room/${id}`),
       '/beds/waiting',
       '/beds/outlook',
       '/surgery',

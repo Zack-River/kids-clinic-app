@@ -1105,7 +1105,9 @@ enum RoomGuests {
 enum BedState {
   READY
   CLEANING
-  CLOSED
+  REPAIR
+  BROKEN
+  REMOVED
 }
 
 enum AdmissionKind {

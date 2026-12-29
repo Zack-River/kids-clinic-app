@@ -14,6 +14,7 @@ import {
   CancelAdmission,
   Discharge,
   DoseInput,
+  MapFilter,
   NoteText,
   OrderInput,
   SignsInput,
@@ -32,8 +33,8 @@ export class BedsController {
 
   @Can('bed.read', 'Every ward, room and bed, with who lies there and who comes next')
   @Get('beds')
-  map(@Filters(WardFilter) { departmentId }: WardFilter) {
-    return this.beds.map(departmentId);
+  map(@Filters(MapFilter) filter: MapFilter) {
+    return this.beds.map(filter);
   }
 
   @Can('admit', 'The best bed for everyone who waits, chosen together')
@@ -55,7 +56,7 @@ export class BedsController {
     return this.beds.outlook();
   }
 
-  @Can('admit', 'Marks a bed as clean, in cleaning, or closed')
+  @Can('admit', 'Marks a bed as ready, in cleaning, under repair, broken or removed')
   @Put('beds/:id/state')
   @HttpCode(204)
   setState(@Id() id: number, @Input(BedStateInput) input: BedStateInput, @Me() me: StaffActor) {

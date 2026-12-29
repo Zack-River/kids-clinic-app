@@ -1819,53 +1819,159 @@ table + .muted {
   font-weight: 400;
 }
 
-/* The map of beds */
-.rooms {
-  display: grid;
-  gap: 1.1rem;
+/* The map of beds: a small home for each room, and in it the beds themselves */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
+.rooms,
 .beds {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
-  gap: 0.6rem;
-  margin-top: 0.4rem;
+  gap: 1.5rem 1rem;
 }
+.rooms {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+}
+.beds {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  padding-block: 0.75rem;
+}
+.rooms li,
+.beds li {
+  display: grid;
+  min-width: 0;
+}
+.room,
 .bed {
+  position: relative;
   display: grid;
   align-content: start;
-  justify-items: start;
+  justify-items: center;
+  gap: 0.15rem;
   min-width: 0;
-  min-height: 5.5rem;
-  padding: 0.6rem 0.85rem;
+  padding: 0.5rem 0.25rem;
+  border: 0;
   border-radius: 14px;
-  border-inline-start: 6px solid var(--lilac-ink);
-  background: var(--lilac);
-  line-height: 1.4;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  text-align: center;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
-.bed a {
-  color: inherit;
+button.bed {
+  cursor: pointer;
+}
+.room strong,
+.bed strong {
+  margin-top: 0.4rem;
+  font-size: 1.1rem;
+}
+.home-drawing {
+  width: 4.75rem;
+  transition: transform 0.15s;
+}
+.home-drawing .walls {
+  fill: var(--main-pale);
+}
+.home-drawing .roof {
+  fill: none;
+  stroke: var(--main);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-drawing .door {
+  fill: var(--main);
+}
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+.dots i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--blanket);
+}
+.dots.key {
+  justify-content: start;
+  gap: 0.3rem 1.25rem;
+  margin-top: 1rem;
+}
+/* Red is taken or reserved, green is free, yellow waits, and grey is broken or gone. */
+.bed,
+.dots i {
+  --blanket: #8b979d;
+  --words: #47545a;
+}
+.bed:is(.occupied, .reserved),
+.dots i:is(.occupied, .reserved) {
+  --blanket: #d3264f;
+  --words: var(--bad);
+}
+.bed.ready,
+.dots i.ready {
+  --blanket: #1f9d61;
+  --words: var(--good);
+}
+.bed:is(.cleaning, .repair),
+.dots i:is(.cleaning, .repair) {
+  --blanket: #f2b600;
+  --words: #6b4e00;
+}
+.bed-drawing {
+  width: 5.5rem;
+  transition: transform 0.15s;
+}
+.bed-drawing .frame {
+  fill: #b9c6c9;
+}
+.bed-drawing .sheet {
+  fill: #f3f7f7;
+}
+.bed-drawing .pillow {
+  fill: #fff;
+  stroke: #cdd8da;
+  stroke-width: 1.5;
+}
+.bed-drawing .head {
+  fill: #7a4a2f;
+}
+.bed-drawing .blanket {
+  fill: var(--blanket);
+}
+.bed-drawing .fold {
+  fill: #fff;
+  opacity: 0.35;
+}
+.bed.removed .bed-drawing {
+  opacity: 0.45;
+}
+:is(a, button):is(.room, .bed):hover svg {
+  transform: translateY(-4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.home-drawing, .bed-drawing) {
+    transition: none;
+  }
+}
+.bed-state {
+  color: var(--words);
   font-weight: 600;
 }
-.bed .button {
-  margin-inline-start: -0.5rem;
-}
-.bed.ready {
-  border-color: var(--good);
-  background: var(--good-pale);
-}
-.bed.reserved {
-  outline: 2px dashed var(--lilac-ink);
-  outline-offset: -2px;
-  background: var(--paper);
-}
-.bed.cleaning {
-  border-color: var(--warn);
-  background: var(--warn-pale);
-}
-.bed.closed {
-  border-color: var(--soft);
-  background: var(--page);
+.bed-patient {
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 /* The day in each theatre */

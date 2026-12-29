@@ -7,6 +7,7 @@ import { doctorName } from '../lib/names.ts';
 import { useCan } from '../lib/session.tsx';
 import type { PatientLine, Person } from '../lib/types.ts';
 import { Badge, Button, Card, Failure, Loaded, Notice, Page, Table, Tabs } from '../ui/basics.tsx';
+import { HomeDrawing } from '../ui/bed.tsx';
 import { Bars } from '../ui/chart.tsx';
 import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions, When } from '../ui/form.tsx';
@@ -15,18 +16,22 @@ import { PatientPicker } from './booking.tsx';
 import { dangerTone } from './signs.tsx';
 import { type StayLine, StaySteps } from './stay-steps.tsx';
 
-interface Bed {
+export const bedStates = ['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED'] as const;
+interface InBed {
+  startsAt: string;
+  endsAt: string;
+  admission: { id: number; priority: number; patient: PatientLine; doctor: Person };
+}
+export interface Bed {
   id: number;
   label: string;
-  state: 'READY' | 'CLEANING' | 'CLOSED';
-  now: {
-    status: 'RESERVED' | 'OCCUPIED';
-    startsAt: string;
-    endsAt: string;
-    admission: { id: number; priority: number; patient: PatientLine; doctor: Person };
-  } | null;
-  next: { startsAt: string }[];
+  state: (typeof bedStates)[number];
+  now: InBed | null;
+  next: InBed[];
 }
+/** What a bed is shown as: red for taken or reserved, green, yellow while it waits, and grey when it is gone. */
+export const lookOf = ({ state, now, next }: Bed) =>
+  now ? 'OCCUPIED' : state === 'READY' && next.length ? 'RESERVED' : state;
 export interface Ward extends Named {
   location: string | null;
   beds: number;
@@ -54,6 +59,20 @@ export function BedsPage() {
       />
       {tab === 'waiting' ? <Waiting /> : tab === 'work' ? <Work /> : tab === 'outlook' ? <Outlook /> : <Map />}
     </Page>
+  );
+}
+
+/** What the four colours of a bed mean. */
+export function StateKey() {
+  const { t } = useText();
+  return (
+    <p className="dots key">
+      {(['occupied', 'ready', 'cleaning', 'broken'] as const).map((look) => (
+        <span key={look}>
+          <i className={look} /> {t(`beds.key.${look}`)}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -91,13 +110,16 @@ function Map() {
           {(rows) => {
             const sum = (key: 'beds' | 'taken' | 'free') => rows.reduce((all, one) => all + one[key], 0);
             return (
-              <Numbers
-                items={[
-                  { title: t('beds.all'), value: number(sum('beds')) },
-                  { title: t('beds.taken'), value: number(sum('taken')) },
-                  { title: t('beds.free'), value: number(sum('free')) },
-                ]}
-              />
+              <>
+                <Numbers
+                  items={[
+                    { title: t('beds.all'), value: number(sum('beds')) },
+                    { title: t('beds.taken'), value: number(sum('taken')) },
+                    { title: t('beds.free'), value: number(sum('free')) },
+                  ]}
+                />
+                <StateKey />
+              </>
             );
           }}
         </Loaded>
@@ -112,54 +134,34 @@ function Map() {
           }
         >
           {one.location && <p className="muted">{one.location}</p>}
-          <div className="rooms">
+          <ul className="rooms">
             {one.rooms.map((room) => (
-              <section key={room.id} aria-label={`${named(one)} ${room.name}`}>
-                <p>
-                  <strong>{room.name}</strong>{' '}
-                  <span className="muted">
+              <li key={room.id}>
+                <Link className="room" to={`/beds/room/${room.id}`}>
+                  <HomeDrawing />
+                  <strong>{room.name}</strong>
+                  <small>
                     {code('room', room.kind)}
                     {room.guests !== 'ANY' && ` · ${code('guests', room.guests)}`}
+                  </small>
+                  <span className="unseen">
+                    {t('beds.free-of', {
+                      free: room.beds.filter((bed) => lookOf(bed) === 'READY').length,
+                      all: room.beds.filter(({ state }) => state !== 'REMOVED').length,
+                    })}
                   </span>
-                </p>
-                <ul className="beds">
-                  {room.beds.map((bed) => (
-                    <BedTile key={bed.id} bed={bed} />
-                  ))}
-                </ul>
-              </section>
+                  <span className="dots" aria-hidden="true">
+                    {room.beds.map((bed) => (
+                      <i key={bed.id} className={lookOf(bed).toLowerCase()} />
+                    ))}
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </Card>
       ))}
     </>
-  );
-}
-
-function BedTile({ bed: { id, label, state, now, next } }: { bed: Bed }) {
-  const { t, code, day } = useText();
-  const mayChange = useCan()('admit');
-  const send = useSend();
-  const look = now?.status ?? state;
-  const change = (to: Bed['state'], word: 'bed.ready' | 'bed.close') => (
-    <Button
-      look="quiet"
-      busy={send.isPending}
-      onClick={() => send.mutate({ method: 'PUT', path: `/beds/${id}/state`, body: { state: to } })}
-    >
-      {t(word)}
-    </Button>
-  );
-  return (
-    <li className={`bed ${look.toLowerCase()}`}>
-      <span>
-        <b>{label}</b> {code('bed', look)}
-      </span>
-      {now && <Link to={`/stays/${now.admission.id}`}>{now.admission.patient.fullName}</Link>}
-      {now && <small>{t('bed.until', { day: day(now.endsAt) })}</small>}
-      {!now && next[0] && <small>{t('bed.next', { day: day(next[0].startsAt) })}</small>}
-      {!now && mayChange && (state === 'READY' ? change('CLOSED', 'bed.close') : change('READY', 'bed.ready'))}
-    </li>
   );
 }
 

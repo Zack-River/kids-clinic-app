@@ -62,10 +62,12 @@ export const Discharge = z.object({
 export type Discharge = z.infer<typeof Discharge>;
 export const CancelAdmission = z.object({ reason: text(255), version });
 export type CancelAdmission = z.infer<typeof CancelAdmission>;
-export const BedStateInput = z.object({ state: z.enum(['READY', 'CLEANING', 'CLOSED']) });
+export const BedStateInput = z.object({ state: z.enum(['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED']) });
 export type BedStateInput = z.infer<typeof BedStateInput>;
 export const WardFilter = z.object({ departmentId: queryId.optional() });
 export type WardFilter = z.infer<typeof WardFilter>;
+export const MapFilter = WardFilter.extend({ roomId: queryId.optional() });
+export type MapFilter = z.infer<typeof MapFilter>;
 
 const whole = (min: number, max: number) => z.number().int().min(min).max(max);
 export const SignsInput = z.object({

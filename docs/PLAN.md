@@ -254,6 +254,7 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P13-09 Each dose is due at its time, given once, and never too early
 - P13-10 A ward medicine passes the same allergy and dose check as a prescription
 - P13-11 Reception sees the place and the dates of a stay, and nothing medical
+- P13-12 A bed under repair, broken or removed takes nobody, and a reserved one is not counted as free
 
 ## Phase 14: surgery
 
@@ -289,3 +290,4 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-07 They go home, the bed is cleaned, and the bill is paid
 - P16-08 The owner adds a question, changes the colour, and switches off a part that is not used
 - P16-09 A hospital of a thousand beds stays quick
+- P16-10 The map shows rooms, a room shows its beds in the colour of their state, and a bed opens its patient

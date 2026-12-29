@@ -498,6 +498,15 @@ export async function fillHospital(
     })),
   );
 
+  // A few of the empty beds are not ready.
+  const lying = new Set(stays.filter((stay) => !isOver(stay)).map(({ bed }) => bed.id));
+  const empty = beds.filter(({ id }) => !lying.has(id));
+  for (const [index, state] of (['CLEANING', 'REPAIR', 'BROKEN', 'REMOVED'] as const).entries())
+    await db.bed.updateMany({
+      where: { id: { in: empty.filter((_, bed) => bed % 20 === 2 + 5 * index).map(({ id }) => id) } },
+      data: { state },
+    });
+
   // Signs of everyone inside, with a few who get worse.
   const signsNow = (sick: number): Signs => ({
     respiration: Math.round(around(16 + 6 * sick, 1.2)),

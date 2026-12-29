@@ -124,6 +124,47 @@ test.describe('a patient through the hospital', () => {
     await expect(nurse.getByRole('table', { name: 'Vital signs' }).getByText('97%')).toBeVisible();
   });
 
+  test('P16-10 the map leads to a room, its beds have their colours, and a bed opens the patient', async () => {
+    const wards = await (await nurse.request.get('/api/beds')).json();
+    type Bed = { id: number; label: string; state: string; now: { admission: { patient: { id: number } } } | null };
+    const rooms: { id: number; name: string; beds: Bed[] }[] = wards.flatMap((one: { rooms: object[] }) => one.rooms);
+    const room = rooms.find(({ beds }) => beds.some(({ now }) => now) && beds.some((bed) => !bed.now))!;
+    const taken = room.beds.find(({ now }) => now)!;
+    const empty = room.beds.find(({ now }) => !now)!;
+
+    await ready(nurse, '/beds');
+    await nurse.locator(`a[href="/beds/room/${room.id}"]`).click();
+    await expect(nurse.getByRole('heading', { level: 1 })).toHaveText(`Room ${room.name}`);
+    const one = (page: Page, label: string) =>
+      page.locator('.bed').filter({ has: page.getByText(`Bed ${label}`, { exact: true }) });
+    const colour = (label: string) =>
+      one(nurse, label)
+        .locator('.blanket')
+        .evaluate((blanket) => getComputedStyle(blanket).fill);
+
+    for (const [state, paint] of [
+      ['Broken', 'rgb(139, 151, 157)'],
+      ['Removed', 'rgb(139, 151, 157)'],
+      ['Maintenance', 'rgb(242, 182, 0)'],
+      ['Cleaning', 'rgb(242, 182, 0)'],
+      ['Free', 'rgb(31, 157, 97)'],
+    ]) {
+      await one(nurse, empty.label).click();
+      await box(nurse).getByLabel('State of the bed').selectOption({ label: state });
+      await press(box(nurse), 'Save');
+      await expect(one(nurse, empty.label).getByText(state, { exact: true })).toBeVisible();
+      expect(await colour(empty.label)).toBe(paint);
+    }
+    expect(await colour(taken.label)).toBe('rgb(211, 38, 79)');
+
+    // The bed itself opens the patient, not only the name under it.
+    await one(nurse, taken.label).locator('svg').click();
+    await expect(nurse).toHaveURL(new RegExp(`/patients/${taken.now!.admission.patient.id}$`));
+    await ready(doctor, `/beds/room/${room.id}`);
+    await one(doctor, taken.label).locator('svg').click();
+    await expect(doctor).toHaveURL(/\/history$/);
+  });
+
   test('P16-06 a surgery gets a time, and nobody passes the theatre door before the checklist is complete', async () => {
     const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     const busy = await (await owner.request.get('/api/surgeries?status=IN_THEATRE')).json();
@@ -169,7 +210,7 @@ test.describe('a patient through the hospital', () => {
     await press(box(doctor), 'Discharge');
     await expect(doctor.getByText('Left', { exact: true })).toBeVisible();
     await ready(nurse, '/beds');
-    await expect(nurse.getByText('Cleaning').first()).toBeVisible();
+    await expect(nurse.getByText('Cleaning or maintenance')).toBeVisible();
 
     await ready(desk, stay);
     await press(desk, 'Open a bill');

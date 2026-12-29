@@ -6,6 +6,7 @@ import { forbidden, notFound, outdated, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { Admission, Bed, Prisma } from '../generated/prisma/client.js';
+import type { BedState } from '../generated/prisma/enums.js';
 import { assignBeds, mixedUntil, whyNot } from './assign.js';
 import type {
   AdmissionFilter,
@@ -17,6 +18,7 @@ import type {
   BedStateInput,
   CancelAdmission,
   Discharge,
+  MapFilter,
 } from './beds.schemas.js';
 import { forecast } from './occupancy.js';
 
@@ -25,6 +27,8 @@ const day = 24 * hour;
 /** Past stays that teach the forecast. */
 const learnDays = 365;
 const arriveDays = 60;
+/** Nobody can lie in these until someone says that they are ready. */
+const stopped: BedState[] = ['REPAIR', 'BROKEN', 'REMOVED'];
 
 const person = { select: { id: true, name: true, title: true } } as const;
 const inBed = {
@@ -77,20 +81,25 @@ export class BedsService {
   }
 
   /** Every room with its beds and who lies there, for the map on the wall. */
-  async map(departmentId?: number) {
+  /** With a room, only that room and its ward. */
+  async map({ departmentId, roomId }: MapFilter) {
+    const inRooms = { id: roomId, departmentId };
     const [wards, rooms, stays] = await Promise.all([
       this.database.department.findMany({
-        where: { kind: 'WARD', isActive: true, id: departmentId },
+        where: { kind: 'WARD', isActive: true, id: departmentId, rooms: roomId ? { some: { id: roomId } } : undefined },
         select: { id: true, nameAr: true, nameEn: true, location: true },
         orderBy: { id: 'asc' },
       }),
       this.database.room.findMany({
-        where: { isActive: true, departmentId },
+        where: { ...inRooms, isActive: true },
         include: { beds: { orderBy: { id: 'asc' } } },
         orderBy: { id: 'asc' },
       }),
       this.database.bedStay.findMany({
-        where: { status: { in: ['RESERVED', 'OCCUPIED'] }, bed: departmentId ? { room: { departmentId } } : undefined },
+        where: {
+          status: { in: ['RESERVED', 'OCCUPIED'] },
+          bed: departmentId || roomId ? { room: inRooms } : undefined,
+        },
         select: {
           bedId: true,
           status: true,
@@ -115,11 +124,9 @@ export class BedsService {
       const taken = beds.filter(({ id }) => staysOf.get(id)?.some(({ status }) => status === 'OCCUPIED')).length;
       return {
         ...ward,
-        beds: beds.length,
+        beds: beds.filter(({ state }) => state !== 'REMOVED').length,
         taken,
-        free: beds.filter(
-          ({ id, state }) => state === 'READY' && !staysOf.get(id)?.some((one) => one.status === 'OCCUPIED'),
-        ).length,
+        free: beds.filter(({ id, state }) => state === 'READY' && !staysOf.has(id)).length,
         rooms: own.map(({ nightPrice, beds: inside, ...room }) => ({
           ...room,
           nightPrice: Number(nightPrice),
@@ -293,7 +300,7 @@ export class BedsService {
       if (!(await lock(tx, 'beds', bedId))) throw notFound();
       const bed = await tx.bed.findUniqueOrThrow({ where: { id: bedId } });
       const open = await tx.bedStay.count({
-        where: { bedId, status: state === 'CLOSED' ? { in: ['RESERVED', 'OCCUPIED'] } : 'OCCUPIED' },
+        where: { bedId, status: stopped.includes(state) ? { in: ['RESERVED', 'OCCUPIED'] } : 'OCCUPIED' },
       });
       if (open) throw new Problem('bed_taken', 409);
       await tx.bed.update({ where: { id: bedId }, data: { state } });
@@ -375,7 +382,7 @@ export class BedsService {
           nameEn: true,
           rooms: {
             where: { isActive: true },
-            select: { _count: { select: { beds: { where: { state: { not: 'CLOSED' } } } } } },
+            select: { _count: { select: { beds: { where: { state: { notIn: stopped } } } } } },
           },
         },
         orderBy: { id: 'asc' },
@@ -454,7 +461,7 @@ export class BedsService {
   private async fit(tx: Tx, admission: Admission, bedId: number): Promise<Bed & { nightPrice: Prisma.Decimal }> {
     if (!(await lock(tx, 'beds', bedId))) throw notFound();
     const { room, ...bed } = await tx.bed.findUniqueOrThrow({ where: { id: bedId }, include: { room: true } });
-    if (bed.state === 'CLOSED' || !room.isActive) throw new Problem('bed_not_ready', 409);
+    if (stopped.includes(bed.state) || !room.isActive) throw new Problem('bed_not_ready', 409);
     // Held too, or a man and a woman could enter two beds of one empty room together.
     await lock(tx, 'rooms', room.id);
     const patient = await tx.patient.findUniqueOrThrow({ where: { id: admission.patientId } });

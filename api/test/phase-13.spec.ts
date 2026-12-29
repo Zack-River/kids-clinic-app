@@ -78,9 +78,29 @@ describe('phase 13: beds', () => {
     expect((await act(desk, next.id, 'admit', { bedId: two })).body.code).toBe('bed_not_ready');
     expect((await nurse.put(`/beds/${two}/state`, { state: 'READY' })).status).toBe(204);
     expect((await act(desk, next.id, 'admit', { bedId: two })).status).toBe(204);
-    expect((await nurse.put(`/beds/${two}/state`, { state: 'CLOSED' })).body.code).toBe('bed_taken');
+    expect((await nurse.put(`/beds/${two}/state`, { state: 'REPAIR' })).body.code).toBe('bed_taken');
     const place = (await nurse.get(`/beds?departmentId=${ward}`)).body[0];
     expect(place).toMatchObject({ beds: 2, taken: 1, free: 0 });
+  });
+
+  it('P13-12 a stopped bed takes nobody, and a reserved one is not counted as free', async () => {
+    const [one, two, three] = await room(3);
+    const set = (bedId: number, state: string) => nurse.put(`/beds/${bedId}/state`, { state });
+    const { id } = await ask();
+    for (const state of ['REPAIR', 'BROKEN', 'REMOVED']) {
+      expect((await set(one, state)).status).toBe(204);
+      expect((await act(desk, id, 'reserve', { bedId: one })).body.code).toBe('bed_not_ready');
+    }
+    expect((await act(desk, id, 'reserve', { bedId: two })).status).toBe(204);
+    expect((await set(two, 'BROKEN')).body.code).toBe('bed_taken');
+    const { roomId } = await clinic.database.bed.findUniqueOrThrow({ where: { id: three } });
+    const [place, ...others] = (await nurse.get(`/beds?roomId=${roomId}`)).body;
+    expect(others).toEqual([]);
+    // The removed bed is shown, and not counted.
+    expect(place).toMatchObject({ beds: 2, taken: 0, free: 1 });
+    expect(place.rooms).toHaveLength(1);
+    expect(place.rooms[0].beds.map(({ state }: { state: string }) => state)).toEqual(['REMOVED', 'READY', 'READY']);
+    expect(place.rooms[0].beds[1].next[0].admission.id).toBe(id);
   });
 
   it('P13-02 two who press together never get the same bed', async () => {
