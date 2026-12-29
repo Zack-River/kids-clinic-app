@@ -191,4 +191,35 @@ describe('the day engine', () => {
     expect(found[0].addedWait).toBeLessThan(1);
     expect(found.find(({ at }) => at === 60)!.addedWait).toBeGreaterThan(20);
   });
+
+  it('P12-10 an hour booked for a root canal is planned as an hour', () => {
+    // Short checks taught the clinic that visits run a fifth over. The long visit follows the same share.
+    const lengths = new Lengths(
+      Array.from({ length: 5000 }, () => ({ doctorId: 1, type: 'ROUTINE' as const, minutes: 18, booked: 15 })),
+    );
+    const random = randomFrom(4);
+    const mean = (booked?: number) =>
+      Array.from({ length: 4000 }, () => lengths.draw(1, 'ROUTINE', random, booked)).reduce(
+        (sum, one) => sum + one,
+        0,
+      ) / 4000;
+    expect(mean()).toBeCloseTo(18, 0);
+    expect(mean(60)).toBeCloseTo(72, 0);
+
+    // Nobody is moved into the hour before them.
+    const long = [90, 150, 210].map((at, index) => person({ id: 10 + index, at, booked: 60 }));
+    const people = [
+      person({ id: 1, state: 'with', at: -5, booked: 60 }),
+      person({ id: 2, at: 30, booked: 60 }),
+      ...long,
+    ];
+    const day = { doctorId: 1, opens: -60, closes: 480, slotMinutes: 15, people };
+    const { moves } = replan(day, lengths, onTime);
+    const times = new Map(people.map(({ id, at }) => [id, at]));
+    for (const { id, by } of moves) times.set(id, times.get(id)! + by);
+    const moved = new Set(moves.map(({ id }) => id));
+    const inOrder = [2, 10, 11, 12].map((id) => ({ id, at: times.get(id)! }));
+    for (const [index, { id, at }] of inOrder.entries())
+      if (index && moved.has(id)) expect(at).toBeGreaterThanOrEqual(inOrder[index - 1].at + 60);
+  });
 });

@@ -237,7 +237,7 @@ function Rules() {
 
 /** A doctor's own templates, and how often they prescribe an antibiotic. Nobody else sees either. */
 function Mine() {
-  const { t, number } = useText();
+  const { t, number, comma } = useText();
   const send = useSend();
   const { data: medicines = [] } = useRead<Medicine[]>('/medicines');
   const templates =
@@ -289,7 +289,7 @@ function Mine() {
                 {
                   title: t('medicine'),
                   show: (row) =>
-                    row.items.map(({ medicine }) => `${medicine.name} ${medicine.strengthLabel}`).join('، '),
+                    row.items.map(({ medicine }) => `${medicine.name} ${medicine.strengthLabel}`).join(comma),
                 },
                 {
                   title: t('actions'),

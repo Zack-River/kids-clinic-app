@@ -5,17 +5,20 @@ import { useText } from '../lib/language.tsx';
 import { doctorName } from '../lib/names.ts';
 import { useCan, useMe } from '../lib/session.tsx';
 import type { Balance, Consultation, Measurement, Visit } from '../lib/types.ts';
-import { Badge, ButtonLink, Card, Loaded, Notice, Page, StatusBadge, Table } from '../ui/basics.tsx';
-import { Area, DialogButton, Field, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
+import { Badge, Card, Loaded, Notice, Page, StatusBadge } from '../ui/basics.tsx';
+import { Area, DialogButton, Field, Form } from '../ui/form.tsx';
 import { Face } from '../ui/face.tsx';
 import { NoteText } from './patient-history.tsx';
+import { Payments } from './payments.tsx';
+import { Questions } from './questions.tsx';
+import { OrderTests, PatientTests } from './tests.tsx';
 import type { Allergies } from './patient-health.tsx';
 import { Prescriptions } from './prescriptions.tsx';
 import { useLiveVisits } from './queue.tsx';
 import { VisitSteps } from './steps.tsx';
 
 export function VisitPage() {
-  const { t, code, day, time, age } = useText();
+  const { t, code, day, time, age, named } = useText();
   const can = useCan();
   const { id } = useParams();
   const visit = useRead<Visit>(`/visits/${id}`);
@@ -30,7 +33,8 @@ export function VisitPage() {
             face={<Face name={found.patient.fullName} id={found.patient.id} big />}
             note={
               <>
-                {age(found.patient.birthDate)} · {code('type', found.type)} · <bdi>{doctorName(found.doctor)}</bdi> ·{' '}
+                {age(found.patient.birthDate)} · {found.service ? named(found.service) : code('type', found.type)} ·{' '}
+                <bdi>{doctorName(found.doctor)}</bdi> ·{' '}
                 <bdi>
                   {day(found.startsAt)} {time(found.startsAt)}
                 </bdi>{' '}
@@ -47,8 +51,17 @@ export function VisitPage() {
             {can('allergy') && <AllergyLine patientId={found.patient.id} />}
             {can('measure') && isHere && <Measure visitId={found.id} />}
             {can('medical') && ['WITH_DOCTOR', 'COMPLETED'].includes(found.status) && <Note visit={found} />}
+            {isHere && <Questions place="VISIT" id={found.id} />}
+            {can('test.read') && isHere && (
+              <Card
+                title={t('nav.tests')}
+                actions={can('test.order') && <OrderTests body={{ patientId: found.patient.id, visitId: found.id }} />}
+              >
+                <PatientTests patientId={found.patient.id} />
+              </Card>
+            )}
             {can('money.take') && !['REQUESTED', 'CANCELLED', 'NO_SHOW'].includes(found.status) && (
-              <Payments visitId={found.id} />
+              <Money visitId={found.id} />
             )}
           </Page>
         );
@@ -58,8 +71,8 @@ export function VisitPage() {
 }
 
 /** Always in sight while someone measures or prescribes. */
-function AllergyLine({ patientId }: { patientId: number }) {
-  const { t, code } = useText();
+export function AllergyLine({ patientId }: { patientId: number }) {
+  const { t, code, comma } = useText();
   const { data } = useRead<Allergies>(`/patients/${patientId}/allergies`);
   if (!data) return null;
   const active = data.allergies.filter(({ endedAt }) => !endedAt);
@@ -67,7 +80,7 @@ function AllergyLine({ patientId }: { patientId: number }) {
     return (
       <Notice tone="bad">
         <strong>{t('allergies')}:</strong>{' '}
-        {active.map(({ substance, severity }) => `${substance} (${code('severity', severity)})`).join('، ')}
+        {active.map(({ substance, severity }) => `${substance} (${code('severity', severity)})`).join(comma)}
       </Notice>
     );
   }
@@ -225,15 +238,11 @@ function Note({ visit }: { visit: Visit }) {
   );
 }
 
-function Payments({ visitId }: { visitId: number }) {
-  const { t, code, day, time, number } = useText();
+function Money({ visitId }: { visitId: number }) {
+  const { t, number } = useText();
   const can = useCan();
-  const options = useOptions();
   const send = useSend();
   const balance = useRead<Balance>(`/visits/${visitId}/payments`);
-  const { data: rules } = useRead<{ desk_refunds: boolean }>('/clinic/settings');
-  const me = useMe();
-  const canRefund = me.role !== 'RECEPTION' || Boolean(rules?.desk_refunds);
   return (
     <Loaded from={balance}>
       {({ fee, paid, left, version, payments }) => (
@@ -270,81 +279,9 @@ function Payments({ visitId }: { visitId: number }) {
           <p>
             {t('fee')}: <strong>{number(fee)}</strong> · {t('money.paid')}: <strong>{number(paid)}</strong>
           </p>
-          {left > 0 && (
-            // The key stays the same until the answer comes, so a second click cannot pay twice.
-            <Form<object>
-              key={payments.length}
-              action={t('pay')}
-              submit={(values) => send.mutateAsync({ path: `/visits/${visitId}/payments`, body: values })}
-            >
-              <input type="hidden" name="requestKey" value={keyFor(`${visitId}:${payments.length}`)} />
-              <Field label={t('amount')} name="amount" type="number" inputMode="decimal" defaultValue={left} />
-              <Pick
-                label={t('method')}
-                name="method"
-                options={options('method', ['CASH', 'CARD', 'TRANSFER', 'WALLET'])}
-              />
-              <Field label={t('note')} name="note" />
-            </Form>
-          )}
-          <Table
-            label={t('payments')}
-            rows={payments}
-            empty={t('payments.none')}
-            columns={[
-              { title: t('number'), show: ({ id }) => id },
-              { title: t('date'), phone: 'head', show: ({ paidAt }) => `${day(paidAt)} ${time(paidAt)}` },
-              { title: t('method'), show: ({ method }) => code('method', method) },
-              {
-                title: t('amount'),
-                show: ({ amount }) => <bdi dir="ltr">{number(amount)}</bdi>,
-                isNumber: true,
-                phone: 'corner',
-              },
-              {
-                title: t('actions'),
-                show: (row) => (
-                  <div className="row">
-                    <ButtonLink to={`/print/receipt/${row.id}`} look="quiet">
-                      {t('receipt')}
-                    </ButtonLink>
-                    {row.amount > 0 && !row.refunded && canRefund && (
-                      <ReasonButton
-                        title="refund"
-                        look="quiet"
-                        name="note"
-                        send={(body) =>
-                          send.mutateAsync({
-                            path: `/payments/${row.id}/refund`,
-                            body: { ...body, requestKey: keyFor(`refund:${row.id}`) },
-                          })
-                        }
-                      />
-                    )}
-                    {row.refunded && <Badge>{t('refunded')}</Badge>}
-                  </div>
-                ),
-              },
-            ]}
-          />
+          <Payments path={`/visits/${visitId}/payments`} left={left} payments={payments} />
         </Card>
       )}
     </Loaded>
   );
-}
-
-const keys = new Map<string, string>();
-/** One key for one intention, however often the page is drawn. */
-function keyFor(intention: string): string {
-  if (!keys.has(intention)) keys.set(intention, newKey());
-  return keys.get(intention)!;
-}
-
-/** crypto.randomUUID exists only on HTTPS and localhost, and a clinic may use a plain address inside its own network. */
-function newKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }

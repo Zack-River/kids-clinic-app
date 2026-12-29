@@ -4,6 +4,7 @@ import { digest, randomToken } from '../common/secret.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import type { Actor } from './actor.js';
 import { permissionsOf } from './permissions.js';
 
@@ -30,6 +31,7 @@ export class SessionService {
     private readonly config: AppConfig,
     private readonly redis: RedisService,
     private readonly database: DatabaseService,
+    private readonly settings: SettingsService,
   ) {}
 
   async open(reply: FastifyReply, kind: Actor['kind'], id: number, secret: string): Promise<void> {
@@ -68,14 +70,24 @@ export class SessionService {
       return { kind: 'guardian', id: guardian.id, name: guardian.fullName, ip: request.ip };
     }
 
-    const user = await this.database.user.findUnique({ where: { id: session.id } });
+    const [user, open] = await Promise.all([
+      this.database.user.findUnique({
+        where: { id: session.id },
+        include: { position: { select: { permissions: { select: { permission: true } } } } },
+      }),
+      this.settings.open(),
+    ]);
     if (!user?.isActive || stampOf(user.passwordHash) !== session.stamp) return undefined;
     return {
       kind: 'staff',
       id: user.id,
       name: user.name,
       role: user.role,
-      can: permissionsOf(user),
+      can: permissionsOf(
+        user,
+        open,
+        user.position?.permissions.map(({ permission }) => permission),
+      ),
       mustChangePassword: user.mustChangePassword,
       ip: request.ip,
     };

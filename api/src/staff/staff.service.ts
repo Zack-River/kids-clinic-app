@@ -21,6 +21,8 @@ const shown = {
   mustChangePassword: true,
   twoStepConfirmedAt: true,
   lastLoginAt: true,
+  departmentId: true,
+  positionId: true,
 } as const;
 
 @Injectable()
@@ -35,11 +37,25 @@ export class StaffService {
     return this.database.user.findMany({ select: shown, orderBy: [{ isActive: 'desc' }, { id: 'asc' }] });
   }
 
+  names() {
+    return this.database.user.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, title: true, role: true },
+      orderBy: { name: 'asc' },
+      take: 5000,
+    });
+  }
+
   /** The names a booking screen needs, and nothing else about them. */
   doctors() {
     return this.database.user.findMany({
       where: { isPractitioner: true, isActive: true },
-      select: { id: true, name: true, title: true },
+      select: {
+        id: true,
+        name: true,
+        title: true,
+        department: { select: { id: true, nameAr: true, nameEn: true } },
+      },
       orderBy: { id: 'asc' },
     });
   }
@@ -49,6 +65,7 @@ export class StaffService {
     const password = randomBytes(9).toString('base64url');
     const passwordHash = await hashPassword(password);
     const user = await this.database.write(async (tx) => {
+      await this.checkPlace(tx, input);
       const created = await tx.user.create({ data: { ...input, passwordHash }, select: shown });
       await this.audit.record(tx, actor, { action: 'created', type: 'User', id: created.id, after: input });
       return created;
@@ -61,6 +78,7 @@ export class StaffService {
       const before = await this.find(tx, actor, id);
       const after = { ...before, ...input };
       this.check(actor, after);
+      await this.checkPlace(tx, after);
       if (id === actor.id && !after.isActive) throw new Problem('not_yourself');
       if (before.role === 'OWNER' && (after.role !== 'OWNER' || !after.isActive)) await this.keepOneOwner(tx, id);
 
@@ -105,6 +123,16 @@ export class StaffService {
     if (user.role === 'OWNER' && actor.role !== 'OWNER') throw forbidden('owner_only');
     const allowed = user.role === 'DOCTOR' ? user.isPractitioner : user.role === 'OWNER' || !user.isPractitioner;
     if (!allowed) throw new Problem('check_fields', 422, { isPractitioner: 'does_not_fit_role' });
+  }
+
+  /** An owner always holds every owner's right, so a position is only for others. */
+  private async checkPlace(tx: Tx, user: { role: string; departmentId?: number | null; positionId?: number | null }) {
+    if (user.departmentId && !(await tx.department.count({ where: { id: user.departmentId } })))
+      throw new Problem('check_fields', 422, { departmentId: 'wrong_department' });
+    if (!user.positionId) return;
+    const position = await tx.position.findUnique({ where: { id: user.positionId } });
+    if (user.role === 'OWNER' || !position?.isActive)
+      throw new Problem('check_fields', 422, { positionId: 'does_not_fit_role' });
   }
 
   /** Locks every owner first, so two owners cannot remove each other at the same moment. */

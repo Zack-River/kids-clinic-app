@@ -13,26 +13,38 @@ import { Icon } from './ui/icons.tsx';
 type Item =
   | 'dashboard'
   | 'today'
+  | 'emergency'
+  | 'beds'
+  | 'surgery'
+  | 'tests'
   | 'patients'
   | 'vaccines'
   | 'warnings'
   | 'medicines'
   | 'money'
+  | 'bills'
   | 'messages'
   | 'staff'
+  | 'setup'
   | 'settings'
   | 'log';
 /** Each page, and the permissions of which one is enough to open it. */
 const items: [Item, ...Permission[]][] = [
   ['dashboard', 'report.read'],
   ['today', 'visit.read'],
+  ['emergency', 'er.arrive'],
+  ['beds', 'bed.read'],
+  ['surgery', 'surgery.read'],
+  ['tests', 'test.read'],
   ['patients', 'family.read'],
   ['vaccines', 'vaccine.read'],
   ['warnings', 'measure', 'medical', 'stock.write'],
   ['medicines', 'catalogue.write'],
   ['money', 'money.take'],
+  ['bills', 'bill.write'],
   ['messages', 'message.read'],
   ['staff', 'staff.manage'],
+  ['setup', 'settings.manage'],
   ['settings', 'settings.manage'],
   ['log', 'audit.read'],
 ];

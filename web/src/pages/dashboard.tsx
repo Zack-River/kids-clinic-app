@@ -65,10 +65,10 @@ interface Board extends Period {
 }
 
 function Overview() {
-  const { t, day, number } = useText();
+  const { t, day, number, uses } = useText();
   const { query, picker } = useRange('days30');
   const board = useReport<Board>(`/reports/dashboard${query}`);
-  const { data: stock = [] } = useRead<StockLine[]>('/stock');
+  const { data: stock = [] } = useRead<StockLine[]>(uses('vaccines') ? '/stock' : null);
   const low = stock.filter((line) => line.low);
   return (
     <Loaded from={board}>

@@ -2,13 +2,15 @@
 
 Written by `scripts/tables.mjs` from the schema file. Do not edit. The reasons are in [DATABASE.md](DATABASE.md).
 
-37 tables. PK is the key, FK a link, UK a value that cannot repeat.
+66 tables. PK is the key, FK a link, UK a value that cannot repeat.
 Most tables also name the staff member who wrote the row. Those links are drawn only where they matter.
 
 ## Staff, settings and the change log
 
 ```mermaid
 erDiagram
+  positions |o--o{ users : position
+  departments |o--o{ users : department
   users {
     int id PK
     role role
@@ -23,6 +25,8 @@ erDiagram
     string two_step_secret
     datetime two_step_confirmed_at
     datetime last_login_at
+    int position_id FK
+    int department_id FK
     datetime created_at
     datetime updated_at
   }
@@ -146,6 +150,8 @@ erDiagram
   users |o--o{ visits : createdBy
   users |o--o{ visits : cancelledBy
   patient_guardians |o--o{ visits : requestedBy
+  departments |o--o{ visits : department
+  services |o--o{ visits : service
   visits {
     int id PK
     int patient_id FK
@@ -155,6 +161,8 @@ erDiagram
     boolean is_walk_in
     datetime starts_at
     datetime ends_at
+    int department_id FK
+    int service_id FK
     decimal fee
     string note
     datetime queue_date
@@ -187,11 +195,14 @@ erDiagram
     datetime taken_at
     int version
   }
-  visits ||--o{ payments : visit
+  bills |o--o{ payments : bill
+  visits |o--o{ payments : visit
   payments |o--o| payments : reverses
+  payments |o--o| payments : billReverses
   payments {
     int id PK
     int visit_id FK
+    int bill_id FK
     decimal amount
     paymentmethod method
     string note
@@ -494,6 +505,396 @@ erDiagram
   }
 ```
 
+## What each place sets up itself
+
+```mermaid
+erDiagram
+  departments {
+    int id PK
+    string name_ar
+    string name_en
+    departmentkind kind
+    string location
+    boolean is_active
+  }
+  departments |o--o{ services : department
+  services {
+    int id PK
+    string name_ar
+    string name_en
+    int department_id FK
+    decimal price
+    int minutes
+    boolean is_active
+  }
+  positions {
+    int id PK
+    string name_ar
+    string name_en UK
+    boolean is_active
+  }
+  positions ||--o{ position_permissions : position
+  position_permissions {
+    int position_id PK, FK
+    string permission PK
+  }
+  departments |o--o{ custom_fields : department
+  custom_fields {
+    int id PK
+    formplace place
+    int department_id FK
+    string name_ar
+    string name_en
+    fieldkind kind
+    string unit
+    decimal minimum
+    decimal maximum
+    boolean is_required
+    boolean is_medical
+    int position
+    boolean is_active
+  }
+  custom_fields ||--o{ custom_options : field
+  custom_options {
+    int id PK
+    int field_id FK
+    string name_ar
+    string name_en
+    boolean is_active
+  }
+  custom_fields ||--o{ custom_answers : field
+  patients |o--o{ custom_answers : patient
+  visits |o--o{ custom_answers : visit
+  admissions |o--o{ custom_answers : admission
+  surgeries |o--o{ custom_answers : surgery
+  custom_answers {
+    int id PK
+    int field_id FK
+    int patient_id FK
+    int visit_id FK
+    int admission_id FK
+    int surgery_id FK
+    string value
+    int saved_by_id FK
+    datetime saved_at
+  }
+```
+
+## Beds and the ward
+
+```mermaid
+erDiagram
+  departments ||--o{ rooms : department
+  rooms {
+    int id PK
+    int department_id FK
+    string name
+    roomkind kind
+    roomguests guests
+    decimal night_price
+    boolean is_active
+  }
+  rooms ||--o{ beds : room
+  beds {
+    int id PK
+    int room_id FK
+    string label
+    bedstate state
+  }
+  patients ||--o{ admissions : patient
+  departments ||--o{ admissions : department
+  admissions {
+    int id PK
+    int patient_id FK
+    int open_patient_id UK
+    int department_id FK
+    int doctor_id FK
+    admissionkind kind
+    admissionstatus status
+    string reason
+    roomkind room_kind
+    int priority
+    decimal weight_kg
+    datetime expected_from
+    datetime expected_to
+    datetime admitted_at
+    datetime ended_at
+    admissionoutcome outcome
+    string summary
+    int created_by_id FK
+    int version
+    datetime created_at
+  }
+  admissions ||--o{ bed_stays : admission
+  beds ||--o{ bed_stays : bed
+  bed_stays {
+    int id PK
+    int admission_id FK
+    int bed_id FK
+    staystatus status
+    int occupied_bed_id UK
+    int open_admission_id UK
+    datetime starts_at
+    datetime ends_at
+    decimal night_price
+    int placed_by_id FK
+  }
+  admissions |o--o{ vital_signs : admission
+  emergency_cases |o--o{ vital_signs : emergency
+  vital_signs {
+    int id PK
+    int admission_id FK
+    int emergency_id FK
+    int respiration
+    int oxygen
+    boolean on_oxygen
+    int systolic
+    int diastolic
+    int pulse
+    consciousness consciousness
+    decimal temperature_c
+    int pain
+    int score
+    int taken_by_id FK
+    datetime taken_at
+  }
+  admissions ||--o{ ward_notes : admission
+  ward_notes {
+    int id PK
+    int admission_id FK
+    int author_id FK
+    string note
+    datetime created_at
+  }
+  admissions ||--o{ ward_medicines : admission
+  medicines ||--o{ ward_medicines : medicine
+  ward_medicines {
+    int id PK
+    int admission_id FK
+    int medicine_id FK
+    decimal amount_per_dose
+    int every_hours
+    datetime starts_at
+    datetime ends_at
+    string instructions
+    string override_reason
+    int ordered_by_id FK
+    datetime stopped_at
+    string stop_reason
+  }
+  ward_medicines ||--o{ ward_doses : wardMedicine
+  ward_doses {
+    int id PK
+    int ward_medicine_id FK
+    datetime due_at
+    dosestate state
+    string note
+    int done_by_id FK
+    datetime done_at
+  }
+```
+
+## Surgery
+
+```mermaid
+erDiagram
+  departments ||--o{ theatres : department
+  theatres {
+    int id PK
+    int department_id FK
+    string name UK
+    int open_minute
+    int close_minute
+    int turnover_minutes
+    boolean is_active
+  }
+  equipment {
+    int id PK
+    string name_ar
+    string name_en UK
+    int count
+  }
+  departments ||--o{ procedures : department
+  procedures {
+    int id PK
+    int department_id FK
+    string name_ar
+    string name_en
+    int minutes
+    decimal price
+    boolean has_side
+    boolean is_active
+  }
+  procedures ||--o{ procedure_equipment : procedure
+  equipment ||--o{ procedure_equipment : equipment
+  procedure_equipment {
+    int procedure_id PK, FK
+    int equipment_id PK, FK
+  }
+  patients ||--o{ surgeries : patient
+  admissions |o--o{ surgeries : admission
+  procedures ||--o{ surgeries : procedure
+  theatres |o--o{ surgeries : theatre
+  surgeries {
+    int id PK
+    int patient_id FK
+    int admission_id FK
+    int procedure_id FK
+    int surgeon_id FK
+    bodyside side
+    urgency urgency
+    surgerystatus status
+    datetime wanted_by
+    int minutes
+    decimal price
+    string note
+    int theatre_id FK
+    datetime starts_at
+    datetime ends_at
+    datetime entered_at
+    datetime left_at
+    datetime completed_at
+    string report
+    string cancel_reason
+    int created_by_id FK
+    datetime created_at
+    int version
+  }
+  surgeries ||--o{ surgery_members : surgery
+  surgery_members {
+    int surgery_id PK, FK
+    int user_id PK, FK
+    teampart part
+  }
+  surgeries ||--o{ safety_checks : surgery
+  safety_checks {
+    int surgery_id PK, FK
+    safetystep step
+    string item PK
+    int done_by_id FK
+    datetime done_at
+  }
+```
+
+## Emergency and tests
+
+```mermaid
+erDiagram
+  patients |o--o{ emergency_cases : patient
+  admissions |o--o| emergency_cases : admission
+  emergency_cases {
+    int id PK
+    int patient_id FK
+    string known_as
+    string complaint
+    emergencystatus status
+    int level
+    int advised
+    datetime arrived_at
+    datetime triaged_at
+    int triaged_by_id FK
+    int doctor_id FK
+    datetime seen_at
+    datetime closed_at
+    emergencyoutcome outcome
+    string note
+    int admission_id FK, UK
+    int created_by_id FK
+    int version
+  }
+  test_types {
+    int id PK
+    testkind kind
+    string name_ar
+    string name_en UK
+    string unit
+    decimal low
+    decimal high
+    decimal critical_low
+    decimal critical_high
+    decimal price
+    boolean is_active
+  }
+  patients ||--o{ test_orders : patient
+  test_types ||--o{ test_orders : testType
+  visits |o--o{ test_orders : visit
+  admissions |o--o{ test_orders : admission
+  emergency_cases |o--o{ test_orders : emergency
+  test_orders {
+    int id PK
+    int patient_id FK
+    int test_type_id FK
+    int visit_id FK
+    int admission_id FK
+    int emergency_id FK
+    boolean is_urgent
+    orderstatus status
+    decimal price
+    int ordered_by_id FK
+    datetime ordered_at
+    datetime taken_at
+    decimal value
+    string report
+    resultflag flag
+    datetime done_at
+    int done_by_id FK
+    datetime read_at
+    int read_by_id FK
+    int version
+  }
+```
+
+## Bills and insurance
+
+```mermaid
+erDiagram
+  insurers {
+    int id PK
+    string name UK
+    string phone
+    boolean is_active
+  }
+  patients ||--o{ policies : patient
+  insurers ||--o{ policies : insurer
+  policies {
+    int id PK
+    int patient_id FK
+    int insurer_id FK
+    string member_number
+    decimal percent
+    decimal bill_limit
+    datetime ends_on
+  }
+  patients ||--o{ bills : patient
+  admissions |o--o| bills : admission
+  policies |o--o{ bills : policy
+  bills {
+    int id PK
+    int patient_id FK
+    int admission_id FK, UK
+    int policy_id FK
+    billstatus status
+    decimal total
+    decimal insurer_share
+    datetime issued_at
+    claimstatus claim
+    string claim_note
+    int created_by_id FK
+    datetime created_at
+    int version
+  }
+  bills ||--o{ bill_lines : bill
+  bill_lines {
+    int id PK
+    int bill_id FK
+    billlinekind kind
+    string title
+    int quantity
+    decimal price
+    string source UK
+  }
+```
+
 ## Frequent queries and their indexes
 
 Tested on every run in P0-09, and with 100,000 patients in P9-05.
@@ -523,3 +924,19 @@ Tested on every run in P0-09, and with 100,000 patients in P9-05.
 | What the staff did this month | `audit_logs_created_at_idx` |
 | Illnesses of the last weeks | `consultations_signed_at_idx` |
 | Doses given in a month | `vaccinations_given_on_idx` |
+| Who waits for a bed | `admissions_status_priority_expected_from_idx` |
+| A patient's stays | `admissions_patient_id_created_at_idx` |
+| The plans of a bed | `bed_stays_bed_id_status_starts_at_idx` |
+| The last signs of a stay | `vital_signs_admission_id_taken_at_idx` |
+| The medicines of a stay | `ward_medicines_admission_id_ends_at_idx` |
+| The doses already given | `ward_doses_ward_medicine_id_due_at_key` |
+| A day in the theatres | `surgeries_starts_at_idx` |
+| Surgeries that wait for a time | `surgeries_status_wanted_by_idx` |
+| A patient's surgeries | `surgeries_patient_id_created_at_idx` |
+| Who is in the emergency department | `emergency_cases_status_arrived_at_idx` |
+| What the laboratory still has to do | `test_orders_status_is_urgent_ordered_at_idx` |
+| A patient's tests | `test_orders_patient_id_ordered_at_idx` |
+| Results that a doctor has not read | `test_orders_ordered_by_id_read_at_done_at_idx` |
+| Bills that are still open | `bills_status_created_at_idx` |
+| Claims at the insurers | `bills_claim_issued_at_idx` |
+| A patient's insurance | `policies_patient_id_ends_on_idx` |

@@ -7,3 +7,5 @@ api/src/generated/
 *.tsbuildinfo
 web/results.json
 production.json
+web/results-hospital.json
+web/shots/

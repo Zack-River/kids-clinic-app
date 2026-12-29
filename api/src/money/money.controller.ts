@@ -29,7 +29,7 @@ export class MoneyController {
   @Can('money.take', 'Takes a payment, whole or part')
   @Post('visits/:id/payments')
   pay(@Id() id: number, @Input(Pay) input: Pay, @Me() me: StaffActor) {
-    return this.payments.pay(me, id, input);
+    return this.payments.pay(me, { visitId: id }, input);
   }
 
   @Can('ledger.write', "Changes a visit's fee, with a reason")

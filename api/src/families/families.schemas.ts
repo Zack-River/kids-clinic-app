@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { day, id, optionalText, paging, text, version } from '../common/input.js';
 
-export const relationship = z.enum(['MOTHER', 'FATHER', 'GRANDPARENT', 'OTHER']);
+export const relationship = z.enum([
+  'MOTHER',
+  'FATHER',
+  'GRANDPARENT',
+  'SPOUSE',
+  'SIBLING',
+  'SON_OR_DAUGHTER',
+  'SELF',
+  'OTHER',
+]);
 const phone = z.string().trim().min(5).max(30);
 
 const patientFields = {

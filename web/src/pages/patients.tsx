@@ -3,12 +3,21 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import type { PatientLine } from '../lib/types.ts';
+import type { Clinic, PatientLine } from '../lib/types.ts';
 import { Button, Card, Loaded, Notice, Page, Table } from '../ui/basics.tsx';
 import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 
-export const relationships = ['MOTHER', 'FATHER', 'GRANDPARENT', 'OTHER'];
+export const relationships = [
+  'MOTHER',
+  'FATHER',
+  'GRANDPARENT',
+  'SPOUSE',
+  'SIBLING',
+  'SON_OR_DAUGHTER',
+  'SELF',
+  'OTHER',
+];
 export const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((value) => ({ value, title: value }));
 
 export function PatientsPage() {
@@ -94,10 +103,19 @@ export function PatientsPage() {
 export function PersonFields() {
   const { t } = useText();
   const options = useOptions();
+  const { data: clinic } = useRead<Clinic>('/clinic');
+  // A grown patient usually comes alone.
+  const first = clinic?.patients === 'EVERYONE' ? 'SELF' : 'MOTHER';
   return (
     <>
       <Field label={t('guardian.name')} name="guardian.person.fullName" />
-      <Pick label={t('relationship')} name="guardian.relationship" options={options('relationship', relationships)} />
+      <Pick
+        key={first}
+        label={t('relationship')}
+        name="guardian.relationship"
+        defaultValue={first}
+        options={options('relationship', relationships)}
+      />
       <Field label={t('phone')} name="guardian.person.phone" type="tel" dir="ltr" />
       <Field label={t('phone.second')} name="guardian.person.secondPhone" type="tel" dir="ltr" />
       <Field label={t('address')} name="guardian.person.address" wide />

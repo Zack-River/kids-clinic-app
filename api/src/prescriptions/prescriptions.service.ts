@@ -9,7 +9,7 @@ import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { MedicineForm } from '../generated/prisma/enums.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { type CheckedMedicine, checkItems, type Finding, measurable } from './dose-check.js';
+import { type CheckedMedicine, checkItems, type Finding, type KnownAllergy, measurable } from './dose-check.js';
 import type { Cancel, Dispense, ItemInput, PrescriptionInput } from './prescriptions.schemas.js';
 
 const units: Record<MedicineForm, string> = {
@@ -240,8 +240,24 @@ export class PrescriptionsService {
       },
     });
     if (!note) throw notFound();
-    const { patient, measurement } = note.visit;
+    const { patient, measurement, startsAt } = note.visit;
+    const weightKg = measurement?.weightKg
+      ? Number(measurement.weightKg)
+      : await this.lastWeight(tx, patient.id, startsAt);
+    return { note, patient, weightKg, ...(await this.examinePatient(tx, { patient, weightKg, at: startsAt, items })) };
+  }
 
+  /** The same facts and the same check, for a visit at the clinic or an order on a ward. */
+  async examinePatient(
+    tx: Tx,
+    facts: {
+      patient: { birthDate: Date; allergies: KnownAllergy[] };
+      weightKg: number | null;
+      at: Date;
+      items: { medicineId?: number; amountPerDose?: number; timesPerDay: number }[];
+    },
+  ) {
+    const { patient, weightKg, at, items } = facts;
     const ids = [...new Set(items.flatMap(({ medicineId }) => medicineId ?? []))];
     const found = await tx.medicine.findMany({
       where: { id: { in: ids }, isActive: true },
@@ -270,16 +286,13 @@ export class PrescriptionsService {
     const rules = await tx.doseRule.findMany({
       where: { ingredientId: { in: ingredientIds }, approvedAt: { not: null } },
     });
-    const weightKg = measurement?.weightKg
-      ? Number(measurement.weightKg)
-      : await this.lastWeight(tx, patient.id, note.visit.startsAt);
     const findings = checkItems({
       items: items.map((item) => ({
         ...item,
         medicine: item.medicineId ? medicines.get(item.medicineId)!.checked : undefined,
       })),
       weightKg,
-      ageDays: daysBetween(patient.birthDate, new Date(localDay(note.visit.startsAt, this.config.timezone))),
+      ageDays: daysBetween(patient.birthDate, new Date(localDay(at, this.config.timezone))),
       rules: rules.map((rule) => ({
         ...rule,
         minMgKgDay: Number(rule.minMgKgDay),
@@ -288,10 +301,10 @@ export class PrescriptionsService {
       })),
       allergies: patient.allergies,
     });
-    return { note, patient, medicines, weightKg, findings };
+    return { medicines, findings };
   }
 
-  private async lastWeight(tx: Tx, patientId: number, at: Date): Promise<number | null> {
+  async lastWeight(tx: Tx, patientId: number, at: Date): Promise<number | null> {
     const since = new Date(at.getTime() - weightLastsDays * 86_400_000);
     const last = await tx.measurement.findFirst({
       where: { visit: { patientId, startsAt: { gte: since, lte: at } }, weightKg: { not: null } },

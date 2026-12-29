@@ -4,6 +4,10 @@ import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 const day = 86_400_000;
 
+/** Printed under every paper of an invented clinic. It is also how one is told from a real clinic. */
+export const inventedFooter = 'بيانات غير حقيقية، وليست نصيحة طبية';
+export const clinicName = 'عيادة الزرافة للأطفال';
+
 /** An invented clinic for trying the app. No person here is real. */
 export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<void> {
   const today = new Date(new Date().toISOString().slice(0, 10));
@@ -14,8 +18,8 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!'): Promise<
     async (tx) => {
       await tx.setting.createMany({
         data: [
-          { key: 'clinic_name', value: 'عيادة الزرافة للأطفال' },
-          { key: 'print_footer', value: 'بيانات غير حقيقية، وليست نصيحة طبية' },
+          { key: 'clinic_name', value: clinicName },
+          { key: 'print_footer', value: inventedFooter },
         ],
       });
 

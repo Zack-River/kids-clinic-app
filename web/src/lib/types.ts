@@ -1,3 +1,5 @@
+import type { Named } from './lists.ts';
+
 export type Role = 'OWNER' | 'MANAGER' | 'DOCTOR' | 'NURSE' | 'RECEPTION';
 export type VisitStatus =
   'REQUESTED' | 'SCHEDULED' | 'CHECKED_IN' | 'WITH_DOCTOR' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -22,7 +24,23 @@ export type Permission =
   | 'allergy'
   | 'file.medical'
   | 'medical'
-  | 'rules.approve';
+  | 'rules.approve'
+  | 'bed.read'
+  | 'admit'
+  | 'ward'
+  | 'discharge'
+  | 'surgery.read'
+  | 'surgery.plan'
+  | 'surgery.team'
+  | 'er.arrive'
+  | 'er.care'
+  | 'test.order'
+  | 'test.read'
+  | 'test.result'
+  | 'bill.write';
+
+/** The parts that an owner can turn on and off. */
+export type Module = 'vaccines' | 'growth' | 'games' | 'beds' | 'surgery' | 'emergency' | 'tests' | 'bills';
 
 export interface Me {
   id: number;
@@ -44,6 +62,10 @@ export interface Clinic {
   bookingDays: number;
   bookingOpen: boolean;
   notice: string;
+  size: 'CLINIC' | 'CENTRE' | 'HOSPITAL';
+  patients: 'CHILDREN' | 'EVERYONE';
+  modules: Module[];
+  colour: string;
   timezone: string;
 }
 /** When a patient will probably be called: eight of ten times between `from` and `to`. */
@@ -56,6 +78,7 @@ export interface Person {
   id: number;
   name: string;
   title: string | null;
+  department?: Named | null;
 }
 export interface PatientLine {
   id: number;
@@ -97,6 +120,8 @@ export interface Visit {
   version: number;
   patient: PatientLine;
   doctor: Person;
+  department: Named | null;
+  service: Named | null;
   measurement: { id: number } | null;
 }
 export interface Measurement {

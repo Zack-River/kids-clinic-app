@@ -205,7 +205,7 @@ interface Dose {
 }
 
 function Schedule() {
-  const { t, day, number } = useText();
+  const { t, day, number, comma } = useText();
   const can = useCan()('rules.approve');
   const send = useSend();
   const vaccines = useRead<{ id: number; name: string; isLive: boolean; schedule: Dose[] }[]>('/vaccines');
@@ -242,7 +242,7 @@ function Schedule() {
                 show: (row) =>
                   row.doses
                     .map(({ dueAgeDays }) => (dueAgeDays ? number(dueAgeDays / 30.4375, 1) : t('schedule.birth')))
-                    .join('، '),
+                    .join(comma),
               },
               { title: t('source'), phone: 'whole', show: (row) => <bdi className="muted">{row.doses[0].source}</bdi> },
               {

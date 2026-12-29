@@ -22,6 +22,12 @@ export class StaffController {
     return this.staff.doctors();
   }
 
+  @AnyStaff('Lists everyone who works here by name, to choose a surgery team')
+  @Get('names')
+  names() {
+    return this.staff.names();
+  }
+
   @Can('staff.manage', 'Adds a staff member and gives a first password')
   @Post()
   create(@Input(StaffInput) input: StaffInput, @Me() me: StaffActor) {

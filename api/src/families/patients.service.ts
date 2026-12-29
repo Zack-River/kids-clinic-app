@@ -9,6 +9,7 @@ import { DatabaseService, type Tx } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { VisitStatus } from '../generated/prisma/enums.js';
+import { SettingsService } from '../settings/settings.service.js';
 import type { Archive, PatientInput, PatientSearch, PatientUpdate, HealthUpdate } from './families.schemas.js';
 import { GuardiansService } from './guardians.service.js';
 import { idsByName, phoneStart } from './search.js';
@@ -31,6 +32,7 @@ export class PatientsService {
     private readonly redis: RedisService,
     private readonly audit: AuditService,
     private readonly guardians: GuardiansService,
+    private readonly settings: SettingsService,
   ) {}
 
   async search({ q, archived, before, size }: PatientSearch) {
@@ -77,7 +79,7 @@ export class PatientsService {
 
   async create(actor: StaffActor, input: PatientInput) {
     const { guardian, evenIfRegistered, ...fields } = input;
-    this.checkBirthDate(fields.birthDate);
+    await this.checkBirthDate(fields.birthDate);
     if (!evenIfRegistered) await this.warnIfRegistered(fields.fullName, fields.birthDate);
 
     return this.database.write(async (tx) => {
@@ -122,7 +124,7 @@ export class PatientsService {
   }
 
   async update(actor: StaffActor, id: number, { version, ...input }: PatientUpdate) {
-    if (input.birthDate) this.checkBirthDate(input.birthDate);
+    if (input.birthDate) await this.checkBirthDate(input.birthDate);
     const data = { ...input, ...(input.fullName ? { searchName: searchable(input.fullName) } : {}) };
     return this.database.write((tx) => this.save(tx, actor, id, version, data, 'changed'));
   }
@@ -137,6 +139,8 @@ export class PatientsService {
       if (archived && (await tx.visit.count({ where: { patientId: id, status: { in: open } } }))) {
         throw new Problem('has_open_visits', 409);
       }
+      if (archived && (await tx.admission.count({ where: { openPatientId: id } })))
+        throw new Problem('has_open_stay', 409);
       const data = { archivedAt: archived ? new Date() : null };
       return this.save(tx, actor, id, version, data, archived ? 'archived' : 'restored');
     });
@@ -159,11 +163,12 @@ export class PatientsService {
     return { version: version + 1 };
   }
 
-  private checkBirthDate(date: Date): void {
+  private async checkBirthDate(date: Date): Promise<void> {
     const today = localDay(new Date(), this.config.timezone);
     const born = isoDay(date);
     if (born > today) throw new Problem('check_fields', 422, { birthDate: 'in_the_future' });
-    if (Number(today.slice(0, 4)) - Number(born.slice(0, 4)) > 21) {
+    const oldest = (await this.settings.read()).patients === 'CHILDREN' ? 21 : 125;
+    if (Number(today.slice(0, 4)) - Number(born.slice(0, 4)) > oldest) {
       throw new Problem('check_fields', 422, { birthDate: 'too_old' });
     }
   }

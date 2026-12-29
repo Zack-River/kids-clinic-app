@@ -4,6 +4,11 @@ import { APP_FILTER } from '@nestjs/core';
 import { AllergiesModule } from './allergies/allergies.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BedsModule } from './beds/beds.module.js';
+import { BillsModule } from './bills/bills.module.js';
+import { EmergencyModule } from './emergency/emergency.module.js';
+import { SurgeryModule } from './surgery/surgery.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { ProblemFilter } from './common/problem.filter.js';
 import { ConsultationsModule } from './consultations/consultations.module.js';
@@ -20,6 +25,7 @@ import { MoneyModule } from './money/money.module.js';
 import { PortalModule } from './portal/portal.module.js';
 import { PrescriptionsModule } from './prescriptions/prescriptions.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { SetupModule } from './setup/setup.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { StaffModule } from './staff/staff.module.js';
 import { VaccinesModule } from './vaccines/vaccines.module.js';
@@ -33,6 +39,7 @@ import { WarningsModule } from './warnings/warnings.module.js';
     AuditModule,
     AuthModule,
     SettingsModule,
+    SetupModule,
     StaffModule,
     FamiliesModule,
     AllergiesModule,
@@ -46,7 +53,12 @@ import { WarningsModule } from './warnings/warnings.module.js';
     VaccinesModule,
     GrowthModule,
     WarningsModule,
+    BedsModule,
+    SurgeryModule,
+    EmergencyModule,
+    OrdersModule,
     MoneyModule,
+    BillsModule,
     ReportsModule,
     MessagesModule,
     PortalModule,

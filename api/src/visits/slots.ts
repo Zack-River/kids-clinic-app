@@ -11,17 +11,18 @@ interface Hour {
 
 export const overlaps = (a: Range, b: Range): boolean => a.start < b.end && b.start < a.end;
 
-/** Every slot that starts and ends inside working hours. */
-export function slotsOf(hours: Hour[]): Range[] {
+/** Every start time inside working hours that leaves room for the visit. A long service takes several slots. */
+export function slotsOf(hours: Hour[], minutes?: number): Range[] {
   return hours.flatMap(({ startMinute, endMinute, slotMinutes }) => {
     const slots: Range[] = [];
-    for (let start = startMinute; start + slotMinutes <= endMinute; start += slotMinutes) {
-      slots.push({ start, end: start + slotMinutes });
+    const length = minutes ?? slotMinutes;
+    for (let start = startMinute; start + length <= endMinute; start += slotMinutes) {
+      slots.push({ start, end: start + length });
     }
     return slots;
   });
 }
 
-/** The working hours that hold a start time, if any. */
-export const hoursAt = <T extends Hour>(hours: T[], minute: number): T | undefined =>
-  hours.find((hour) => hour.startMinute <= minute && minute + hour.slotMinutes <= hour.endMinute);
+/** The working hours that hold a whole visit from a start time, if any. */
+export const hoursAt = <T extends Hour>(hours: T[], minute: number, minutes?: number): T | undefined =>
+  hours.find((hour) => hour.startMinute <= minute && minute + (minutes ?? hour.slotMinutes) <= hour.endMinute);

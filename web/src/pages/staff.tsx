@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
+import { type Named, useList } from '../lib/lists.ts';
 import { doctorName } from '../lib/names.ts';
 import { useMe } from '../lib/session.tsx';
 import type { Role } from '../lib/types.ts';
@@ -18,6 +19,8 @@ interface Member {
   isActive: boolean;
   twoStepConfirmedAt: string | null;
   lastLoginAt: string | null;
+  departmentId: number | null;
+  positionId: number | null;
 }
 const roles = ['OWNER', 'MANAGER', 'DOCTOR', 'NURSE', 'RECEPTION'];
 
@@ -140,7 +143,11 @@ export function StaffPage() {
 }
 
 function MemberFields({ member }: { member?: Member }) {
-  const { t } = useText();
+  const { t, named } = useText();
+  const { data: departments = [] } = useList('departments');
+  const isOwner = useMe().role === 'OWNER';
+  const { data: setup } = useRead<{ positions: (Named & { isActive: boolean })[] }>('/setup/positions');
+  const positions = setup?.positions.filter(({ id, isActive }) => isActive || id === member?.positionId) ?? [];
   const options = useOptions();
   return (
     <>
@@ -148,6 +155,28 @@ function MemberFields({ member }: { member?: Member }) {
       <Pick label={t('role')} name="role" defaultValue={member?.role ?? 'RECEPTION'} options={options('role', roles)} />
       <Field label={t('staff.title')} name="title" defaultValue={member?.title ?? ''} clears />
       <Field label={t('staff.license')} name="licenseNumber" defaultValue={member?.licenseNumber ?? ''} clears />
+      {departments.length > 0 && (
+        <Pick
+          clears
+          isNumber
+          label={t('department')}
+          name="departmentId"
+          empty="–"
+          defaultValue={member?.departmentId ?? ''}
+          options={departments.map((one) => ({ value: one.id, title: named(one) }))}
+        />
+      )}
+      {isOwner && positions.length > 0 && (
+        <Pick
+          clears
+          isNumber
+          label={t('position')}
+          name="positionId"
+          empty={t('position.none')}
+          defaultValue={member?.positionId ?? ''}
+          options={positions.map((one) => ({ value: one.id, title: named(one) }))}
+        />
+      )}
       <Check label={t('staff.practitioner')} name="isPractitioner" defaultChecked={member?.isPractitioner} />
     </>
   );

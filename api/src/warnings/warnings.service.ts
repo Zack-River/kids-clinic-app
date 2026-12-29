@@ -5,6 +5,7 @@ import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { GrowthIndicator, Sex } from '../generated/prisma/enums.js';
 import { type Lms, lmsAt, percentile, zScore } from '../growth/lms.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { StockService } from '../vaccines/stock.service.js';
 import { VaccinationsService } from '../vaccines/vaccinations.service.js';
 import { VaccineScheduleService } from '../vaccines/schedule.service.js';
@@ -27,10 +28,12 @@ export class WarningsService {
     private readonly stock: StockService,
     private readonly schedule: VaccineScheduleService,
     private readonly vaccinations: VaccinationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Patients measured lately whose line leaves their own curve. The largest change comes first. */
   async growth() {
+    if (!(await this.settings.open()).has('growth')) return [];
     const zone = this.config.timezone;
     const today = this.today();
     const lately = dayBounds(addDays(today, -60), zone).from;

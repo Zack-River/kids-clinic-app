@@ -13,6 +13,9 @@ export const Booking = z.object({
   startsAt: moment,
   note: optionalText(500),
   fee: fee.optional(),
+  /** Sets the price, the length and the department. */
+  serviceId: id.nullish(),
+  departmentId: id.nullish(),
   /** Beside a time that is taken already, for staff only. */
   isExtra: z.boolean().optional(),
 });
@@ -41,9 +44,13 @@ export const Step = z.object({
 });
 export type Step = z.infer<typeof Step>;
 
-export const DayFilter = z.object({ day: dayText.optional(), doctorId: queryId.optional() });
+export const DayFilter = z.object({
+  day: dayText.optional(),
+  doctorId: queryId.optional(),
+  departmentId: queryId.optional(),
+});
 export type DayFilter = z.infer<typeof DayFilter>;
-export const FreeFilter = z.object({ day: dayText });
+export const FreeFilter = z.object({ day: dayText, serviceId: queryId.optional() });
 export type FreeFilter = z.infer<typeof FreeFilter>;
 
 const minute = z.number().int().min(0).max(1440);

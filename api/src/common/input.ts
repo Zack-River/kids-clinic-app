@@ -3,18 +3,23 @@ import { ApiBody, ApiQuery } from '@nestjs/swagger';
 import { z } from 'zod';
 import { Problem } from './problem.js';
 
+/** Reads a value through a schema, or names every wrong field. */
+export function checked<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value ?? {});
+  if (result.success) return result.data;
+
+  const fields: Record<string, string> = {};
+  for (const issue of result.error.issues) {
+    fields[issue.path.join('.') || 'form'] ??= issue.code === 'custom' ? issue.message : issue.code;
+  }
+  throw new Problem('check_fields', 422, fields);
+}
+
 class Check implements PipeTransform {
   constructor(private readonly schema: z.ZodType) {}
 
   transform(value: unknown): unknown {
-    const result = this.schema.safeParse(value ?? {});
-    if (result.success) return result.data;
-
-    const fields: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-      fields[issue.path.join('.') || 'form'] ??= issue.code === 'custom' ? issue.message : issue.code;
-    }
-    throw new Problem('check_fields', 422, fields);
+    return checked(this.schema, value);
   }
 }
 

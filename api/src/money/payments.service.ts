@@ -9,11 +9,18 @@ import { type Payment, Prisma } from '../generated/prisma/client.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { DayInput, Fee, Pay, Refund } from './money.schemas.js';
 
-/** What is still held for a visit: payments less refunds. */
-export async function paidFor(tx: Tx, visitId: number): Promise<Prisma.Decimal> {
-  const { _sum } = await tx.payment.aggregate({ where: { visitId }, _sum: { amount: true } });
+/** What a payment is for. */
+export type Subject = { visitId: number } | { billId: number };
+
+/** What is still held for it: payments less refunds. */
+export async function paidOn(tx: Tx, subject: Subject): Promise<Prisma.Decimal> {
+  const { _sum } = await tx.payment.aggregate({ where: subject, _sum: { amount: true } });
   return _sum.amount ?? new Prisma.Decimal(0);
 }
+export const paidFor = (tx: Tx, visitId: number) => paidOn(tx, { visitId });
+const subjectOf = ({ visitId, billId }: Payment): Subject => (visitId ? { visitId } : { billId: billId! });
+const named = (subject: Subject) =>
+  'visitId' in subject ? { type: 'Visit', id: subject.visitId } : { type: 'Bill', id: subject.billId };
 
 const unpayable = ['REQUESTED', 'CANCELLED', 'NO_SHOW'];
 
@@ -63,28 +70,26 @@ export class PaymentsService {
       where: { visitId: { in: visits.map(({ id }) => id) } },
       _sum: { amount: true },
     });
-    const paid = new Map(sums.map(({ visitId, _sum }) => [visitId, _sum.amount!]));
+    const paid = new Map(sums.map(({ visitId, _sum }) => [visitId!, _sum.amount!]));
     return visits.map(({ fee, ...visit }) => {
       const held = paid.get(visit.id) ?? new Prisma.Decimal(0);
       return { ...visit, fee: Number(fee), paid: Number(held), left: Number(fee.minus(held)) };
     });
   }
 
-  pay(actor: StaffActor, visitId: number, input: Pay) {
+  pay(actor: StaffActor, subject: Subject, input: Pay) {
     return this.database.write(async (tx) => {
-      await this.hold(tx, visitId);
+      await this.hold(tx, subject);
       const sent = await tx.payment.findUnique({ where: { requestKey: input.requestKey } });
       if (sent)
-        return this.same(sent, sent.visitId === visitId && sent.amount.equals(input.amount) && !sent.reversesId);
+        return this.same(sent, this.isFor(sent, subject) && sent.amount.equals(input.amount) && !sent.reversesId);
 
-      const visit = await tx.visit.findUniqueOrThrow({ where: { id: visitId } });
-      if (unpayable.includes(visit.status)) throw new Problem('nothing_to_pay', 409);
-      const left = visit.fee.minus(await paidFor(tx, visitId));
+      const left = (await this.due(tx, subject)).minus(await paidOn(tx, subject));
       if (left.lessThan(input.amount)) throw new Problem('more_than_left', 409, undefined, { left: Number(left) });
 
-      const payment = await tx.payment.create({ data: { ...input, visitId, takenById: actor.id } });
+      const payment = await tx.payment.create({ data: { ...input, ...subject, takenById: actor.id } });
       const after = { amount: input.amount, method: input.method };
-      await this.audit.record(tx, actor, { action: 'paid', type: 'Visit', id: visitId, after });
+      await this.audit.record(tx, actor, { action: 'paid', ...named(subject), after });
       return { id: payment.id };
     });
   }
@@ -95,25 +100,26 @@ export class PaymentsService {
     return this.database.write(async (tx) => {
       const payment = await tx.payment.findUnique({ where: { id: paymentId } });
       if (!payment) throw notFound();
-      await this.hold(tx, payment.visitId);
+      const subject = subjectOf(payment);
+      await this.hold(tx, subject);
       const sent = await tx.payment.findUnique({ where: { requestKey } });
       if (sent) return this.same(sent, sent.reversesId === paymentId);
       if (payment.reversesId) throw new Problem('is_a_refund', 409);
       if (await tx.payment.count({ where: { reversesId: paymentId } })) throw new Problem('already_refunded', 409);
 
-      const { visitId, method } = payment;
+      const { method } = payment;
       const amount = payment.amount.negated();
-      const data = { visitId, method, amount, note, requestKey, reversesId: paymentId, takenById: actor.id };
+      const data = { ...subject, method, amount, note, requestKey, reversesId: paymentId, takenById: actor.id };
       const refund = await tx.payment.create({ data });
       const after = { amount: Number(amount), paymentId, note };
-      await this.audit.record(tx, actor, { action: 'refunded', type: 'Visit', id: visitId, after });
+      await this.audit.record(tx, actor, { action: 'refunded', ...named(subject), after });
       return { id: refund.id };
     });
   }
 
   setFee(actor: StaffActor, visitId: number, { fee, reason, version }: Fee) {
     return this.database.write(async (tx) => {
-      await this.hold(tx, visitId);
+      await this.hold(tx, { visitId });
       const visit = await tx.visit.findUniqueOrThrow({ where: { id: visitId } });
       if (visit.version !== version) throw outdated();
       const paid = await paidFor(tx, visitId);
@@ -146,22 +152,26 @@ export class PaymentsService {
             doctor: { select: { name: true, title: true } },
           },
         },
+        bill: {
+          select: { id: true, total: true, insurerShare: true, patient: { select: { id: true, fullName: true } } },
+        },
       },
     });
     if (!payment) throw notFound();
     // As it stood at that moment, so an old receipt never changes.
     const { _sum } = await this.database.payment.aggregate({
-      where: { visitId: payment.visitId, id: { lte: paymentId } },
+      where: { ...subjectOf(payment), id: { lte: paymentId } },
       _sum: { amount: true },
     });
-    const { reversals, amount, visit, ...rest } = payment;
+    const { reversals, amount, visit, bill, ...rest } = payment;
     const { clinic_name, clinic_address, clinic_phone, print_footer } = await this.settings.read();
     return {
       ...rest,
       amount: Number(amount),
       paidSoFar: Number(_sum.amount),
       refunded: reversals.length > 0,
-      visit: { ...visit, fee: Number(visit.fee) },
+      visit: visit && { ...visit, fee: Number(visit.fee) },
+      bill: bill && { id: bill.id, patient: bill.patient, due: Number(bill.total.minus(bill.insurerShare)) },
       clinic: { clinic_name, clinic_address, clinic_phone, print_footer },
     };
   }
@@ -172,7 +182,24 @@ export class PaymentsService {
     return { id: sent.id };
   }
 
-  private async hold(tx: Tx, visitId: number): Promise<void> {
-    if (!(await lock(tx, 'visits', visitId))) throw notFound();
+  private isFor(sent: Payment, subject: Subject): boolean {
+    return 'visitId' in subject ? sent.visitId === subject.visitId : sent.billId === subject.billId;
+  }
+
+  /** What the patient owes in all. A bill counts only once it is issued, less the insurer's part. */
+  private async due(tx: Tx, subject: Subject): Promise<Prisma.Decimal> {
+    if ('visitId' in subject) {
+      const visit = await tx.visit.findUniqueOrThrow({ where: { id: subject.visitId } });
+      if (unpayable.includes(visit.status)) throw new Problem('nothing_to_pay', 409);
+      return visit.fee;
+    }
+    const bill = await tx.bill.findUniqueOrThrow({ where: { id: subject.billId } });
+    if (bill.status !== 'ISSUED') throw new Problem('nothing_to_pay', 409);
+    return bill.total.minus(bill.insurerShare);
+  }
+
+  private async hold(tx: Tx, subject: Subject): Promise<void> {
+    const found = 'visitId' in subject ? lock(tx, 'visits', subject.visitId) : lock(tx, 'bills', subject.billId);
+    if (!(await found)) throw notFound();
   }
 }

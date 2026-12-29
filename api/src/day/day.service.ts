@@ -3,7 +3,7 @@ import { addDays, dayBounds, localDay, localMinute, momentAt, weekday } from '..
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { Lengths } from './lengths.js';
+import { Lengths, type PastLength } from './lengths.js';
 import { MissedModel } from './missed.js';
 import { randomFrom } from './random.js';
 import { gradeOf, type PastVisit, replay } from './replay.js';
@@ -27,6 +27,7 @@ const shown = {
   status: true,
   isWalkIn: true,
   startsAt: true,
+  endsAt: true,
   createdAt: true,
   requestedById: true,
   queueNumber: true,
@@ -45,7 +46,7 @@ const shown = {
 type Row = Prisma.VisitGetPayload<{ select: typeof shown }>;
 
 interface Knowledge {
-  past: { doctorId: number; type: Row['type']; minutes: number }[];
+  past: PastLength[];
   arrivals: Arrivals;
   missed: MissedModel;
 }
@@ -54,6 +55,8 @@ interface DoctorDay extends DayToPlan {
   visits: Row[];
   lengths: Lengths;
   isWorking: boolean;
+  /** Times in a theatre, which the clinic cannot use. */
+  operations: { start: number; end: number }[];
 }
 
 /** Keeps an answer for a while. All who ask meanwhile wait for the same one. */
@@ -139,6 +142,8 @@ export class DayService {
     const now = Date.now();
     const doctors = await this.load(this.dayText(now), now);
     return doctors.flatMap((day) => {
+      // Around a surgery nothing is moved: the theatre decides how the day goes on.
+      if (day.operations.length) return [];
       if (!day.isWorking || !day.people.some(({ state, at }) => state === 'coming' && at >= notice)) return [];
       const { before, after, moves } = replan(day, day.lengths, day.arrivals);
       if (!after) return [];
@@ -167,20 +172,25 @@ export class DayService {
    * The times that suit one more patient best. A time that is taken counts too, when the patient
    * who has it will often not come. `now` is for a patient already at the door.
    */
-  async fits(doctorId: number, dayText: string) {
+  async fits(doctorId: number, dayText: string, serviceId?: number) {
     const now = Date.now();
-    const [day] = await this.load(dayText, now, doctorId);
+    const [[day], service] = await Promise.all([
+      this.load(dayText, now, doctorId),
+      serviceId ? this.database.service.findUnique({ where: { id: serviceId }, select: { minutes: true } }) : null,
+    ]);
     if (!day?.isWorking) return { times: [], now: null };
+    const length = service?.minutes ?? day.slotMinutes;
     const taken = day.visits.flatMap((visit, index) => (visit.isWalkIn ? [] : [day.people[index]]));
     const times: number[] = [];
     for (const { start, end } of day.shifts) {
-      for (let at = start; at + day.slotMinutes <= end; at += day.slotMinutes) if (at > 0) times.push(at);
+      for (let at = start; at + length <= end; at += day.slotMinutes)
+        if (at > 0 && !day.operations.some((one) => one.start < at + length && at < one.end)) times.push(at);
     }
-    const found = fits(day, [0, ...times], day.lengths, day.arrivals);
+    const found = fits(day, [0, ...times], day.lengths, day.arrivals, 1, service?.minutes);
     const view = ({ at, ownWait, addedWait, lateChance }: (typeof found)[number]) => ({
       startsAt: new Date(now + at * minute),
       isTaken: taken.some(
-        (person) => person.at < at + day.slotMinutes - 0.01 && at < person.at + day.slotMinutes - 0.01,
+        (person) => person.at < at + length - 0.01 && at < person.at + (person.booked ?? day.slotMinutes) - 0.01,
       ),
       ownWait: Math.round(ownWait),
       addedWait: Math.round(addedWait),
@@ -260,6 +270,7 @@ export class DayService {
           status: true,
           isWalkIn: true,
           startsAt: true,
+          endsAt: true,
           createdAt: true,
           requestedById: true,
           checkedInAt: true,
@@ -272,8 +283,10 @@ export class DayService {
       const between = (from: Date, to: Date) => (to.getTime() - from.getTime()) / minute;
       const booked = rows.filter(({ isWalkIn }) => !isWalkIn);
       return {
-        past: rows.flatMap(({ doctorId, type, calledAt, completedAt }) =>
-          calledAt && completedAt ? [{ doctorId, type, minutes: between(calledAt, completedAt) }] : [],
+        past: rows.flatMap(({ doctorId, type, startsAt, endsAt, calledAt, completedAt }) =>
+          calledAt && completedAt
+            ? [{ doctorId, type, minutes: between(calledAt, completedAt), booked: between(startsAt, endsAt) }]
+            : [],
         ),
         arrivals: booked.flatMap(({ checkedInAt, startsAt }) => {
           const by = checkedInAt && between(startsAt, checkedInAt);
@@ -298,7 +311,7 @@ export class DayService {
     const zone = this.config.timezone;
     const { from, to } = dayBounds(dayText, zone);
     const date = new Date(dayText);
-    const [{ past, arrivals, missed }, rows, doctors, away] = await Promise.all([
+    const [{ past, arrivals, missed }, rows, doctors, away, surgeries] = await Promise.all([
       this.learn(),
       this.database.visit.findMany({
         where: {
@@ -324,6 +337,14 @@ export class DayService {
         where: { startsOn: { lte: date }, endsOn: { gte: date } },
         select: { doctorId: true },
       }),
+      this.database.surgery.findMany({
+        where: {
+          status: { in: ['SCHEDULED', 'IN_THEATRE'] },
+          startsAt: { gt: new Date(from.getTime() - 86_400_000), lt: to },
+          endsAt: { gt: new Date(Math.max(from.getTime(), now)) },
+        },
+        select: { startsAt: true, endsAt: true, surgeonId: true, team: { select: { userId: true } } },
+      }),
     ]);
     const inMinutes = (moment: Date) => (moment.getTime() - now) / minute;
     const isAway = new Set(away.map((one) => one.doctorId));
@@ -341,10 +362,20 @@ export class DayService {
       const slotMinutes = hours[0]?.slotMinutes ?? 15;
       const people = visits.map((row): Person => {
         const { id, type } = row;
-        if (row.status === 'WITH_DOCTOR') return { id, type, state: 'with', at: inMinutes(row.calledAt!), miss: 0 };
+        const booked = (row.endsAt.getTime() - row.startsAt.getTime()) / minute;
+        if (row.status === 'WITH_DOCTOR')
+          return { id, type, booked, state: 'with', at: inMinutes(row.calledAt!), miss: 0 };
         // Whoever has the lower number goes first, also after being sent back to wait.
-        if (row.status === 'CHECKED_IN') return { id, type, state: 'waiting', at: row.queueNumber! - 10_000, miss: 0 };
-        return { id, type, state: 'coming', at: inMinutes(row.startsAt), miss: missed.chance(this.booking(row)) };
+        if (row.status === 'CHECKED_IN')
+          return { id, type, booked, state: 'waiting', at: row.queueNumber! - 10_000, miss: 0 };
+        return {
+          id,
+          type,
+          booked,
+          state: 'coming',
+          at: inMinutes(row.startsAt),
+          miss: missed.chance(this.booking(row)),
+        };
       });
       return [
         {
@@ -355,6 +386,9 @@ export class DayService {
           arrivals,
           shifts,
           isWorking,
+          operations: surgeries
+            .filter(({ surgeonId, team }) => surgeonId === doctor.id || team.some(({ userId }) => userId === doctor.id))
+            .map(({ startsAt, endsAt }) => ({ start: inMinutes(startsAt!), end: inMinutes(endsAt!) })),
           slotMinutes,
           lengths: new Lengths(past, slotMinutes),
           opens: shifts[0]?.start ?? 0,

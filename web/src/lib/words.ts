@@ -1,8 +1,11 @@
+import { hospital } from './words-hospital.ts';
+
 /**
  * Every word on the screens: Arabic first, then English.
  * A word that depends on a count has forms named after Intl.PluralRules, such as "minutes.few".
  */
 export const words = {
+  ...hospital,
   app: ['عيادة الأطفال', 'Kids Clinic'],
   loading: ['جارٍ التحميل…', 'Loading…'],
   skip: ['انتقل إلى المحتوى', 'Skip to the content'],

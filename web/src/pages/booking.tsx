@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
+import { type Service, useList } from '../lib/lists.ts';
 import { doctorName } from '../lib/names.ts';
 import type { PatientLine, Person, Visit } from '../lib/types.ts';
 import { Button } from '../ui/basics.tsx';
@@ -47,21 +48,30 @@ export function TimeFields({
   from = '/doctors',
   max,
   advises,
+  department,
+  service,
 }: {
   doctorId?: number;
   from?: '/doctors' | '/portal/doctors';
   max?: string;
   /** Shows staff the times that suit everyone best, and lets them add a patient beside a taken one. */
   advises?: boolean;
+  /** Only the doctors of this department. */
+  department?: number;
+  /** Its length decides which times are long enough. */
+  service?: number;
 }) {
   const { t, time, number, today } = useText();
-  const { data: doctors = [] } = useRead<Person[]>(from === '/doctors' ? '/staff/doctors' : '/portal/doctors');
+  const { data: all = [] } = useRead<Person[]>(from === '/doctors' ? '/staff/doctors' : '/portal/doctors');
+  const doctors = all.filter((one) => !department || one.department?.id === department);
   const [doctor, setDoctor] = useState(doctorId ? String(doctorId) : '');
   const [day, setDay] = useState(today);
-  const chosen = doctor || String(doctors[0]?.id ?? '');
-  const free = useRead<string[]>(chosen && day ? `${from}/${chosen}/free-times?day=${day}` : null);
+  const chosen = doctors.some((one) => String(one.id) === doctor) ? doctor : String(doctors[0]?.id ?? '');
+  const free = useRead<string[]>(
+    chosen && day ? `${from}/${chosen}/free-times${search({ day, serviceId: service })}` : null,
+  );
   const { data: advice } = useRead<Advice>(
-    advises && chosen && day ? `/day/fits${search({ doctorId: chosen, day })}` : null,
+    advises && chosen && day ? `/day/fits${search({ doctorId: chosen, day, serviceId: service })}` : null,
   );
   const [startsAt, setStartsAt] = useState('');
   const [isExtra, setExtra] = useState(false);
@@ -134,10 +144,12 @@ interface Advice {
 }
 
 /** The doctor for a patient at the desk, with the wait to tell the family. */
-function DoctorNow({ doctors }: { doctors: Person[] }) {
+function DoctorNow({ department }: { department?: number }) {
   const { t, number, today } = useText();
+  const { data: all = [] } = useRead<Person[]>('/staff/doctors');
+  const doctors = all.filter((one) => !department || one.department?.id === department);
   const [doctor, setDoctor] = useState('');
-  const chosen = doctor || String(doctors[0]?.id ?? '');
+  const chosen = doctors.some((one) => String(one.id) === doctor) ? doctor : String(doctors[0]?.id ?? '');
   const { data } = useRead<Advice>(chosen ? `/day/fits${search({ doctorId: chosen, day: today() })}` : null);
   return (
     <Pick
@@ -152,14 +164,56 @@ function DoctorNow({ doctors }: { doctors: Person[] }) {
   );
 }
 
+/** The department and the service. A place that has none of them sees nothing here. */
+export function CareFields({ children }: { children: (department?: number, service?: Service) => ReactNode }) {
+  const { t, named } = useText();
+  const { data: departments = [] } = useList('departments');
+  const { data: services = [] } = useList('services');
+  const { data: doctors = [] } = useRead<Person[]>('/staff/doctors');
+  const [department, setDepartment] = useState('');
+  const [service, setService] = useState('');
+  // Only a department with a doctor can take a visit.
+  const open = departments.filter(({ id, isActive }) => isActive && doctors.some((one) => one.department?.id === id));
+  const offered = services.filter(
+    (one) => one.isActive && (!department || one.departmentId === null || String(one.departmentId) === department),
+  );
+  const chosen = offered.find(({ id }) => String(id) === service);
+  return (
+    <>
+      {open.length > 1 && (
+        <Pick
+          label={t('department')}
+          name="departmentId"
+          isNumber
+          empty={t('all')}
+          value={department}
+          onChange={setDepartment}
+          options={open.map((one) => ({ value: one.id, title: named(one) }))}
+        />
+      )}
+      {offered.length > 0 && (
+        <Pick
+          label={t('service')}
+          name="serviceId"
+          isNumber
+          empty={t('service.none')}
+          value={chosen ? service : ''}
+          onChange={setService}
+          options={offered.map((one) => ({ value: one.id, title: named(one) }))}
+        />
+      )}
+      {children(department ? Number(department) : undefined, chosen)}
+    </>
+  );
+}
+
 const types = ['ROUTINE', 'FOLLOW_UP', 'EMERGENCY', 'VACCINATION'];
 
 /** Books a time, or takes a patient who is already at the desk. */
 export function BookButton({ patient: known, walkIn }: { patient?: PatientLine; walkIn?: boolean }) {
-  const { t } = useText();
+  const { t, uses } = useText();
   const options = useOptions();
   const send = useSend();
-  const { data: doctors = [] } = useRead<Person[]>('/staff/doctors');
   const [picked, setPicked] = useState<PatientLine | null>(null);
   const patient = known ?? picked;
   return (
@@ -187,8 +241,23 @@ export function BookButton({ patient: known, walkIn }: { patient?: PatientLine; 
             <p className="wide">
               <strong>{patient.fullName}</strong>
             </p>
-            {walkIn ? <DoctorNow doctors={doctors} /> : <TimeFields advises />}
-            <Pick label={t('visit.type')} name="type" options={options('type', types)} />
+            <CareFields>
+              {(department, service) =>
+                walkIn ? (
+                  <DoctorNow department={department} />
+                ) : (
+                  <TimeFields advises department={department} service={service?.id} />
+                )
+              }
+            </CareFields>
+            <Pick
+              label={t('visit.type')}
+              name="type"
+              options={options(
+                'type',
+                types.filter((one) => one !== 'VACCINATION' || uses('vaccines')),
+              )}
+            />
             <Field label={t('note')} name="note" wide />
           </Form>
         ) : (
@@ -212,7 +281,7 @@ export function MoveButton({ visit }: { visit: Visit }) {
             close();
           }}
         >
-          <TimeFields doctorId={visit.doctor.id} />
+          <TimeFields doctorId={visit.doctor.id} service={visit.service?.id} />
         </Form>
       )}
     </DialogButton>

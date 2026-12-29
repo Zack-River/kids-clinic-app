@@ -3,7 +3,6 @@ import { Can, Public, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Filters, Id, Input } from '../common/input.js';
 import { PatientsService } from './patients.service.js';
-import { consentWording } from './consent-wording.js';
 import { ConsentsService } from './consents.service.js';
 import {
   Archive,
@@ -104,7 +103,7 @@ export class FamiliesController {
   @Public('The words a guardian agrees to')
   @Get('consent-wording')
   wording() {
-    return consentWording;
+    return this.consents.wording();
   }
 
   @Can('family.read', "Lists a patient's consents")

@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { hashPassword } from '../common/secret.js';
 import { databaseAdapter } from '../database/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
-import { fillClinic } from './clinic.js';
+import { fillClinic, inventedFooter } from './clinic.js';
 import { emptyDatabase } from './empty.js';
+import { fillHospital, largeHospital, smallHospital } from './hospital.js';
 import { fillMonth } from './month.js';
 
 interface Options {
@@ -12,17 +13,33 @@ interface Options {
   timezone: string;
   /** Deletes whatever the clinic holds first. */
   replace?: boolean;
+  /** Adds wards, theatres, emergency and a laboratory, and takes nothing away. */
+  hospital?: boolean;
+  /** A thousand beds in place of a few wards. */
+  large?: boolean;
 }
 
 /** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. */
-export async function loadDummyData(database: PrismaClient, { password, timezone, replace }: Options): Promise<void> {
-  if (!replace && ((await database.user.count()) || (await database.patient.count()))) {
+export async function loadDummyData(
+  database: PrismaClient,
+  { password, timezone, replace, hospital, large }: Options,
+): Promise<void> {
+  const isFull = (await database.user.count()) > 0 || (await database.patient.count()) > 0;
+  const passwordHash = await hashPassword(password);
+  const size = large ? largeHospital : smallHospital;
+  if (hospital && isFull && !replace) {
+    const footer = await database.setting.findUnique({ where: { key: 'print_footer' } });
+    if (footer?.value !== inventedFooter)
+      throw new Error('This clinic holds real data. Invented patients are never added to it.');
+    return fillHospital(database, { timezone, passwordHash, size });
+  }
+  if (!replace && isFull) {
     throw new Error('This clinic already holds data. Add --replace to DELETE all of it and load the dummy data.');
   }
-  const passwordHash = await hashPassword(password);
   await emptyDatabase(database);
   await fillClinic(database, passwordHash);
   await fillMonth(database, timezone);
+  if (hospital) await fillHospital(database, { timezone, passwordHash, size });
 }
 
 if (import.meta.main) {
@@ -37,6 +54,8 @@ if (import.meta.main) {
       password: password.data,
       timezone: process.env.CLINIC_TIMEZONE ?? 'Africa/Cairo',
       replace: process.argv.includes('--replace'),
+      hospital: process.argv.includes('--hospital'),
+      large: process.argv.includes('--large'),
     });
     console.log(
       'The dummy data is ready. Sign in as owner, manager, doctor, nurse or reception, with DUMMY_PASSWORD from .env.',

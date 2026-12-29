@@ -2,14 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import type { StaffActor } from '../auth/actor.js';
-import { forbidden } from '../common/problem.js';
+import { forbidden, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
-import { DatabaseService } from '../database/database.service.js';
+import { DatabaseService, type Tx } from '../database/database.service.js';
+import { colours, type Module, modules } from './shape.js';
 
 /** Kept as text in the database. */
 const flag = z.union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')]);
 
+const moduleList = z.union([
+  z.array(z.enum(modules)),
+  z.string().transform((value) => modules.filter((one) => value.split(',').includes(one))),
+]);
+
 const fields = {
+  /** One clinic, a centre with several, or a hospital. */
+  size: z.enum(['CLINIC', 'CENTRE', 'HOSPITAL']),
+  /** Whom it serves. It decides the wording, and the oldest age allowed. */
+  patients: z.enum(['CHILDREN', 'EVERYONE']),
+  modules: moduleList,
+  colour: z.enum(colours),
   clinic_name: z.string().trim().min(1).max(100),
   clinic_address: z.string().trim().max(200),
   clinic_phone: z.string().trim().max(50),
@@ -36,6 +48,10 @@ const fields = {
     .transform((value) => value ?? ''),
 };
 const defaults = {
+  size: 'CLINIC',
+  patients: 'CHILDREN',
+  modules: 'vaccines,growth,games',
+  colour: 'teal',
   clinic_name: 'Kids Clinic',
   clinic_address: '',
   clinic_phone: '',
@@ -67,9 +83,15 @@ export class SettingsService {
     return ClinicSettings.parse({ ...defaults, ...Object.fromEntries(rows.map(({ key, value }) => [key, value])) });
   }
 
+  /** The parts that are on. Read with every request, so it reads one row only. */
+  async open(): Promise<Set<Module>> {
+    const row = await this.database.setting.findUnique({ where: { key: 'modules' } });
+    return new Set(moduleList.parse(row?.value ?? defaults.modules));
+  }
+
   /** What anyone may know before signing in. */
   async about() {
-    const { clinic_name, clinic_address, clinic_phone, print_footer, booking_days, online_booking, notice } =
+    const { clinic_name, clinic_address, clinic_phone, print_footer, booking_days, online_booking, notice, ...shape } =
       await this.read();
     const { timezone } = this.config;
     return {
@@ -80,6 +102,10 @@ export class SettingsService {
       bookingDays: booking_days,
       bookingOpen: online_booking,
       notice,
+      size: shape.size,
+      patients: shape.patients,
+      modules: shape.modules,
+      colour: shape.colour,
       timezone,
     };
   }
@@ -89,8 +115,11 @@ export class SettingsService {
     if (input.desk_refunds !== undefined && input.desk_refunds !== before.desk_refunds && actor.role !== 'OWNER') {
       throw forbidden('owner_only');
     }
+    const changesParts = input.modules && String(input.modules) !== String(before.modules);
+    if (changesParts && actor.role !== 'OWNER') throw forbidden('owner_only');
     const sent = Object.entries(input);
     await this.database.write(async (tx) => {
+      if (input.modules) await this.refuseIfUsed(tx, new Set(input.modules));
       for (const [key, value] of sent) {
         await tx.setting.upsert({
           where: { key },
@@ -106,5 +135,22 @@ export class SettingsService {
       });
     });
     return this.read();
+  }
+
+  /** A part with open work stays on, or a patient in a bed would vanish from every screen. */
+  private async refuseIfUsed(tx: Tx, open: Set<Module>): Promise<void> {
+    const work: [Module, () => Promise<number>][] = [
+      ['beds', () => tx.admission.count({ where: { status: { in: ['WAITING', 'ADMITTED'] } } })],
+      [
+        'surgery',
+        () => tx.surgery.count({ where: { status: { in: ['REQUESTED', 'SCHEDULED', 'IN_THEATRE', 'RECOVERY'] } } }),
+      ],
+      ['emergency', () => tx.emergencyCase.count({ where: { status: { not: 'CLOSED' } } })],
+      ['tests', () => tx.testOrder.count({ where: { status: { in: ['ORDERED', 'TAKEN'] } } })],
+      ['bills', () => tx.bill.count({ where: { status: 'OPEN' } })],
+    ];
+    for (const [module, count] of work) {
+      if (!open.has(module) && (await count())) throw new Problem('part_in_use', 409, undefined, { part: module });
+    }
   }
 }

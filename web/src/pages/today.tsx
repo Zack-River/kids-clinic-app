@@ -14,14 +14,20 @@ import { GateCalls } from './gates.tsx';
 import { VisitSteps } from './steps.tsx';
 
 export function TodayPage() {
-  const { t, code, day: show, time, age, number, today } = useText();
+  const { t, code, day: show, time, age, number, today, named } = useText();
   const can = useCan();
   const me = useMe();
   const [day, setDay] = useState(today);
   // A doctor starts with their own patients.
   const [doctor, setDoctor] = useState(me.role === 'DOCTOR' ? String(me.id) : '');
+  const [department, setDepartment] = useState('');
   const { data: doctors = [] } = useRead<Person[]>('/staff/doctors');
-  const visits = useRead<Visit[]>(`/visits${search({ day, doctorId: doctor })}`);
+  const departments = [
+    ...new Map(
+      doctors.flatMap((one) => (one.department ? [[one.department.id, one.department] as const] : [])),
+    ).values(),
+  ];
+  const visits = useRead<Visit[]>(`/visits${search({ day, doctorId: doctor, departmentId: department })}`);
   const requests = useRead<Visit[]>(can('visit.write') ? '/visits/requests' : null);
   useLiveVisits();
   const isToday = day === today();
@@ -69,7 +75,7 @@ export function TodayPage() {
       ),
     },
     { title: t('doctor'), show: (visit) => doctorName(visit.doctor) },
-    { title: t('visit.type'), show: (visit) => code('type', visit.type) },
+    { title: t('visit.type'), show: ({ service, type }) => (service ? named(service) : code('type', type)) },
     { title: t('state'), show: (visit) => <StatusBadge status={visit.status} /> },
     { title: t('actions'), show: (visit) => <VisitSteps visit={visit} /> },
   ];
@@ -116,15 +122,36 @@ export function TodayPage() {
             {t('date')}
             <input type="date" value={day} onChange={(event) => event.target.value && setDay(event.target.value)} />
           </label>
+          {departments.length > 1 && (
+            <label>
+              {t('department')}
+              <select
+                value={department}
+                onChange={(event) => {
+                  setDepartment(event.target.value);
+                  setDoctor('');
+                }}
+              >
+                <option value="">{t('all')}</option>
+                {departments.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {named(one)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             {t('doctor')}
             <select value={doctor} onChange={(event) => setDoctor(event.target.value)}>
               <option value="">{t('all')}</option>
-              {doctors.map((one) => (
-                <option key={one.id} value={one.id}>
-                  {doctorName(one)}
-                </option>
-              ))}
+              {doctors
+                .filter((one) => !department || String(one.department?.id) === department)
+                .map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {doctorName(one)}
+                  </option>
+                ))}
             </select>
           </label>
         </div>

@@ -41,7 +41,14 @@ export function replay(visits: PastVisit[], from: string, runs = 200): Tried[] {
   const lengthOf = (visit: PastVisit): PastLength[] =>
     visit.called === undefined || visit.done === undefined
       ? []
-      : [{ doctorId: visit.doctorId, type: visit.type, minutes: visit.done - visit.called }];
+      : [
+          {
+            doctorId: visit.doctorId,
+            type: visit.type,
+            minutes: visit.done - visit.called,
+            booked: visit.bookedLength,
+          },
+        ];
   const days = [...new Set(visits.map(({ day }) => day))].filter((day) => day >= from).toSorted();
 
   return days.flatMap((day) => {
@@ -54,11 +61,11 @@ export function replay(visits: PastVisit[], from: string, runs = 200): Tried[] {
       if (now === undefined || called === undefined || called < now) return [];
       const people = today.flatMap((other): Person[] => {
         if (other.doctorId !== visit.doctorId || (other.done !== undefined && other.done <= now)) return [];
-        const { id, type } = other;
+        const { id, type, bookedLength: booked } = other;
         if (other.called !== undefined && other.called <= now)
-          return [{ id, type, state: 'with', at: other.called - now, miss: 0 }];
+          return [{ id, type, booked, state: 'with', at: other.called - now, miss: 0 }];
         if (other.arrived !== undefined && other.arrived <= now)
-          return [{ id, type, state: 'waiting', at: other.arrived - now, miss: 0 }];
+          return [{ id, type, booked, state: 'waiting', at: other.arrived - now, miss: 0 }];
         return [];
       });
       const index = people.findIndex(({ id }) => id === visit.id);
@@ -67,7 +74,8 @@ export function replay(visits: PastVisit[], from: string, runs = 200): Tried[] {
       if (!range) return [];
       const waiting = people.filter(({ state, id }) => state === 'waiting' && id !== visit.id).length;
       const inside = people.find(({ state, id }) => state === 'with' && id !== visit.id);
-      const rule = (waiting + Number(inside !== undefined)) * visit.bookedLength;
+      const ahead = people.filter(({ id }) => id !== visit.id);
+      const rule = ahead.reduce((sum, { booked }) => sum + booked!, 0);
       return [{ id: visit.id, day, waiting, lasted: inside && -inside.at, real: called - now, ...range, rule }];
     });
   });

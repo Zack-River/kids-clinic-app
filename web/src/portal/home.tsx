@@ -9,7 +9,7 @@ import { Mark } from '../ui/giraffe.tsx';
 import { useParent } from './shell.tsx';
 
 export function ParentHome() {
-  const { t, age } = useText();
+  const { t, age, uses } = useText();
   const { name, patients } = useParent();
   return (
     <Page title={t('parent.hello', { name })}>
@@ -27,13 +27,15 @@ export function ParentHome() {
           </li>
         ))}
       </ul>
-      <p className="invite">
-        <Mark />
-        <span>
-          <strong>{t('play.invite')}</strong>
-          <Link to="/play">{t('play.open')}</Link>
-        </span>
-      </p>
+      {uses('games') && (
+        <p className="invite">
+          <Mark />
+          <span>
+            <strong>{t('play.invite')}</strong>
+            <Link to="/play">{t('play.open')}</Link>
+          </span>
+        </p>
+      )}
       {!patients.length && <p className="muted">{t('none')}</p>}
     </Page>
   );

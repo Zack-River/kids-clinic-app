@@ -12,7 +12,7 @@ if [ "$1" -ge 8 ]; then
   # The screens use the same test database, so they wait for the tests above.
   $run web sh -c 'npx tsc -b && npx oxlint --deny-warnings && npx prettier --check src e2e "*.ts"' </dev/null >"$out/web" 2>&1 || { failed=1; grep -v 'npm notice\|Container' "$out/web" | tail -30; }
   sh scripts/screens.sh >"$out/screens" 2>&1 || { failed=1; grep -v '^\[' "$out/screens" | cut -c1-300 | tail -${LINES_SHOWN:-70}; }
-  more=web/results.json
+  more="web/results.json web/results-hospital.json"
 fi
 node scripts/tables.mjs
 if [ "$1" -ge 9 ]; then

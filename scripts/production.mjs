@@ -82,6 +82,10 @@ class Browser {
   }
 }
 
+/** Adds a hospital of a thousand beds. Only a clinic that is marked as invented takes it. */
+const fillHospital = () =>
+  compose('exec', '-T', '-e', 'DUMMY_PASSWORD=never let in here', 'api', 'node', 'dist/dummy/load.js', '--hospital', '--large');
+
 const results = [];
 const seconds = (since) => ((performance.now() - since) / 1000).toFixed(1);
 async function test(name, work) {
@@ -155,6 +159,7 @@ try {
     must(refused(create).includes('already has staff'), 'made a second first owner');
     const fill = () => compose('exec', '-T', '-e', 'DUMMY_PASSWORD=never let in here', 'api', 'node', 'dist/dummy/load.js');
     must(refused(fill).includes('already holds data'), 'the dummy data replaced a real clinic');
+    must(refused(() => fillHospital()).includes('holds real data'), 'invented patients were added to a real clinic');
     await owner.ok('POST', '/auth/sign-in', { username: 'owner', password });
     must((await owner.send('GET', '/patients')).body.code === 'password_change_needed', 'the first password may stay');
     await owner.ok('POST', '/auth/password', { current: password, next: secret(10) });
@@ -165,6 +170,13 @@ try {
 
   await test('P9-04 fills the clinic with 100,000 patients', () => {
     sql(readFileSync(join(root, 'scripts/volume.sql'), 'utf8'));
+  });
+
+  await test('P16-09 the clinic grows into a hospital of a thousand beds', async () => {
+    sql("INSERT INTO settings (`key`, value, updated_at) VALUES ('print_footer', 'بيانات غير حقيقية، وليست نصيحة طبية', NOW())");
+    fillHospital();
+    const [{ beds, theatres }] = table(sql('SELECT (SELECT COUNT(*) FROM beds) AS beds, (SELECT COUNT(*) FROM theatres) AS theatres'));
+    must(Number(beds) >= 1000 && Number(theatres) === 50, `${beds} beds and ${theatres} theatres`);
   });
 
   await test('P9-05 each frequent query uses its index at that size', () => {
@@ -204,6 +216,23 @@ try {
     await measure('Warnings about growth', 3000, 1, repeat('/warnings/growth', 5));
     await measure('Warnings about illness', 1000, 1, repeat('/warnings/illness', 5));
     await measure('The coming need for vaccines', 5000, 1, repeat('/warnings/vaccines', 5));
+  });
+
+  await test('P16-09 a hospital of a thousand beds stays quick', async () => {
+    const repeat = (path, count) => Array.from({ length: count }, () => () => owner.ok('GET', path));
+    const [waiting] = await owner.ok('GET', '/admissions?status=WAITING');
+    const [bill] = await owner.ok('GET', '/bills?status=ISSUED');
+    await measure('The map of 1,000 beds', 1000, 3, repeat('/beds', 30));
+    await measure('Everyone who waits for a bed', 700, 3, repeat('/admissions?status=WAITING', 30));
+    await measure('The best beds for all who wait', 5000, 1, repeat('/beds/suggestions', 5));
+    await measure('How full each ward will be', 3000, 1, repeat('/beds/outlook', 5));
+    await measure('One stay', 300, 5, repeat(`/admissions/${waiting.id}`, 50));
+    await measure('A day in 50 theatres', 700, 3, repeat(`/surgeries?day=${new Date().toISOString().slice(0, 10)}`, 30));
+    await measure('A plan for all surgeries that wait', 10000, 1, repeat('/surgeries/plan?days=5', 3));
+    await measure('How the theatres were used', 2000, 1, repeat(`/surgeries/use?from=2026-01-01&to=${new Date().toISOString().slice(0, 10)}`, 5));
+    await measure('The emergency board', 700, 3, repeat('/emergency', 30));
+    await measure('The work of the laboratory', 700, 3, repeat('/tests?kind=LAB', 30));
+    await measure('One bill', 300, 5, repeat(`/bills/${bill.id}`, 50));
   });
 
   await test('P9-01 the live waiting room passes through the web server at once', async () => {
@@ -267,7 +296,7 @@ try {
 
   await test('P9-07 the GitHub file is valid and runs the same checks', () => {
     const file = readFileSync(join(root, '.github/workflows/test.yml'), 'utf8');
-    must(file.includes('scripts/check.sh 11'), 'it runs something else');
+    must(file.includes('scripts/check.sh 16'), 'it runs something else');
     run('docker', ['run', '--rm', '-v', `${root}:/work:ro`, '-w', '/work', 'rhysd/actionlint:latest', '-color=false', '.github/workflows/test.yml']);
   });
 
@@ -300,11 +329,12 @@ try {
 const requests = speeds.filter((one) => one.count);
 writeFileSync(
   join(root, 'docs/SPEED.md'),
-  `# Speed with 100,000 patients
+  `# Speed with 120,000 patients and 1,000 beds
 
 Written by \`scripts/production.mjs\`. Do not edit.
 
-The clinic held 100,000 patients, 330,000 visits, 294,000 vaccine doses and 300,000 log lines.
+The clinic held 120,000 patients, 330,000 visits, 294,000 vaccine doses and 300,000 log lines,
+and a hospital of about 1,000 beds and 50 theatres with four months of stays, surgeries and emergencies.
 It ran from the production images, on one ordinary computer that also sent the requests.
 Requests go through the web server, sign-in checks included.
 

@@ -172,6 +172,37 @@ export const Field = ({ label, name, hint, wide, clears, type = 'text', ...rest 
   </Around>
 );
 
+/** A day and a time by the clinic's clock, sent as a moment. */
+export function When({
+  label,
+  name,
+  value,
+  inHours = 0,
+}: {
+  label: string;
+  name: string;
+  value?: string;
+  /** Where it starts when there is no value: this many hours from now. */
+  inHours?: number;
+}) {
+  const { clock, dayOf, moment } = useText();
+  const [text, setText] = useState(() => {
+    const at = value ? new Date(value) : new Date(Math.ceil(Date.now() / 900_000) * 900_000 + inHours * 3_600_000);
+    return `${dayOf(at)}T${clock(at)}`;
+  });
+  const [day, time] = text.split('T');
+  return (
+    <Around label={label} name={name}>
+      {(props) => (
+        <>
+          <input {...props} type="datetime-local" value={text} onChange={(event) => setText(event.target.value)} />
+          <input type="hidden" name={name} value={day && time ? moment(day, time) : ''} />
+        </>
+      )}
+    </Around>
+  );
+}
+
 export const Area = ({
   label,
   name,
@@ -199,12 +230,14 @@ interface PickProps {
   /** Adds an empty first line. */
   empty?: string;
   isNumber?: boolean;
+  /** Sends null for the empty line, to clear a saved value. */
+  clears?: boolean;
   defaultValue?: string | number;
   value?: string | number;
   onChange?: (value: string) => void;
 }
 
-export const Pick = ({ label, name, hint, options, empty, isNumber, onChange, ...rest }: PickProps) => (
+export const Pick = ({ label, name, hint, options, empty, isNumber, clears, onChange, ...rest }: PickProps) => (
   <Around {...{ label, name, hint }}>
     {(props) => (
       <select
@@ -212,6 +245,7 @@ export const Pick = ({ label, name, hint, options, empty, isNumber, onChange, ..
         {...props}
         name={name}
         data-kind={isNumber ? 'number' : undefined}
+        data-empty={clears ? 'null' : undefined}
         onChange={onChange && ((event) => onChange(event.target.value))}
       >
         {empty !== undefined && <option value="">{empty}</option>}

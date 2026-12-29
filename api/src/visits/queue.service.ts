@@ -54,13 +54,20 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     const [visits, turns] = await Promise.all([
       this.database.visit.findMany({
         where: { queueDate: new Date(day), status: { in: ['CHECKED_IN', 'WITH_DOCTOR'] } },
-        select: { id: true, queueNumber: true, status: true, doctor: { select: { name: true, title: true } } },
+        select: {
+          id: true,
+          queueNumber: true,
+          status: true,
+          departmentId: true,
+          doctor: { select: { name: true, title: true } },
+        },
         orderBy: { queueNumber: 'asc' },
       }),
       this.turns(),
     ]);
-    const row = ({ queueNumber, doctor }: (typeof visits)[number]) => ({
+    const row = ({ queueNumber, departmentId, doctor }: (typeof visits)[number]) => ({
       number: queueNumber,
+      departmentId,
       doctor: [doctor.title, doctor.name].filter(Boolean).join(' '),
     });
     return {

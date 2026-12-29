@@ -1,0 +1,231 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { open, ready } from '../clinic.ts';
+
+/** One patient through the whole hospital, by hand: the emergency door, the laboratory, a bed, a theatre and the bill. */
+test.describe.configure({ mode: 'serial' });
+test.describe('a patient through the hospital', () => {
+  let desk: Page, nurse: Page, doctor: Page, owner: Page;
+  /** Someone who waits for a surgery, and has no bed yet. */
+  let patient = { id: 0, fullName: '' };
+  let surgery = 0;
+  let stay = '';
+  const stranger = 'رجل بقميص أزرق';
+
+  const press = (place: Page | Locator, name: string) => place.getByRole('button', { name, exact: true }).click();
+  const box = (page: Page) => page.getByRole('dialog');
+  const fill = async (place: Locator, values: Record<string, string>) => {
+    for (const [label, value] of Object.entries(values)) await place.getByLabel(label, { exact: true }).fill(value);
+  };
+
+  test.beforeAll(async ({ browser }) => {
+    [desk, nurse, doctor, owner] = await Promise.all(
+      (['RECEPTION', 'NURSE', 'DOCTOR', 'OWNER'] as const).map((role) => open(browser, role)),
+    );
+    const requests = await (await owner.request.get('/api/surgeries?status=REQUESTED')).json();
+    for (const one of requests.reverse()) {
+      const query = new URLSearchParams({ q: one.patient.fullName, size: '6' });
+      if ((await (await owner.request.get(`/api/patients?${query}`)).json()).length !== 1) continue;
+      ({ patient, id: surgery } = one);
+      break;
+    }
+    expect(surgery).toBeGreaterThan(0);
+  });
+
+  test('P16-03 someone unknown is registered at the door and sorted by a nurse, who is warned of a wrong level', async () => {
+    await ready(desk, '/emergency');
+    await press(desk, 'Register an arrival');
+    await press(box(desk), 'We do not know who it is yet');
+    await fill(box(desk), { 'Known for now as': stranger, Problem: 'إغماء' });
+    await press(box(desk), 'Register an arrival');
+    await expect(box(desk)).toHaveCount(0);
+    // Reception sees who waits, and nothing it may not do.
+    const seen = desk.getByRole('row').filter({ hasText: stranger });
+    await expect(seen.getByText('Not sorted yet')).toBeVisible();
+    await expect(seen.getByRole('button', { name: 'Sort by urgency' })).toHaveCount(0);
+
+    await ready(nurse, '/emergency');
+    await press(nurse.getByRole('row').filter({ hasText: stranger }), 'Sort by urgency');
+    await box(nurse).getByLabel('Level', { exact: true }).selectOption({ label: 'Less urgent' });
+    await fill(box(nurse), {
+      'Breaths a minute': '27',
+      'Oxygen %': '90',
+      'Systolic pressure': '88',
+      'Diastolic pressure': '55',
+      Pulse: '134',
+      'Temperature (°C)': '39.2',
+    });
+    await press(box(nurse), 'Save');
+    await expect(box(nurse).getByText(/^The signs point to level \d/)).toBeVisible();
+    await box(nurse).getByLabel('Level', { exact: true }).selectOption({ label: 'Life at risk' });
+    await press(box(nurse), 'Save');
+    await expect(box(nurse)).toHaveCount(0);
+    // The most urgent stands first.
+    await expect(nurse.getByRole('table').first().locator('tbody tr').first()).toContainText(stranger);
+  });
+
+  test('P16-04 the doctor takes the case, finds the file and orders a test, and the result comes back marked', async () => {
+    await ready(doctor, '/emergency');
+    await press(doctor.getByRole('row').filter({ hasText: stranger }), 'Start care');
+    const line = doctor.getByRole('row').filter({ hasText: stranger });
+    await expect(line.getByRole('button', { name: 'Close the case' })).toBeVisible();
+    await press(line, 'Link to a file');
+    await box(doctor).getByRole('searchbox').fill(patient.fullName);
+    await box(doctor).getByRole('button', { name: patient.fullName }).click();
+    await doctor.getByRole('link', { name: patient.fullName }).click();
+    await press(doctor, 'Order tests');
+    await box(doctor).getByLabel('Potassium').check();
+    await press(box(doctor), 'Order tests');
+    await expect(box(doctor)).toHaveCount(0);
+
+    await ready(nurse, '/tests');
+    const work = nurse.getByRole('row').filter({ hasText: patient.fullName }).filter({ hasText: 'Potassium' }).first();
+    await press(work, 'Sample taken');
+    await press(work, 'Write the result');
+    await box(nurse)
+      .getByLabel(/^Value/)
+      .fill('6.8');
+    await press(box(nurse), 'Save');
+    await expect(box(nurse)).toHaveCount(0);
+
+    await ready(doctor, '/tests/unread');
+    const result = doctor.getByRole('row').filter({ hasText: patient.fullName });
+    await expect(result.getByText('Dangerous')).toBeVisible();
+    await press(result, 'I have read it');
+    await expect(result).toHaveCount(0);
+  });
+
+  test('P16-05 from emergency to a bed that the system chose, and the ward records the signs', async () => {
+    await ready(doctor, '/emergency');
+    await press(doctor.getByRole('row').filter({ hasText: patient.fullName }), 'Close the case');
+    await box(doctor).getByLabel('Outcome').selectOption({ label: 'Admitted to a ward' });
+    await box(doctor).getByLabel('Ward', { exact: true }).selectOption({ label: 'Surgical ward' });
+    await press(box(doctor), 'Close the case');
+    await expect(box(doctor)).toHaveCount(0);
+
+    await ready(nurse, '/beds/waiting');
+    const line = nurse.getByRole('row').filter({ hasText: patient.fullName });
+    await expect(line.getByText(/^Best/)).toBeVisible();
+    stay = (await line.getByRole('link').getAttribute('href'))!;
+    await press(line, 'Admit');
+    await press(box(nurse), 'Admit');
+    await expect(line).toHaveCount(0);
+
+    await ready(nurse, stay);
+    await expect(nurse.getByText('Inside', { exact: true })).toBeVisible();
+    await press(nurse, 'Record signs');
+    await fill(box(nurse), {
+      'Breaths a minute': '16',
+      'Oxygen %': '97',
+      'Systolic pressure': '122',
+      Pulse: '80',
+      'Temperature (°C)': '36.9',
+    });
+    await press(box(nurse), 'Save');
+    await expect(nurse.getByRole('table', { name: 'Vital signs' }).getByText('97%')).toBeVisible();
+  });
+
+  test('P16-06 a surgery gets a time, and nobody passes the theatre door before the checklist is complete', async () => {
+    const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const busy = await (await owner.request.get('/api/surgeries?status=IN_THEATRE')).json();
+    const free = (await (await owner.request.get('/api/lists/theatres')).json()).find(
+      ({ id }: { id: number }) => !busy.some((one: { theatre: { id: number } }) => one.theatre.id === id),
+    );
+    await ready(owner, `/surgeries/${surgery}`);
+    await press(owner, 'Set the time');
+    await box(owner).getByLabel('Theatre').selectOption({ label: free.name });
+    await box(owner).getByLabel('Time').fill(`${day}T12:00`);
+    await press(box(owner), 'Save');
+    await expect(box(owner)).toHaveCount(0);
+
+    await ready(nurse, `/surgeries/${surgery}`);
+    await press(nurse, 'Enter the theatre');
+    await expect(nurse.getByRole('alert')).toBeVisible();
+    await expect(nurse.getByText('Booked', { exact: true })).toBeVisible();
+    const pause = async (name: string) => {
+      const part = nurse.getByRole('region', { name });
+      for (const tick of await part.getByRole('checkbox').all()) await tick.check();
+      await press(part, 'Confirm');
+      await expect(part.getByText('Complete')).toBeVisible();
+    };
+    await pause('Before anaesthesia');
+    await press(nurse, 'Enter the theatre');
+    await expect(nurse.getByText('In the theatre', { exact: true }).first()).toBeVisible();
+    await pause('Before the first cut');
+    await pause('Before leaving the theatre');
+    await press(nurse, 'Leave for recovery');
+    await expect(nurse.getByText('In recovery', { exact: true })).toBeVisible();
+
+    await ready(doctor, `/surgeries/${surgery}`);
+    await press(doctor, 'Finish with a report');
+    await box(doctor).getByLabel('Report').fill('تمت العملية دون مضاعفات');
+    await press(box(doctor), 'Finish with a report');
+    await expect(doctor.getByText('Finished', { exact: true })).toBeVisible();
+  });
+
+  test('P16-07 the patient goes home, the bed waits for cleaning, and the bill is issued and paid', async () => {
+    await ready(doctor, stay);
+    await press(doctor, 'Discharge');
+    await box(doctor).getByLabel('Summary').fill('تحسنت الحالة');
+    await press(box(doctor), 'Discharge');
+    await expect(doctor.getByText('Left', { exact: true })).toBeVisible();
+    await ready(nurse, '/beds');
+    await expect(nurse.getByText('Cleaning').first()).toBeVisible();
+
+    await ready(desk, stay);
+    await press(desk, 'Open a bill');
+    await expect(desk).toHaveURL(/\/bill\/\d+$/);
+    await expect(desk.getByRole('table', { name: 'Lines' }).getByRole('row')).not.toHaveCount(1);
+    await press(desk, 'Issue the bill');
+    await press(box(desk), 'Issue the bill');
+    await expect(desk.getByText('Issued', { exact: true })).toBeVisible();
+    await press(desk, 'Record the payment');
+    await expect(desk.locator('dt:text-is("Left") + dd')).toHaveText('0');
+  });
+
+  test('P16-08 the owner shapes the place: a question of their own, a colour, and a part that is not used', async () => {
+    await ready(owner, '/setup/questions');
+    await press(owner, 'Add a question');
+    await fill(box(owner), { 'Name in Arabic': 'فصيلة الكلب', 'Name in English': 'Has a pet' });
+    await box(owner).getByLabel('Where it shows').selectOption({ label: 'The patient’s file' });
+    // Reception reads it only when it is not medical.
+    await box(owner).getByLabel('Medical: hidden from reception').uncheck();
+    await press(box(owner), 'Save');
+    await expect(owner.getByRole('row').filter({ hasText: 'Has a pet' })).toHaveCount(1);
+    await ready(desk, `/patients/${patient.id}`);
+    await desk.getByLabel('Has a pet').fill('Yes, a cat');
+    await desk
+      .getByRole('heading', { name: 'Your own questions' })
+      .locator('../..')
+      .getByRole('button', { name: 'Save' })
+      .click();
+    await expect(async () => {
+      await ready(desk, `/patients/${patient.id}`);
+      await expect(desk.getByLabel('Has a pet')).toHaveValue('Yes, a cat', { timeout: 2000 });
+    }).toPass();
+
+    await ready(owner, '/setup');
+    const main = () => owner.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--main'));
+    const before = await main();
+    await expect(owner.locator('#menu a', { hasText: 'Vaccines' })).toHaveCount(1);
+    await owner.getByLabel('Colour').selectOption({ label: 'Plum' });
+    await owner.getByRole('checkbox', { name: 'Vaccines' }).uncheck();
+    await owner.getByRole('checkbox', { name: 'Waiting-room games' }).uncheck();
+    await press(owner, 'Save');
+    await expect(owner.locator('html')).toHaveAttribute('data-colour', 'plum');
+    expect(await main()).not.toBe(before);
+    await expect(owner.locator('#menu a', { hasText: 'Vaccines' })).toHaveCount(0);
+    await ready(nurse, '/today');
+    await expect(nurse.locator('#menu a', { hasText: 'Vaccines' })).toHaveCount(0);
+    expect((await nurse.request.get('/api/vaccines/late')).status()).toBe(403);
+
+    await nurse.goto('/play');
+    await expect(nurse).not.toHaveURL(/play/);
+
+    // As it was, for the other tests.
+    await owner.getByLabel('Colour').selectOption({ label: 'Blue' });
+    await owner.getByRole('checkbox', { name: 'Vaccines' }).check();
+    await owner.getByRole('checkbox', { name: 'Waiting-room games' }).check();
+    await press(owner, 'Save');
+    await expect(owner.locator('#menu a', { hasText: 'Vaccines' })).toHaveCount(1);
+  });
+});

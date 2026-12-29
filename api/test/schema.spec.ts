@@ -47,6 +47,43 @@ const rule = (values: string) =>
 const schedule = (values: string) =>
   `INSERT INTO vaccine_schedule (vaccine_id, dose_number, due_age_days, min_age_days, is_compulsory, source, valid_from, approved_at, approved_by_id) VALUES (${values})`;
 
+// A ward with one bed and patient 1 in a stay, kept in variables of the connection.
+const add = (sql: string, name: string) => [`INSERT INTO ${sql}`, `SET @${name} = LAST_INSERT_ID()`];
+const ward = [
+  ...add("departments (name_ar, name_en, kind) VALUES ('ق', 'Test ward', 'WARD')", 'd'),
+  ...add("rooms (department_id, name) VALUES (@d, 'T1')", 'r'),
+  ...add("beds (room_id, label) VALUES (@r, '1')", 'b'),
+];
+const stay = (values: string) =>
+  `INSERT INTO admissions (patient_id, department_id, doctor_id, reason, created_by_id, expected_from, expected_to, status, open_patient_id, admitted_at, ended_at, outcome) VALUES (1, @d, 3, 'x', 5, '2030-01-01', ${values})`;
+const open = [...ward, stay("'2030-01-03', 'ADMITTED', 1, NOW(), NULL, NULL"), 'SET @a = LAST_INSERT_ID()'];
+const bedStay = (values: string) =>
+  `INSERT INTO bed_stays (admission_id, bed_id, night_price, placed_by_id, starts_at, ends_at, status, occupied_bed_id, open_admission_id) VALUES (@a, @b, 0, 5, '2030-01-01', ${values})`;
+const signs = (place: string, oxygen = 98) =>
+  `INSERT INTO vital_signs (admission_id, emergency_id, oxygen, respiration, systolic, pulse, temperature_c, taken_by_id) VALUES (${place}, ${oxygen}, 16, 120, 80, 37, 4)`;
+const theatre = (hours: string) =>
+  `theatres (department_id, name, open_minute, close_minute) VALUES (@d, 'T', ${hours})`;
+const procedure = (minutes: number) =>
+  `procedures (department_id, name_ar, name_en, minutes, price) VALUES (@d, 'ع', 'Test', ${minutes}, 10)`;
+const surgery = (values: string) =>
+  `INSERT INTO surgeries (patient_id, procedure_id, surgeon_id, minutes, price, wanted_by, created_by_id, status, theatre_id, starts_at, ends_at, cancel_reason) VALUES (1, @p, 3, 30, 10, '2030-01-01', 3, ${values})`;
+const operating = [...ward, ...add(theatre('480, 960'), 't'), ...add(procedure(30), 'p')];
+const urgent = (values: string) =>
+  `INSERT INTO emergency_cases (known_as, complaint, created_by_id, status, level, closed_at, outcome) VALUES ('x', 'x', 5, ${values})`;
+const test = add("test_types (name_ar, name_en, price) VALUES ('ف', 'Test', 10)", 'y');
+const order = (values: string) =>
+  `INSERT INTO test_orders (patient_id, test_type_id, price, ordered_by_id, status, done_at, done_by_id) VALUES (1, @y, 10, 3, ${values})`;
+const insurer = add("insurers (name) VALUES ('Test')", 'i');
+const policy = (values: string) =>
+  `INSERT INTO policies (patient_id, insurer_id, member_number, ends_on, percent, bill_limit) VALUES (1, @i, 'x', '2030-01-01', ${values})`;
+const bill = (values: string) =>
+  `INSERT INTO bills (patient_id, created_by_id, total, insurer_share) VALUES (1, 5, ${values})`;
+const order2 = (values: string) =>
+  `INSERT INTO ward_medicines (admission_id, medicine_id, ordered_by_id, starts_at, ends_at, amount_per_dose, every_hours, stopped_at, stop_reason) VALUES (@a, 1, 3, '2030-01-01', '2030-01-02', ${values})`;
+const given = [...open, order2('1, 6, NULL, NULL'), 'SET @m = LAST_INSERT_ID()'];
+const field = (limits: string) =>
+  `custom_fields (place, name_ar, name_en, kind, minimum, maximum) VALUES ('PATIENT', 'س', 'Test', 'NUMBER', ${limits})`;
+
 const rules: [rule: string, takes: string | string[], refuses: string | string[], because: RegExp][] = [
   // Families
   [
@@ -388,6 +425,215 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
       "3, 2, 6, 2, NULL, 'SMS', 't', NOW(), (SELECT dedupe_key FROM (SELECT dedupe_key FROM messages LIMIT 1) AS sent)",
     ),
     /unique|duplicate/i,
+  ],
+  // Made to fit any clinic
+  [
+    'a service has a sensible price and length',
+    "INSERT INTO services (name_ar, name_en, price, minutes) VALUES ('x', 'x', 0, 20)",
+    "INSERT INTO services (name_ar, name_en, price, minutes) VALUES ('x', 'x', 0, 1)",
+    /services_valid/,
+  ],
+  [
+    'the limits of a question are in order',
+    `INSERT INTO ${field('1, 2')}`,
+    `INSERT INTO ${field('2, 1')}`,
+    /custom_fields_limits/,
+  ],
+  [
+    'an answer belongs to exactly one thing',
+    [
+      ...add(field('1, 2'), 'f'),
+      "INSERT INTO custom_answers (field_id, patient_id, value, saved_by_id) VALUES (@f, 1, '1', 3)",
+    ],
+    [
+      ...add(field('1, 2'), 'f'),
+      "INSERT INTO custom_answers (field_id, patient_id, visit_id, value, saved_by_id) VALUES (@f, 1, 1, '1', 3)",
+    ],
+    /custom_answers_one_subject/,
+  ],
+  // Beds
+  [
+    'a room has no negative price',
+    [...ward, 'UPDATE rooms SET night_price = 5 WHERE id = @r'],
+    [...ward, 'UPDATE rooms SET night_price = -5 WHERE id = @r'],
+    /rooms_price/,
+  ],
+  [
+    'an open stay holds its patient',
+    open,
+    [...ward, stay("'2030-01-03', 'ADMITTED', NULL, NOW(), NULL, NULL")],
+    /admissions_open/,
+  ],
+  [
+    'nobody has two open stays',
+    open,
+    [...open, stay("'2030-01-03', 'WAITING', 1, NULL, NULL, NULL")],
+    /open_patient_id/,
+  ],
+  [
+    'a stay that ended says how',
+    [...ward, stay("'2030-01-03', 'DISCHARGED', NULL, NOW(), NOW(), 'HOME'")],
+    [...ward, stay("'2030-01-03', 'DISCHARGED', NULL, NOW(), NOW(), NULL")],
+    /admissions_steps/,
+  ],
+  [
+    'a stay ends after it begins',
+    open,
+    [...ward, stay("'2029-01-03', 'ADMITTED', 1, NOW(), NULL, NULL")],
+    /admissions_expected/,
+  ],
+  [
+    'a bed in use is held',
+    [...open, bedStay("'2030-01-02', 'OCCUPIED', @b, @a")],
+    [...open, bedStay("'2030-01-02', 'OCCUPIED', NULL, @a")],
+    /bed_stays_occupied/,
+  ],
+  [
+    'a bed holds one patient',
+    [...open, bedStay("'2030-01-02', 'OCCUPIED', @b, @a")],
+    [
+      ...open,
+      bedStay("'2030-01-02', 'OCCUPIED', @b, @a"),
+      stay("'2030-01-03', 'ADMITTED', 1, NOW(), NULL, NULL")
+        .replace('(1, @d', '(3, @d')
+        .replace("'ADMITTED', 1", "'ADMITTED', 3"),
+      'SET @a = LAST_INSERT_ID()',
+      bedStay("'2030-01-02', 'OCCUPIED', @b, @a"),
+    ],
+    /occupied_bed_id/,
+  ],
+  [
+    'a kept bed is held',
+    [...open, bedStay("'2030-01-02', 'RESERVED', NULL, @a")],
+    [...open, bedStay("'2030-01-02', 'RESERVED', NULL, NULL")],
+    /bed_stays_open/,
+  ],
+  [
+    'time in a bed runs forward',
+    [...open, bedStay("'2030-01-02', 'ENDED', NULL, NULL")],
+    [...open, bedStay("'2029-01-02', 'ENDED', NULL, NULL")],
+    /bed_stays_order/,
+  ],
+  ['signs belong to one place', [...open, signs('@a, NULL')], signs('NULL, NULL'), /vital_signs_one_place/],
+  ['signs are possible numbers', [...open, signs('@a, NULL')], [...open, signs('@a, NULL', 120)], /vital_signs_range/],
+  [
+    'a ward note is never changed',
+    [...open, "INSERT INTO ward_notes (admission_id, author_id, note) VALUES (@a, 3, 'x')"],
+    [
+      ...open,
+      "INSERT INTO ward_notes (admission_id, author_id, note) VALUES (@a, 3, 'x')",
+      "UPDATE ward_notes SET note = 'y'",
+    ],
+    /append only/,
+  ],
+  [
+    'a ward note is never removed',
+    [...open, "INSERT INTO ward_notes (admission_id, author_id, note) VALUES (@a, 3, 'x')"],
+    [...open, "INSERT INTO ward_notes (admission_id, author_id, note) VALUES (@a, 3, 'x')", 'DELETE FROM ward_notes'],
+    /append only/,
+  ],
+  ['a ward medicine has an amount and a rhythm', given, [...open, order2('0, 6, NULL, NULL')], /ward_medicines_dose/],
+  [
+    'a stopped medicine says why',
+    [...open, order2("1, 6, NOW(), 'x'")],
+    [...open, order2('1, 6, NOW(), NULL')],
+    /ward_medicines_stop/,
+  ],
+  [
+    'a dose not given says why',
+    [
+      ...given,
+      "INSERT INTO ward_doses (ward_medicine_id, due_at, state, done_by_id) VALUES (@m, '2030-01-01', 'GIVEN', 4)",
+    ],
+    [
+      ...given,
+      "INSERT INTO ward_doses (ward_medicine_id, due_at, state, done_by_id) VALUES (@m, '2030-01-01', 'HELD', 4)",
+    ],
+    /ward_doses_reason/,
+  ],
+  // Surgery
+  [
+    'a theatre opens before it closes',
+    [...ward, `INSERT INTO ${theatre('480, 960')}`],
+    [...ward, `INSERT INTO ${theatre('960, 480')}`],
+    /theatres_hours/,
+  ],
+  [
+    'a procedure has a sensible length',
+    [...ward, `INSERT INTO ${procedure(30)}`],
+    [...ward, `INSERT INTO ${procedure(1)}`],
+    /procedures_valid/,
+  ],
+  [
+    'a surgery has a theatre and a time, or neither',
+    [...operating, surgery("'SCHEDULED', @t, '2030-01-01 08:00', '2030-01-01 08:30', NULL")],
+    [...operating, surgery("'REQUESTED', @t, NULL, NULL, NULL")],
+    /surgeries_place/,
+  ],
+  [
+    'a booked surgery has a theatre',
+    [...operating, surgery("'REQUESTED', NULL, NULL, NULL, NULL")],
+    [...operating, surgery("'SCHEDULED', NULL, NULL, NULL, NULL")],
+    /surgeries_status/,
+  ],
+  [
+    'a cancelled surgery says why',
+    [...operating, surgery("'CANCELLED', NULL, NULL, NULL, 'x'")],
+    [...operating, surgery("'CANCELLED', NULL, NULL, NULL, NULL")],
+    /surgeries_cancel/,
+  ],
+  // Emergency, tests, bills
+  [
+    'who waits in emergency has a level',
+    urgent("'WAITING', 3, NULL, NULL"),
+    urgent("'WAITING', NULL, NULL, NULL"),
+    /emergency_cases_level/,
+  ],
+  [
+    'a closed case says how it ended',
+    urgent("'CLOSED', 3, NOW(), 'HOME'"),
+    urgent("'CLOSED', 3, NOW(), NULL"),
+    /emergency_cases_closed/,
+  ],
+  [
+    'the limits of a test are in order',
+    "INSERT INTO test_types (name_ar, name_en, price, low, high) VALUES ('x', 'x', 1, 1, 2)",
+    "INSERT INTO test_types (name_ar, name_en, price, low, high) VALUES ('x', 'x', 1, 2, 1)",
+    /test_types_limits/,
+  ],
+  [
+    'a finished test says who did it',
+    [...test, order("'DONE', NOW(), 4")],
+    [...test, order("'DONE', NOW(), NULL")],
+    /test_orders_done/,
+  ],
+  [
+    'an insurer pays between nothing and all',
+    [...insurer, policy('80, NULL')],
+    [...insurer, policy('101, NULL')],
+    /policies_percent/,
+  ],
+  ['an insurer never pays more than the bill', bill('100, 80'), bill('100, 101'), /bills_share/],
+  [
+    'a bill line has a quantity',
+    [bill('0, 0'), "INSERT INTO bill_lines (bill_id, kind, title, price) VALUES (LAST_INSERT_ID(), 'OTHER', 'x', 1)"],
+    [
+      bill('0, 0'),
+      "INSERT INTO bill_lines (bill_id, kind, title, price, quantity) VALUES (LAST_INSERT_ID(), 'OTHER', 'x', 1, 0)",
+    ],
+    /bill_lines_valid/,
+  ],
+  [
+    'a payment is for a visit or a bill, never both',
+    [
+      bill('0, 0'),
+      "INSERT INTO payments (bill_id, amount, method, request_key, taken_by_id) VALUES (LAST_INSERT_ID(), 5, 'CASH', UUID(), 5)",
+    ],
+    [
+      bill('0, 0'),
+      "INSERT INTO payments (visit_id, bill_id, amount, method, request_key, taken_by_id) VALUES (1, LAST_INSERT_ID(), 5, 'CASH', UUID(), 5)",
+    ],
+    /payments_one_subject/,
   ],
 ];
 

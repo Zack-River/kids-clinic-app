@@ -34,7 +34,7 @@ export function PatientHistory() {
 
 /** A note to read, with whatever was added later. */
 export function NoteText({ note }: { note: Consultation }) {
-  const { t, day } = useText();
+  const { t, day, comma } = useText();
   const parts = [
     ['note.symptoms', note.symptoms],
     ['note.examination', note.examination],
@@ -44,7 +44,7 @@ export function NoteText({ note }: { note: Consultation }) {
     <>
       <p>
         <strong>
-          {note.diagnoses.map(({ label, icdCode }) => (icdCode ? `${label} (${icdCode})` : label)).join('، ') || '–'}
+          {note.diagnoses.map(({ label, icdCode }) => (icdCode ? `${label} (${icdCode})` : label)).join(comma) || '–'}
         </strong>{' '}
         <Badge tone={note.signedAt ? 'good' : 'warn'}>{t(note.signedAt ? 'note.signed' : 'note.open')}</Badge>
       </p>

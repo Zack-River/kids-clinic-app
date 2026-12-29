@@ -13,7 +13,7 @@ interface Printed extends Prescription {
 }
 
 export function PrintPrescription() {
-  const { t, day, age, number } = useText();
+  const { t, day, age, number, comma } = useText();
   const prescription = useRead<Printed>(`/prescriptions/${useParams().id}/print`);
   return (
     <Loaded from={prescription}>
@@ -31,7 +31,7 @@ export function PrintPrescription() {
               <dt>{t('date')}</dt>
               <dd>{day(row.createdAt)}</dd>
               <dt>{t('diagnosis')}</dt>
-              <dd>{row.consultation.diagnoses.map(({ label }) => label).join('، ')}</dd>
+              <dd>{row.consultation.diagnoses.map(({ label }) => label).join(comma)}</dd>
             </dl>
             <ol className="medicines">
               {row.items.map((item) => (

@@ -112,6 +112,8 @@ const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 },
 
 function Who({ onFound, onBack }: { onFound: (found: Found) => void; onBack: () => void }) {
   const { t, code, number, today } = useText();
+  const { data: clinic } = useRead<Clinic>('/clinic');
+  const oldest = clinic?.patients === 'EVERYONE' ? 110 : 18;
   const year = Number(today().slice(0, 4));
   return (
     <Form<{ phone?: string; day?: string; month?: string; year?: string }>
@@ -161,7 +163,7 @@ function Who({ onFound, onBack }: { onFound: (found: Found) => void; onBack: () 
           label={t('gate.year')}
           name="year"
           empty="–"
-          options={upTo(year - 18, year)
+          options={upTo(year - oldest, year)
             .toReversed()
             .map((value) => ({ value, title: String(value) }))}
         />

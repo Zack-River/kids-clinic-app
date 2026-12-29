@@ -17,10 +17,12 @@ You need a server with Docker, 2 GB of memory, and a domain that points to it.
    docker compose -f compose.prod.yaml exec api node dist/first-owner.js <username> "<full name>"
    ```
 
-4. Sign in, choose your own password, then add staff, doctor hours and settings.
+4. Sign in and choose your own password. Open **Set up**, pick the kind of place, and it switches the right parts on and adds a first set of departments, services and positions. Then add staff, doctor hours and settings.
 5. Enter the clinic's medicines, dose rules and vaccines. A doctor must approve the rules and the schedule before they are used.
 
-The clinic starts empty. To look around first, set `DUMMY_PASSWORD` in `.env` and load the dummy data with the command in the [README](../README.md#start-it). It refuses a clinic that holds data.
+The clinic starts empty. To look around first, set `DUMMY_PASSWORD` in `.env` and load the dummy data with the command in the [README](../README.md#start-it). It refuses a clinic that holds data, and `--hospital` refuses one that holds anything but invented data.
+
+For a hospital, also enter the rooms and beds, theatres and machines, procedures, tests with the laboratory's own limits, and insurers. A doctor must approve the early-warning score, the emergency levels, the surgery checklist and every limit before staff rely on them.
 
 ## Update
 

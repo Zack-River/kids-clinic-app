@@ -175,7 +175,7 @@ export function Table<T extends { id: number | string }>({
     index === head ? 'head' : title === t('actions') ? 'actions' : (phone ?? 'pair'),
   );
   return (
-    <table aria-label={label}>
+    <table aria-label={label} className={columns.length > 6 ? 'many' : undefined}>
       <thead>
         <tr>
           {columns.map(({ title, isNumber }) => (

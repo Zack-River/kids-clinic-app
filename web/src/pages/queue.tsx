@@ -43,10 +43,10 @@ export function useLiveVisits(): void {
 
 /** The screen on the waiting-room wall. Numbers only. */
 export function QueuePage() {
-  const { t } = useText();
+  const { t, uses } = useText();
   const board = useBoard();
   const { data: clinic } = useRead<Clinic>('/clinic', 60_000);
-  const { data: invite } = useRead<{ link: string; picture: string }>('/queue/invite');
+  const { data: invite } = useRead<{ link: string; picture: string }>(uses('games') ? '/queue/invite' : null);
   return (
     <main className="board">
       <Page title={t('queue')}>
@@ -77,13 +77,15 @@ export function QueuePage() {
           </ol>
         </section>
         {clinic?.notice && <p className="announce">{clinic.notice}</p>}
-        <p className="invite">
-          {invite && <img src={invite.picture} alt={t('play.scan')} width="132" height="132" />}
-          <span>
-            <strong>{t('play.invite')}</strong>
-            <Link to="/play">{t('play.open')}</Link>
-          </span>
-        </p>
+        {uses('games') && (
+          <p className="invite">
+            {invite && <img src={invite.picture} alt={t('play.scan')} width="132" height="132" />}
+            <span>
+              <strong>{t('play.invite')}</strong>
+              <Link to="/play">{t('play.open')}</Link>
+            </span>
+          </p>
+        )}
       </Page>
       <Giraffe />
     </main>

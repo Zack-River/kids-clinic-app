@@ -1,7 +1,7 @@
 # How the clinic thinks ahead
 
-Three things the app works out by itself: how today will go, how a child catches up on vaccines, and what
-deserves a look. All of it runs inside the API in plain TypeScript, with no outside service and no trained model file.
+What the app works out by itself: how today will go, how a child catches up on vaccines, what deserves a look, and in a
+hospital who gets which bed, how full a ward will be, and when each surgery takes place. All of it runs inside the API in plain TypeScript, with no outside service and no trained model file.
 
 **None of it decides.** Staff call the families, and a doctor judges every medical sign.
 
@@ -101,6 +101,45 @@ Code: [`catch-up.ts`](../api/src/vaccines/catch-up.ts).
 
 Code: [`api/src/warnings`](../api/src/warnings).
 
+## Beds for everyone who waits
+
+**Question.** Who gets which bed, when many wait at once?
+
+All waiting patients and all free beds are paired together at the lowest total cost, by the Hungarian method. Taking the
+first good bed for each person can leave the last one with none, although a swap would have served everyone.
+
+- Leaving someone without a bed costs more than any detour, and most for the urgent and the late.
+- Another ward costs 12, a better room than asked 8, and opening an empty shared room 0.5. Less care than needed is never offered.
+- Men and women do not share a room, except young children and in intensive care. When the cheapest answer mixes an empty room, both ways of settling it are tried (branch and bound, 64 tries at most).
+
+The tests compare it with a program that tries every way. Code: [`assign.ts`](../api/src/beds/assign.ts).
+
+## How full a ward will be
+
+Each patient inside may still be there in some days, with a chance taken from past stays that lasted at least as long.
+Those separate chances are added up exactly (a Poisson binomial), then planned and unplanned arrivals. The page shows the
+range for eight of ten days, and the chance that the ward runs out of beds.
+
+Code: [`occupancy.ts`](../api/src/beds/occupancy.ts).
+
+## The plan of the theatres
+
+**Question.** Which surgery goes where and when, so that the fewest wait past their day?
+
+1. **Real lengths are learned.** Each procedure leans on the hospital's average until it has a past of its own, and each surgeon leans on the procedure. The plan books enough time for seven of ten.
+2. **A builder places surgeries one after another.** It keeps every rule: opening hours, cleaning, the surgeon and team, the patient, and the number of machines. It also leaves room for a day to run over.
+3. **A search changes the order** (simulated annealing, up to 2,000 plans), because one long surgery early can push three others past their day. A day late grows worse the longer it lasts, and weighs more for the urgent.
+4. **First come, first served is always computed too.** The page shows both, and the plan is never worse by this cost.
+
+Code: [`plan.ts`](../api/src/surgery/plan.ts), [`durations.ts`](../api/src/surgery/durations.ts).
+
+## The order in the emergency department
+
+Levels 1 and 2 always go first. Everyone else is ordered by the share of their level's limit that they have already waited,
+so a small complaint is not passed by for ever. Someone nobody has looked at yet counts as level 3.
+
+Code: `rank` in [`emergency.service.ts`](../api/src/emergency/emergency.service.ts).
+
 ## Where it is weak
 
 - **A small rise in an illness is mostly missed.** At twice the usual number it warns 12% of the time, at four times 78%. That is the price of few false warnings: 2.5% of steady weeks, against 51% for "twice the usual".
@@ -109,12 +148,16 @@ Code: [`api/src/warnings`](../api/src/warnings).
 - **Missed visits are hard to predict.** The model reached 23% and 67% of the possible gain in two clinics that had a pattern, and nothing where there was none.
 - **Unsteady visit lengths give wide ranges,** about 23 minutes.
 - **About one call in ten comes outside its range.** Families are asked to be there before the first of the two times, and some calls come even earlier.
+- **In a steady ward, the forecast of beds is no better than "as many as today",** 3.4 beds off against 3.3. It gains where stays are short or uneven. Its use is the range and the chance of running out.
+- **The emergency order is a trade.** Against "the most urgent level first, always", the last of the least urgent waited 233 minutes instead of 419, but fewer of level 3 were seen within their hour: 72% instead of 97%. Level 2 was the same.
+- **One plan looks at 80 patients who wait for a bed, or 200 surgeries, at once,** the most urgent first. The rest come in the next plan.
+- **The surgery planner knows only what is entered.** It cannot see a missing instrument or a patient who has eaten. A person confirms every plan.
 - **A new clinic has no past,** so for the first weeks it mostly uses the booked lengths.
 - Illnesses are matched by their ICD code, or else by the written name. Without a code, two names for one illness count apart.
 
 ## Measure it again
 
-Takes about 15 seconds and touches no data.
+Takes about 40 seconds and touches no data.
 
 ```sh
 docker compose run --rm --no-deps -T api node --import tsx test/measure.ts > docs/MEASURED.md

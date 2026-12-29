@@ -8,7 +8,8 @@ import { Badge, Loaded, Page, Tabs } from '../ui/basics.tsx';
 import { Face } from '../ui/face.tsx';
 import { BookButton } from './booking.tsx';
 
-const tabs: [string, Word, Permission][] = [
+export const care: Permission[] = ['bed.read', 'surgery.read', 'test.read', 'bill.write'];
+const tabs: [string, Word, ...Permission[]][] = [
   ['', 'patient.file', 'family.read'],
   ['/visits', 'visits', 'visit.read'],
   ['/health', 'allergies', 'allergy'],
@@ -16,10 +17,11 @@ const tabs: [string, Word, Permission][] = [
   ['/growth', 'growth', 'measure'],
   ['/history', 'history', 'medical'],
   ['/files', 'files', 'family.read'],
+  ['/care', 'patient.care', ...care],
 ];
 
 export function PatientPage() {
-  const { t, age, code, day } = useText();
+  const { t, age, code, day, uses } = useText();
   const can = useCan();
   const patient = useRead<Patient>(`/patients/${useParams().id}`);
   return (
@@ -47,7 +49,7 @@ export function PatientPage() {
           <Tabs
             label={found.fullName}
             items={tabs
-              .filter(([, , permission]) => can(permission))
+              .filter(([path, , ...permissions]) => permissions.some(can) && (path !== '/growth' || uses('growth')))
               .map(([path, title]) => ({ to: `/patients/${found.id}${path}`, title: t(title) }))}
           />
           <Outlet context={found} />

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { addDays, localDay, weekday } from '../src/common/clock.js';
+import { type Module, modules as every } from '../src/settings/shape.js';
 import type { Client, TestClinic } from './client.js';
 
 let made = 0;
@@ -46,6 +47,36 @@ export class Make {
     const answer = await this.desk.post('/visits/walk-in', { patientId: patient.id, doctorId: this.doctorId });
     if (answer.status !== 201) throw new Error(JSON.stringify(answer.body));
     return { visitId: answer.body.id, patientId: patient.id, guardianId: patient.guardianId };
+  }
+
+  /** Turns parts of the app on for a test, without the owner's screen. */
+  async open(modules: readonly Module[] = every): Promise<void> {
+    const value = modules.join(',');
+    await this.clinic.database.setting.upsert({
+      where: { key: 'modules' },
+      create: { key: 'modules', value },
+      update: { value },
+    });
+  }
+
+  /** A line of one of the lists that the owner keeps. */
+  async line(list: string, data: object): Promise<number> {
+    const answer = await (await this.clinic.as('OWNER')).post(`/lists/${list}`, data);
+    if (answer.status !== 201) throw new Error(JSON.stringify(answer.body));
+    return answer.body.id;
+  }
+
+  /** A grown-up, who is their own contact. */
+  adult(sex: 'MALE' | 'FEMALE' = 'MALE', over: object = {}) {
+    const phone = `0112${randomInt(1e10)}`;
+    const name = `مريض بالغ ${++made}`;
+    return this.patient({
+      fullName: name,
+      sex,
+      birthDate: '1985-03-01',
+      guardian: { relationship: 'SELF', person: { fullName: name, phone } },
+      ...over,
+    });
   }
 
   async step(client: Client, visitId: number, to: string, reason?: string) {

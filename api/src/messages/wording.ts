@@ -9,7 +9,8 @@ export function wording(template: string, at: Date, clinic: ClinicSettings, zone
   const day = show({ weekday: 'long', day: 'numeric', month: 'long' });
   const call = clinic.clinic_phone ? ` على ${clinic.clinic_phone}` : '';
   if (template === 'vaccine_due') {
-    return `${clinic.clinic_name}: نذكركم بموعد زيارة لطفلكم حول ${day}. للحجز اتصلوا بنا${call}.`;
+    const whose = clinic.patients === 'CHILDREN' ? ' لطفلكم' : '';
+    return `${clinic.clinic_name}: نذكركم بموعد زيارة${whose} حول ${day}. للحجز اتصلوا بنا${call}.`;
   }
   return `${clinic.clinic_name}: نذكركم بموعدكم ${day} الساعة ${show({ hour: 'numeric', minute: '2-digit' })}. للتغيير أو الإلغاء اتصلوا بنا${call}.`;
 }

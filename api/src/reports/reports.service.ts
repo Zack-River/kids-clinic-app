@@ -110,6 +110,7 @@ export class ReportsService {
           note: true,
           takenBy: { select: { name: true } },
           visit: { select: { patient: { select: { fullName: true } } } },
+          bill: { select: { patient: { select: { fullName: true } } } },
         },
       }),
       this.database.ledgerEntry.findMany({
@@ -124,7 +125,7 @@ export class ReportsService {
         return [
           day,
           kind,
-          row.visit.patient.fullName,
+          (row.visit ?? row.bill)!.patient.fullName,
           words[row.method],
           Number(row.amount),
           row.note ?? '',

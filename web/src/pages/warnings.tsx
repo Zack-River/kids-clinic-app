@@ -7,11 +7,11 @@ import { PersonLine } from '../ui/face.tsx';
 
 /** What nobody sees in a single visit. Each card is there only for those who may read it. */
 export function WarningsPage() {
-  const { t } = useText();
+  const { t, uses } = useText();
   const can = useCan();
   return (
     <Page title={t('nav.warnings')} note={t('warnings.note')}>
-      {can('measure') && <GrowthDrift />}
+      {can('measure') && uses('growth') && <GrowthDrift />}
       {can('medical') && <IllnessRise />}
       {can('stock.write') && <StockNeed />}
     </Page>

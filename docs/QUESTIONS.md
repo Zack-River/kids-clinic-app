@@ -13,6 +13,9 @@ Collected while building. Nothing here stopped the work: each line says what was
 | 7 | Update Prisma to version 8? It removes the one known package fault, which never reaches a clinic | Version 7 stays, see [PACKAGES.md](PACKAGES.md) |
 | 8 | Should the entrance open a real door or turnstile? That needs a device to be chosen | A tablet screen checks families in, and reception sees who needs help |
 | 9 | May families take a turn without a booking by themselves? | Yes, until the doctor's day is likely to be full. The owner can switch it off |
+| 10 | Should laboratory machines and X-ray archives send results by themselves? Each needs its own standard (HL7, DICOM) and a device to test with | Staff type the result, and critical ones are marked at once |
+| 11 | Should claims go to insurers online? Each insurer has its own system | The claim's state is kept by hand: sent, paid or refused |
+| 12 | One hospital, or several branches in one app? | One place for each copy of the app |
 
 ## Medical content
 
@@ -24,4 +27,8 @@ Collected while building. Nothing here stopped the work: each line says what was
 - **A voided vaccine dose goes back to stock.** If the vial was opened, the nurse records it as wasted. Is that the clinic's habit too?
 - **Consent wording.** A lawyer should read it before real families sign.
 - **Two-step sign-in.** It is offered to everyone. Should it be required for owners and doctors?
-
+- **Early-warning score.** The ward uses the published NEWS2 table for adults. Does the hospital use it, and which score should children get?
+- **Emergency levels.** Five levels with limits of 0, 10, 30, 60 and 120 minutes. The advice from the signs is a simple rule, and a nurse decides. Which triage system should a doctor approve?
+- **Surgery checklist.** It follows the three steps of the WHO list. Which lines does the hospital add?
+- **Laboratory limits.** The dummy ones are examples. Each laboratory must enter its own, by age and sex where they differ.
+- **Adult consent.** Adults speak for themselves with their own wording, which a lawyer should read too.

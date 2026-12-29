@@ -209,7 +209,7 @@ describe('phase 3: visits', () => {
     stop.abort();
     expect(patientId).toBe(patient.id);
     expect(seen).not.toContain(patient.fullName);
-    expect(Object.keys(boards().at(-1).now[0])).toEqual(['number', 'doctor']);
+    expect(Object.keys(boards().at(-1).now[0])).toEqual(['number', 'departmentId', 'doctor']);
   });
 
   it('P3-10 measures the wait from arrival to the call', async () => {

@@ -5,7 +5,7 @@ import { notFound, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import { DayService } from '../day/day.service.js';
-import { consentWording } from '../families/consent-wording.js';
+import { wordingFor } from '../families/consent-wording.js';
 import { ConsentsService } from '../families/consents.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { VaccinationsService } from '../vaccines/vaccinations.service.js';
@@ -66,7 +66,8 @@ export class PortalService {
   /** Dates only. What was said in the visit stays with the doctor. */
   async patient(me: GuardianActor, patientId: number) {
     const link = await this.link(me, patientId);
-    const [patient, visits, { given, due }, consent] = await Promise.all([
+    const { modules, patients } = await this.settings.read();
+    const [patient, visits, vaccines, consent] = await Promise.all([
       this.database.patient.findUniqueOrThrow({
         where: { id: patientId },
         select: { id: true, fullName: true, birthDate: true, sex: true },
@@ -77,7 +78,7 @@ export class PortalService {
         orderBy: { startsAt: 'desc' },
         take: 30,
       }),
-      this.vaccinations.card(patientId),
+      modules.includes('vaccines') ? this.vaccinations.card(patientId) : null,
       this.database.consent.findFirst({
         where: { patientId, guardianId: me.id, purpose: 'REMINDERS', withdrawnAt: null },
         select: { id: true, givenAt: true },
@@ -86,8 +87,8 @@ export class PortalService {
     return {
       ...patient,
       visits,
-      vaccines: {
-        given: given
+      vaccines: vaccines && {
+        given: vaccines.given
           .filter(({ voidedAt }) => !voidedAt)
           .map(({ id, vaccine, doseNumber, givenOn, givenElsewhere }) => ({
             id,
@@ -96,16 +97,21 @@ export class PortalService {
             givenOn,
             givenElsewhere,
           })),
-        due,
+        due: vaccines.due,
       },
-      reminders: { consent, canConsent: link.canConsent, wording: consentWording.REMINDERS },
+      reminders: { consent, canConsent: link.canConsent, wording: wordingFor(patients).REMINDERS },
     };
   }
 
   doctors() {
     return this.database.user.findMany({
       where: { isPractitioner: true, isActive: true },
-      select: { id: true, name: true, title: true },
+      select: {
+        id: true,
+        name: true,
+        title: true,
+        department: { select: { id: true, nameAr: true, nameEn: true } },
+      },
       orderBy: { name: 'asc' },
     });
   }

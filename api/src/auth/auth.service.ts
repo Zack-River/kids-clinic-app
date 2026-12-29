@@ -20,7 +20,6 @@ import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../database/redis.service.js';
 import type { User } from '../generated/prisma/client.js';
 import type { StaffActor } from './actor.js';
-import { permissionsOf } from './permissions.js';
 import { SessionService } from './session.service.js';
 
 const tries = 5;
@@ -76,7 +75,13 @@ export class AuthService {
   }
 
   async me(actor: StaffActor) {
-    const user = await this.database.user.findUniqueOrThrow({ where: { id: actor.id } });
+    const user = await this.database.user.findUniqueOrThrow({
+      where: { id: actor.id },
+      include: {
+        position: { select: { nameAr: true, nameEn: true } },
+        department: { select: { id: true, nameAr: true, nameEn: true } },
+      },
+    });
     return {
       id: user.id,
       name: user.name,
@@ -86,7 +91,9 @@ export class AuthService {
       isPractitioner: user.isPractitioner,
       mustChangePassword: user.mustChangePassword,
       hasTwoStep: user.twoStepConfirmedAt !== null,
-      can: [...permissionsOf(user)],
+      position: user.position,
+      department: user.department,
+      can: [...actor.can],
     };
   }
 

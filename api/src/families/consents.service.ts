@@ -4,7 +4,8 @@ import type { Actor } from '../auth/actor.js';
 import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { ConsentPurpose } from '../generated/prisma/enums.js';
-import { consentWording } from './consent-wording.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { wordingFor } from './consent-wording.js';
 import type { ConsentInput } from './families.schemas.js';
 
 @Injectable()
@@ -12,7 +13,13 @@ export class ConsentsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /** The words a guardian or patient agrees to here. */
+  async wording() {
+    return wordingFor((await this.settings.read()).patients);
+  }
 
   list(patientId: number) {
     return this.database.consent.findMany({
@@ -32,7 +39,8 @@ export class ConsentsService {
   }
 
   /** Recorded by staff from a signed paper, or given by the guardian in the portal. */
-  give(actor: Actor, patientId: number, input: ConsentInput) {
+  async give(actor: Actor, patientId: number, input: ConsentInput) {
+    const { version: wordingVersion } = await this.wording();
     return this.database.write(async (tx) => {
       const { guardianId, purpose, attachmentId } = input;
       const link = await tx.patientGuardian.findUnique({ where: { patientId_guardianId: { patientId, guardianId } } });
@@ -49,7 +57,7 @@ export class ConsentsService {
         guardianId,
         purpose,
         attachmentId,
-        wordingVersion: consentWording.version,
+        wordingVersion,
         givenAt: new Date(),
       };
       const consent = await tx.consent.create({

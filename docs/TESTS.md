@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-408 tests, 0 failed. Checked up to phase 11.
+522 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -10,13 +10,13 @@ Written by `scripts/phase.mjs`. Do not edit.
 | --- | --- | --- | --- |
 | P0-01 | The API runs on Fastify | 1 | Passed |
 | P0-02 | The health page reports the database and Redis, and fails when one is away | 2 | Passed |
-| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 56 | Passed |
+| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 88 | Passed |
 | P0-04 | Wrong input is answered with the name of each wrong field | 2 | Passed |
 | P0-05 | An unknown address gets the same error shape as every other error | 1 | Passed |
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 23 | Passed |
+| P0-09 | Each frequent query uses an index | 39 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -219,3 +219,75 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P11-06 | The private page follows one turn without names, only today, and its address cannot be guessed | 3 | Passed |
 | P11-07 | Reception sees a new family or a call for help until someone answers | 3 | Passed |
 | P11-08 | The entrance screen and the private page work on a phone and a computer, in both languages | 8 | Passed |
+
+## Phase 12
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P12-01 | A ready-made start turns the right parts on and adds what is missing, and a second time adds nothing twice | 1 | Passed |
+| P12-02 | A part that is off refuses everyone, and a part with open work cannot be switched off | 1 | Passed |
+| P12-03 | The clinic's own questions check each answer, and a department asks only its own | 1 | Passed |
+| P12-04 | Reception never sees a medical question | 1 | Passed |
+| P12-05 | A position gives exactly its own permissions, at once, and never medical or owner rights | 1 | Passed |
+| P12-06 | A service sets the length and the price of a visit | 1 | Passed |
+| P12-07 | An adult patient speaks for themselves, and a children's clinic keeps its age limit | 1 | Passed |
+| P12-08 | A part that is off is gone for parents, reminders and warnings too | 1 | Passed |
+| P12-09 | A place for everyone does not speak about a child | 1 | Passed |
+| P12-10 | A service booked for an hour is planned as an hour | 1 | Passed |
+
+## Phase 13
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P13-01 | A stay runs from the request to the discharge, and the bed then waits for cleaning | 1 | Passed |
+| P13-02 | Two people who press together never get the same bed, and nobody has two stays | 2 | Passed |
+| P13-03 | A promised bed is kept, and the wrong room is refused | 1 | Passed |
+| P13-04 | A plan for many patients is saved whole or not at all | 1 | Passed |
+| P13-05 | The suggested beds cost the same as the best found by trying every way | 2 | Passed |
+| P13-06 | Men and women never share a room by a suggestion, and nobody gets less care than needed | 1 | Passed |
+| P13-07 | The forecast of a ward gives a range that eight of ten real days fall into | 3 | Passed |
+| P13-08 | The early-warning score matches the published table at every edge | 3 | Passed |
+| P13-09 | Each dose is due at its time, given once, and never too early | 2 | Passed |
+| P13-10 | A ward medicine passes the same allergy and dose check as a prescription | 1 | Passed |
+| P13-11 | Reception sees the place and the dates of a stay, and nothing medical | 1 | Passed |
+
+## Phase 14
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P14-01 | No patient enters a theatre or leaves it before the safety checklist allows it | 1 | Passed |
+| P14-02 | A theatre, a person, a patient or a machine is never booked twice, also when two press together | 2 | Passed |
+| P14-03 | Time in a theatre is not free for the clinic, and the other way round | 1 | Passed |
+| P14-04 | The planner books nothing twice and leaves time to clean | 1 | Passed |
+| P14-05 | The plan is never worse than first come, first served | 2 | Passed |
+| P14-06 | The planner learns the real length of each procedure, and trusts few examples less | 1 | Passed |
+| P14-07 | A plan is saved whole or not at all | 1 | Passed |
+
+## Phase 15
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P15-01 | Someone unknown is cared for at once, named later, and sent to a ward in one step | 1 | Passed |
+| P15-02 | The most urgent go first, and nobody is passed by for ever | 2 | Passed |
+| P15-03 | A level below what the signs advise needs a reason | 1 | Passed |
+| P15-04 | A test runs from the order to the doctor who reads it, and a corrected result is read again | 1 | Passed |
+| P15-05 | A result is marked low, high or critical by the limits of the laboratory | 2 | Passed |
+| P15-06 | A bill gathers beds, surgeries and tests, and charges nothing twice | 1 | Passed |
+| P15-07 | Nights are counted by midnights, also when the clock changes | 1 | Passed |
+| P15-08 | The insurer pays its part, up to its limit, and a refused claim returns to the patient | 2 | Passed |
+| P15-09 | A bill is paid in pieces, never more than is owed, and refunded on the same bill | 1 | Passed |
+| P15-10 | Each role reaches only its own part of the hospital | 1 | Passed |
+
+## Phase 16
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P16-01 | Every hospital page is accessible, has one heading and fits, for each role | 4 | Passed |
+| P16-02 | Every hospital page fits every screen size, in both languages | 8 | Passed |
+| P16-03 | Someone without papers is received in the emergency department and gets a level | 1 | Passed |
+| P16-04 | A doctor takes them in, finds their file, and a critical result is shown at once | 1 | Passed |
+| P16-05 | They get a suggested bed, and their signs are followed | 1 | Passed |
+| P16-06 | A surgery gets its time, and the safety checklist keeps the door closed until it is done | 1 | Passed |
+| P16-07 | They go home, the bed is cleaned, and the bill is paid | 1 | Passed |
+| P16-08 | The owner adds a question, changes the colour, and switches off a part that is not used | 1 | Passed |
+| P16-09 | A hospital of a thousand beds stays quick | 2 | Passed |

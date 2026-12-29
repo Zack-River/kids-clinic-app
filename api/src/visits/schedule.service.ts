@@ -109,18 +109,25 @@ export class ScheduleService {
   }
 
   /** Start times still open on a clinic day. */
-  async freeTimes(doctorId: number, day: string): Promise<Date[]> {
+  async freeTimes(doctorId: number, day: string, serviceId?: number): Promise<Date[]> {
     const zone = this.config.timezone;
     const { from, to } = dayBounds(day, zone);
     const hours = await this.hoursOn(this.database, doctorId, day);
     if (!hours.length) return [];
+    const service = serviceId ? await this.database.service.findUnique({ where: { id: serviceId } }) : null;
 
-    const taken = await this.database.visit.findMany({
-      where: { doctorId, isWalkIn: false, startsAt: { gte: from, lt: to }, status: { in: active } },
-      select: { startsAt: true, endsAt: true },
-    });
-    const busy = taken.map(({ startsAt, endsAt }) => ({ start: startsAt.getTime(), end: endsAt.getTime() }));
-    return slotsOf(hours)
+    const [taken, operations] = await Promise.all([
+      this.database.visit.findMany({
+        where: { doctorId, isWalkIn: false, startsAt: { gte: from, lt: to }, status: { in: active } },
+        select: { startsAt: true, endsAt: true },
+      }),
+      this.operations(this.database, doctorId, from, to),
+    ]);
+    const busy = [...taken, ...operations].map(({ startsAt, endsAt }) => ({
+      start: startsAt.getTime(),
+      end: endsAt.getTime(),
+    }));
+    return slotsOf(hours, service?.minutes)
       .map(({ start, end }) => ({
         start: momentAt(day, start, zone).getTime(),
         end: momentAt(day, end, zone).getTime(),
@@ -129,14 +136,28 @@ export class ScheduleService {
       .map(({ start }) => new Date(start));
   }
 
+  /** Time in a theatre is not free for the clinic, as the surgeon or in the team. */
+  async operations(tx: Tx, userId: number, from: Date, to: Date): Promise<{ startsAt: Date; endsAt: Date }[]> {
+    const rows = await tx.surgery.findMany({
+      where: {
+        status: { in: ['SCHEDULED', 'IN_THEATRE'] },
+        startsAt: { gt: new Date(from.getTime() - 86_400_000), lt: to },
+        endsAt: { gt: from },
+        OR: [{ surgeonId: userId }, { team: { some: { userId } } }],
+      },
+      select: { startsAt: true, endsAt: true },
+    });
+    return rows.map(({ startsAt, endsAt }) => ({ startsAt: startsAt!, endsAt: endsAt! }));
+  }
+
   /** When a visit that starts then would end. Refuses a time the doctor does not work. */
-  async endOf(tx: Tx, doctorId: number, startsAt: Date): Promise<Date> {
+  async endOf(tx: Tx, doctorId: number, startsAt: Date, minutes?: number): Promise<Date> {
     const zone = this.config.timezone;
     if (startsAt.getTime() <= Date.now()) throw new Problem('check_fields', 422, { startsAt: 'in_the_past' });
     const hours = await this.hoursOn(tx, doctorId, localDay(startsAt, zone));
-    const hour = hoursAt(hours, localMinute(startsAt, zone));
+    const hour = hoursAt(hours, localMinute(startsAt, zone), minutes);
     if (!hour) throw new Problem('check_fields', 422, { startsAt: 'doctor_not_working' });
-    return new Date(startsAt.getTime() + hour.slotMinutes * 60_000);
+    return new Date(startsAt.getTime() + (minutes ?? hour.slotMinutes) * 60_000);
   }
 
   private async hoursOn(tx: Tx, doctorId: number, day: string) {

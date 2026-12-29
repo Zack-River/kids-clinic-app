@@ -20,7 +20,7 @@ export const Head = () => (
 /** The clinic's sign: a giraffe that looks at you. */
 export const Mark = () => (
   <svg className="mark" viewBox="0 0 40 40" aria-hidden="true">
-    <rect width="40" height="40" rx="12" fill="#0d5c57" />
+    <rect width="40" height="40" rx="12" style={{ fill: 'var(--main)' }} />
     <Head />
   </svg>
 );
@@ -43,7 +43,10 @@ export const Giraffe = () => (
         <path d="M128 560C146 430 166 300 172 166L240 166C244 300 262 430 292 560Z" />
       </clipPath>
     </defs>
-    <path d="M-900 560V500Q-300 540 0 520Q110 476 230 506T440 492Q800 440 2400 500V560Z" fill="#0a4a46" />
+    <path
+      d="M-900 560V500Q-300 540 0 520Q110 476 230 506T440 492Q800 440 2400 500V560Z"
+      style={{ fill: 'var(--main-dark)' }}
+    />
     <rect x="26" y="40" width="56" height="484" rx="10" fill="#ffe4da" />
     <path d="M72 40h10v484H72z" fill="#ffcdb8" />
     {Array.from({ length: 23 }, (_, index) => (

@@ -1,7 +1,8 @@
 # Kids Clinic
 
-Clinic management for children, in Arabic and English: booking, a live waiting room, medical notes,
-prescriptions checked against the child's weight, vaccines with stock, growth charts, money and a page for parents.
+One app for any medical place, from one doctor's clinic to a hospital, in Arabic and English. The owner picks the kind of
+place, and it becomes a children's clinic, a dentist, an eye clinic, a centre with many specialities, or a hospital with
+wards, beds, theatres, an emergency department, a laboratory and insurers.
 
 NestJS on Fastify, React, MySQL and Redis, all in Docker.
 
@@ -10,7 +11,32 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 > A portfolio project. The clinic and every name in it are invented, no real clinic uses it, and its doses and
 > schedules are dummy values, not medical advice.
 
-## What it does
+## One app, any place
+
+![Set up: the kind of place, the parts that are on, and the colours](docs/screens/setup.png)
+
+- **Twelve ready-made starts.** Each one switches the right parts on, and adds departments, services, prices, positions and questions. Everything can be changed afterwards.
+- **Eight parts that go on and off:** vaccines, growth, games, beds, surgery, emergency, tests, and bills with insurers. A part that is off is gone from the screens and refused by the API.
+- **The place's own questions**, such as a tooth number or the pressure of an eye, with a type, limits and a department.
+- **Positions with their own permissions**, such as a bed manager or a head nurse, on top of five roles.
+- **Six colour themes**, the place's own name, and wording for children or for everyone.
+
+## In a hospital
+
+| | |
+| --- | --- |
+| ![The map of beds, ward by ward](docs/screens/beds.png) | ![The surgery plan beside first come, first served](docs/screens/surgery-plan.png) |
+| ![The emergency board, in the order to be seen](docs/screens/emergency.png) | ![A nurse's work: signs and medicines that are due, in Arabic](docs/screens/ward-work.png) |
+
+- **Beds.** A live map, stays from the request to the discharge, moves, cleaning, and the best bed for everyone who waits.
+- **The ward.** Vital signs with an early-warning score, medicines with due times and dose checks, and notes.
+- **Surgery.** A theatre, a person, a patient or a machine is never booked twice, and no patient enters or leaves before the safety checklist allows it.
+- **A planner for theatres** that learns how long surgeries really take and finds a better order for everyone who waits.
+- **Emergency.** Someone unknown is cared for at once and named later, the signs advise a level, and one step sends them to a ward.
+- **Tests.** Results are marked low, high or critical, and stay on the doctor's list until they are read.
+- **Bills.** Nights, surgeries and tests are gathered by themselves, the insurer's part is worked out, and the rest is paid in pieces.
+
+## For every clinic
 
 - **It predicts each child's turn** from how long visits really take, and shows the family a time to come instead of a long wait.
 - **An entrance screen where families check themselves in,** for a booking or for a turn without one. It uses only the phone number and the child's date of birth, or a code that changes every few minutes.
@@ -49,8 +75,12 @@ on **invented** clinics, so the numbers show that the method works and not how e
 | Visits to catch up when several vaccine doses are missing | 4.6 | 5.0 |
 | Steady weeks with a false illness warning | 2.5% | 51.4% |
 | Vaccine orders that ran short | 2.8% | 24.0% |
+| Patients who got a bed, with as many free beds as patients | 92.5% | 88.4% |
+| Days late in a busy week of 45 surgeries, urgent ones counted five times | 4.3 | 61.8 in the order asked, 7.8 by the wanted day |
+| Longest waits of the least urgent in emergency (95% within) | 233 minutes | 419 |
 
-It is weak in places too: an illness twice as common as usual is found in only 12% of weeks.
+It is weak in places too: an illness twice as common as usual is found in only 12% of weeks, and the fairer emergency
+order lets fewer patients of level 3 be seen within their hour (72% against 97%).
 [The methods and their limits](docs/ENGINE.md), and [all results](docs/MEASURED.md).
 
 | | |
@@ -59,9 +89,9 @@ It is weak in places too: an illness twice as common as usual is found in only 1
 
 ## How it was checked
 
-- 156 written test cases, covered by 408 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
-- With 100,000 invented children, 95% of searches were answered within 175 ms and bookings within 208 ms, on one ordinary computer. [All times](docs/SPEED.md).
-- 37 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
+- 203 written test cases, covered by 522 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 170 ms, bookings within 162 ms and the map of all beds within a quarter of a second, on one ordinary computer. [All times](docs/SPEED.md).
+- 66 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
 ## Start it
@@ -91,7 +121,7 @@ This is the whole app, with every feature on. You need Docker and about 2 GB of 
    docker compose -f compose.prod.yaml up -d --build --wait
    ```
 
-3. Fill it with an invented clinic: 22 children and a month of visits, vaccines and payments.
+3. Fill it with an invented clinic: 22 children and a month of visits, vaccines and payments. Add `--hospital` at the end for a whole hospital: wards, theatres, an emergency department and four months of work.
 
    ```sh
    docker compose -f compose.prod.yaml exec api node dist/dummy/load.js
@@ -109,6 +139,8 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 
 - A doctor must enter and approve the dose rules, the vaccine schedule and which vaccines are live.
 - Reminders are prepared, and reception sends each one from a WhatsApp link. No company sends them automatically yet.
+- A hospital must approve the early-warning score, the emergency levels, the surgery checklist and the laboratory limits.
+- Results and claims are entered by hand. No machine or insurer is connected.
 - The entrance screen is software on a tablet. It opens no door or turnstile.
 - Backups stay on the same server until you copy them elsewhere.
 
@@ -121,7 +153,7 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts work together, with drawings |
 | [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds |
 | [ENGINE.md](docs/ENGINE.md), [MEASURED.md](docs/MEASURED.md) | How the predictions work, where they are weak, and what they achieve |
-| [PLAN.md](docs/PLAN.md) | The twelve phases and their test cases |
+| [PLAN.md](docs/PLAN.md) | The seventeen phases and their test cases |
 | [PACKAGES.md](docs/PACKAGES.md) | Known faults in packages, and why none reaches a clinic |
 
 ## Work on it
@@ -134,7 +166,7 @@ Its API describes itself at http://localhost:4000/api/docs. On Linux, the contai
 | Fill it with the invented clinic | `docker compose exec api npm run dummy` |
 | Run the API tests | `docker compose exec api npm test` |
 | Run the browser tests | `sh scripts/screens.sh` |
-| Run every check, about 13 minutes, with Node 22 or later | `sh scripts/check.sh 11` |
+| Run every check, about 18 minutes, with Node 22 or later | `sh scripts/check.sh 16` |
 | Change the database | See [DATABASE.md](docs/DATABASE.md#changing-it) |
 
 Tests use their own database and never touch your data.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { useRead } from '../lib/api.ts';
 import { LanguageSwitch, useText } from '../lib/language.tsx';
 import type { Clinic } from '../lib/types.ts';
@@ -42,6 +42,7 @@ export function PlayPage() {
           ? t('turn.unknown')
           : t('loading');
 
+  if (clinic && !clinic.modules.includes('games')) return <Navigate to="/" replace />;
   return (
     <div className="parent">
       <header>

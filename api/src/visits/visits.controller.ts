@@ -139,8 +139,8 @@ export class VisitsController {
 
   @Can('visit.read', "A doctor's free times on a day")
   @Get('doctors/:id/free-times')
-  freeTimes(@Id() id: number, @Filters(FreeFilter) { day }: FreeFilter) {
-    return this.schedule.freeTimes(id, day);
+  freeTimes(@Id() id: number, @Filters(FreeFilter) { day, serviceId }: FreeFilter) {
+    return this.schedule.freeTimes(id, day, serviceId);
   }
 
   @Public('The waiting-room board: numbers and doctors only')

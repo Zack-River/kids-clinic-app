@@ -1,6 +1,7 @@
 # Structure
 
-One server program, one set of screens, one database. A clinic is small, so nothing is split further.
+One server program, one set of screens, one database. The same program serves one doctor's clinic and a hospital of a
+thousand beds: the owner switches parts on, and nothing is split further. [SPEED.md](SPEED.md) shows that this is enough.
 The tables are described in [DATABASE.md](DATABASE.md).
 
 ## The whole system
@@ -67,13 +68,21 @@ flowchart TD
   warnings --> growth
   warnings --> consultations
   warnings --> vaccines
+  emergency[emergency] --> beds
+  surgery[surgery and its planner] --> beds
+  ward[ward: signs, notes, doses] --> beds[beds and stays]
+  beds --> families
+  orders[orders: laboratory, imaging] --> families
+  bills[bills and insurers] --> beds
+  bills --> surgery
+  bills --> orders
   visits --> families[families, consent, files, allergies]
   visits --> staff[staff and their hours]
   subgraph everywhere [Used by all]
     auth[auth and permissions]
     audit[change log]
     database[(database, Redis)]
-    settings
+    settings[settings, setup: parts, departments,<br/>positions, own questions]
   end
 ```
 
@@ -96,6 +105,63 @@ flowchart LR
 
 - An endpoint that does not say who may use it stops the server from starting.
 - Errors always look the same: `{ code, fields?, details? }`. The screens turn codes into words, in both languages.
+
+## One program, any place
+
+```mermaid
+flowchart LR
+  owner([Owner]) --> kind[Kind of place:<br/>one of 12, from a dentist<br/>to a hospital]
+  kind --> parts[Parts on or off]
+  kind --> lists[Departments, services,<br/>positions, own questions]
+  parts --> guard{Guard}
+  request[Any request] --> guard
+  guard -->|part is off| closed[403]
+  guard -->|part is on| rights{Role, and the<br/>position's permissions}
+```
+
+- **A part that is off is really off.** The API refuses it, and its pages, reminders and warnings disappear. It cannot be switched off while it still has open work, such as a patient in a bed.
+- **A position adds permissions to a role, and never medical or owner rights.** It counts from the next request.
+- **The place's own questions** have a type and rules, may belong to one department, and may be medical. Reception never receives a medical one.
+
+## A stay, a surgery and a bill
+
+```mermaid
+stateDiagram-v2
+  [*] --> WAITING: a doctor asks for a bed
+  WAITING --> ADMITTED: lies in a bed
+  WAITING --> CANCELLED
+  ADMITTED --> DISCHARGED: the bed waits for cleaning
+  DISCHARGED --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> REQUESTED
+  REQUESTED --> SCHEDULED: theatre, team and machines are free
+  SCHEDULED --> REQUESTED: loses its time
+  SCHEDULED --> IN_THEATRE: the first part of the checklist is done
+  IN_THEATRE --> RECOVERY: the other two parts are done
+  RECOVERY --> COMPLETED: with a report
+  REQUESTED --> CANCELLED
+  SCHEDULED --> CANCELLED
+  COMPLETED --> [*]
+```
+
+```mermaid
+flowchart LR
+  emergency[Emergency:<br/>name may be unknown] --> level[Level, advised by the signs]
+  level --> doctor[Doctor, tests]
+  doctor -->|goes home| bill
+  doctor -->|needs a bed| stay[Stay]
+  stay --> surgery[Surgery]
+  surgery --> stay
+  stay --> bill[Bill: nights, surgeries, tests]
+  bill --> insurer[Insurer's part]
+  bill --> patient[Patient's part, in pieces]
+```
+
+A plan for many beds or surgeries is saved whole or not at all, and each place is checked again while it is locked.
+So a plan that somebody else has overtaken is refused, and never half saved.
 
 ## Signing in
 
@@ -252,8 +318,8 @@ flowchart LR
   code[A change] --> static[Types, lint, format]
   static --> api[API and database tests]
   api --> screens[Browser tests, every page<br/>at 12 screen sizes]
-  screens --> production[Production images: start, backup,<br/>restore, 100,000 children]
+  screens --> production[Production images: start, backup,<br/>restore, 100,000 patients,<br/>1,000 beds]
   production --> result[TESTS.md]
 ```
 
-`sh scripts/check.sh 11` runs all of it, here and on GitHub.
+`sh scripts/check.sh 16` runs all of it, here and on GitHub.

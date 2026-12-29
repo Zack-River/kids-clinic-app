@@ -121,7 +121,7 @@ export class MessagesService {
     const { guardian, patient } = consent.link;
     if (consent.withdrawnAt || guardian.archivedAt || patient.archivedAt) return false;
     if (visit) return visit.status === 'SCHEDULED' && visit.startsAt > new Date();
-    return this.vaccinations.isMissing(patientId, scheduleId!);
+    return (await this.settings.open()).has('vaccines') && this.vaccinations.isMissing(patientId, scheduleId!);
   }
 
   private async close(id: number, data: Prisma.MessageUpdateManyMutationInput): Promise<void> {

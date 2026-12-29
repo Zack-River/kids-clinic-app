@@ -113,7 +113,7 @@ export function Prescriptions({
 }
 
 function Writer({ noteId, patientId, onClose }: { noteId: number; patientId: number; onClose: () => void }) {
-  const { t, number } = useText();
+  const { t, number, comma } = useText();
   const send = useSend();
   const { data: medicines = [] } = useRead<Medicine[]>('/medicines');
   const { data: allergies } = useRead<Allergies>(`/patients/${patientId}/allergies`);
@@ -213,7 +213,7 @@ function Writer({ noteId, patientId, onClose }: { noteId: number; patientId: num
         <div className="wide">
           <Check
             name="allergiesConfirmed"
-            label={t('allergy.confirm', { list: active.map(({ substance }) => substance).join('، ') })}
+            label={t('allergy.confirm', { list: active.map(({ substance }) => substance).join(comma) })}
           />
         </div>
       )}

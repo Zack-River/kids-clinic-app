@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalText, text } from '../common/input.js';
+import { id, optionalText, text } from '../common/input.js';
 
 const role = z.enum(['OWNER', 'MANAGER', 'DOCTOR', 'NURSE', 'RECEPTION']);
 
@@ -14,6 +14,8 @@ export const StaffInput = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9._-]{3,50}$/),
   isPractitioner: z.boolean().default(false),
+  departmentId: id.nullish(),
+  positionId: id.nullish(),
 });
 export type StaffInput = z.infer<typeof StaffInput>;
 
@@ -25,6 +27,8 @@ export const StaffUpdate = z
     licenseNumber: z.string().trim().max(50).nullable(),
     isPractitioner: z.boolean(),
     isActive: z.boolean(),
+    departmentId: id.nullable(),
+    positionId: id.nullable(),
   })
   .partial();
 export type StaffUpdate = z.infer<typeof StaffUpdate>;

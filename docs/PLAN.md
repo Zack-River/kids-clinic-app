@@ -1,6 +1,6 @@
 # Plan
 
-Ten phases, built in order. A phase is finished only when `scripts/phase.mjs` passes for it:
+Phases 0 to 16, built in order. A phase is finished only when `scripts/phase.mjs` passes for it:
 every test case below, up to and including that phase, must have a passing automated test.
 The latest result is in [TESTS.md](TESTS.md).
 
@@ -26,6 +26,11 @@ How each phase runs:
 | 9 | Production, backup, speed | 1, 40, 43, 46 |
 | 10 | Predictions, replanning, catch-up plans, early warnings | New |
 | 11 | Check-in at the entrance, and a private page that follows each turn | New |
+| 12 | One app for any clinic: parts on or off, own questions, positions, services | New |
+| 13 | Wards, beds, stays and care on the ward | New |
+| 14 | Theatres, surgeries, safety checklist, surgery planner | New |
+| 15 | Emergency, laboratory and imaging, bills and insurers | New |
+| 16 | Hospital screens, and speed with a thousand beds | New |
 
 ## Phase 0: foundation
 
@@ -222,3 +227,65 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P11-06 The private page follows one turn without names, only today, and its address cannot be guessed
 - P11-07 Reception sees a new family or a call for help until someone answers
 - P11-08 The entrance screen and the private page work on a phone and a computer, in both languages
+
+## Phase 12: one app for any clinic
+
+- P12-01 A ready-made start turns the right parts on and adds what is missing, and a second time adds nothing twice
+- P12-02 A part that is off refuses everyone, and a part with open work cannot be switched off
+- P12-03 The clinic's own questions check each answer, and a department asks only its own
+- P12-04 Reception never sees a medical question
+- P12-05 A position gives exactly its own permissions, at once, and never medical or owner rights
+- P12-06 A service sets the length and the price of a visit
+- P12-07 An adult patient speaks for themselves, and a children's clinic keeps its age limit
+- P12-08 A part that is off is gone for parents, reminders and warnings too
+- P12-09 A place for everyone does not speak about a child
+- P12-10 A service booked for an hour is planned as an hour
+
+## Phase 13: beds
+
+- P13-01 A stay runs from the request to the discharge, and the bed then waits for cleaning
+- P13-02 Two people who press together never get the same bed, and nobody has two stays
+- P13-03 A promised bed is kept, and the wrong room is refused
+- P13-04 A plan for many patients is saved whole or not at all
+- P13-05 The suggested beds cost the same as the best found by trying every way
+- P13-06 Men and women never share a room by a suggestion, and nobody gets less care than needed
+- P13-07 The forecast of a ward gives a range that eight of ten real days fall into
+- P13-08 The early-warning score matches the published table at every edge
+- P13-09 Each dose is due at its time, given once, and never too early
+- P13-10 A ward medicine passes the same allergy and dose check as a prescription
+- P13-11 Reception sees the place and the dates of a stay, and nothing medical
+
+## Phase 14: surgery
+
+- P14-01 No patient enters a theatre or leaves it before the safety checklist allows it
+- P14-02 A theatre, a person, a patient or a machine is never booked twice, also when two press together
+- P14-03 Time in a theatre is not free for the clinic, and the other way round
+- P14-04 The planner books nothing twice and leaves time to clean
+- P14-05 The plan is never worse than first come, first served
+- P14-06 The planner learns the real length of each procedure, and trusts few examples less
+- P14-07 A plan is saved whole or not at all
+
+## Phase 15: emergency, tests and bills
+
+- P15-01 Someone unknown is cared for at once, named later, and sent to a ward in one step
+- P15-02 The most urgent go first, and nobody is passed by for ever
+- P15-03 A level below what the signs advise needs a reason
+- P15-04 A test runs from the order to the doctor who reads it, and a corrected result is read again
+- P15-05 A result is marked low, high or critical by the limits of the laboratory
+- P15-06 A bill gathers beds, surgeries and tests, and charges nothing twice
+- P15-07 Nights are counted by midnights, also when the clock changes
+- P15-08 The insurer pays its part, up to its limit, and a refused claim returns to the patient
+- P15-09 A bill is paid in pieces, never more than is owed, and refunded on the same bill
+- P15-10 Each role reaches only its own part of the hospital
+
+## Phase 16: the hospital's screens and its size
+
+- P16-01 Every hospital page is accessible, has one heading and fits, for each role
+- P16-02 Every hospital page fits every screen size, in both languages
+- P16-03 Someone without papers is received in the emergency department and gets a level
+- P16-04 A doctor takes them in, finds their file, and a critical result is shown at once
+- P16-05 They get a suggested bed, and their signs are followed
+- P16-06 A surgery gets its time, and the safety checklist keeps the door closed until it is done
+- P16-07 They go home, the bed is cleaned, and the bill is paid
+- P16-08 The owner adds a question, changes the colour, and switches off a part that is not used
+- P16-09 A hospital of a thousand beds stays quick

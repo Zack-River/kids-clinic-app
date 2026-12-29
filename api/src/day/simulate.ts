@@ -11,6 +11,8 @@ export interface Person {
   at: number;
   /** The chance that a booked patient does not come. */
   miss: number;
+  /** The booked length in minutes, when it is not one slot. */
+  booked?: number;
 }
 
 /** Early (below zero) or late arrivals of the past, in minutes from the booked time. */
@@ -49,10 +51,12 @@ export function drawDays(
   });
   for (let run = 0; run < runs; run++) {
     for (let index = 0; index < count; index++) {
-      const { state, type, at } = people[index];
+      const { state, type, at, booked } = people[index];
       const cell = run * count + index;
       draws.length[cell] =
-        state === 'with' ? lengths.left(doctorId, type, -at, random) : lengths.draw(doctorId, type, random);
+        state === 'with'
+          ? lengths.left(doctorId, type, -at, random, booked)
+          : lengths.draw(doctorId, type, random, booked);
       const options = later[index];
       const comes = state !== 'coming' || (options.length > 0 && random() >= miss[index]);
       draws.arrival[cell] = comes ? (state === 'coming' ? options[Math.floor(random() * options.length)] : 0) : NaN;

@@ -30,6 +30,8 @@ const shown = {
   patient: { select: { id: true, fullName: true, birthDate: true, sex: true } },
   doctor: { select: { id: true, name: true, title: true } },
   measurement: { select: { id: true } },
+  department: { select: { id: true, nameAr: true, nameEn: true } },
+  service: { select: { id: true, nameAr: true, nameEn: true } },
 } as const satisfies Prisma.VisitSelect;
 
 /** A family may check in at the entrance this long before its time. Earlier, it would pass those who are booked sooner. */
@@ -37,6 +39,10 @@ export const earliest = 60 * 60_000;
 
 /** A time with a doctor. An extra patient, like a walk-in, takes none of the booked times. */
 type Slot = Pick<Visit, 'patientId' | 'doctorId' | 'startsAt' | 'endsAt' | 'isWalkIn'>;
+
+/** A service keeps its own length. Any other visit takes one slot of the doctor. */
+const lengthOf = ({ serviceId, startsAt, endsAt }: Visit) =>
+  serviceId ? (endsAt.getTime() - startsAt.getTime()) / 60_000 : undefined;
 
 @Injectable()
 export class VisitsService {
@@ -50,10 +56,10 @@ export class VisitsService {
   ) {}
 
   /** One clinic day, in the order patients come. */
-  day({ day, doctorId }: DayFilter) {
+  day({ day, doctorId, departmentId }: DayFilter) {
     const { from, to } = dayBounds(day ?? this.today(), this.config.timezone);
     return this.database.visit.findMany({
-      where: { doctorId, startsAt: { gte: from, lt: to } },
+      where: { doctorId, departmentId, startsAt: { gte: from, lt: to } },
       select: shown,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: 500,
@@ -88,11 +94,14 @@ export class VisitsService {
   async book(actor: Actor, { fee, isExtra, ...input }: Booking) {
     const byStaff = actor.kind === 'staff';
     const isWalkIn = byStaff && isExtra === true;
-    const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
+    const plan = await this.planOf(input);
+    const amount = byStaff && fee !== undefined ? fee : plan.fee;
     return this.database.write(async (tx) => {
-      const endsAt = await this.place(tx, { ...input, isWalkIn });
+      const endsAt = await this.place(tx, { ...input, isWalkIn }, undefined, plan.minutes);
       const origin = byStaff ? { createdById: actor.id } : { requestedById: actor.id, status: 'REQUESTED' as const };
-      const visit = await tx.visit.create({ data: { ...input, ...origin, isWalkIn, endsAt, fee: amount } });
+      const visit = await tx.visit.create({
+        data: { ...input, ...plan.place, ...origin, isWalkIn, endsAt, fee: amount },
+      });
       const { patientId, doctorId, startsAt, type } = input;
       const after = { patientId, doctorId, startsAt, type, ...(isWalkIn && { isExtra }) };
       await this.audit.record(tx, actor, {
@@ -108,7 +117,8 @@ export class VisitsService {
   /** Someone at the door: no appointment time is used, and they join the queue now. */
   async walkIn(actor: Actor, { fee, ...input }: WalkIn) {
     const byStaff = actor.kind === 'staff';
-    const amount = byStaff && fee !== undefined ? fee : (await this.settings.read()).visit_fee;
+    const plan = await this.planOf(input);
+    const amount = byStaff && fee !== undefined ? fee : plan.fee;
     const result = await this.database.write(async (tx) => {
       await this.schedule.checkDoctor(tx, input.doctorId);
       await this.lockPatient(tx, input.patientId);
@@ -118,11 +128,12 @@ export class VisitsService {
       const visit = await tx.visit.create({
         data: {
           ...input,
+          ...plan.place,
           fee: amount,
           isWalkIn: true,
           status: 'CHECKED_IN',
           startsAt: now,
-          endsAt: new Date(now.getTime() + 15 * 60_000),
+          endsAt: new Date(now.getTime() + (plan.minutes ?? 15) * 60_000),
           checkedInAt: now,
           ...(byStaff ? { createdById: actor.id } : { requestedById: actor.id }),
           ...(await this.nextNumber(tx)),
@@ -151,7 +162,11 @@ export class VisitsService {
         startsAt: input.startsAt,
         isWalkIn: visit.isWalkIn,
       };
-      const data = { doctorId: target.doctorId, startsAt: target.startsAt, endsAt: await this.place(tx, target, id) };
+      const data = {
+        doctorId: target.doctorId,
+        startsAt: target.startsAt,
+        endsAt: await this.place(tx, target, id, lengthOf(visit)),
+      };
       await this.save(tx, visit, input.version, data);
       await tx.message.updateMany({ where: { visitId: id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
       await this.audit.record(tx, actor, { action: 'moved', type: 'Visit', id, before: visit, after: data });
@@ -173,7 +188,7 @@ export class VisitsService {
         const visit = await this.find(tx, visitId);
         if (visit.status !== 'SCHEDULED') throw new Problem('wrong_step', 409);
         if (localDay(visit.startsAt, zone) !== localDay(startsAt, zone)) throw new Problem('another_day', 409);
-        const data = { startsAt, endsAt: await this.schedule.endOf(tx, visit.doctorId, startsAt) };
+        const data = { startsAt, endsAt: await this.schedule.endOf(tx, visit.doctorId, startsAt, lengthOf(visit)) };
         await this.save(tx, visit, version, data);
         await tx.message.updateMany({ where: { visitId, status: 'WAITING' }, data: { status: 'CANCELLED' } });
         await this.audit.record(tx, actor, { action: 'moved', type: 'Visit', id: visitId, before: visit, after: data });
@@ -301,13 +316,37 @@ export class VisitsService {
    * Checks that doctor and patient are both free. Both rows are held first, always in
    * this order, so of many bookings at once only the first finds the time free.
    */
-  private async place(tx: Tx, input: Omit<Slot, 'endsAt'>, self?: number): Promise<Date> {
+  private async place(tx: Tx, input: Omit<Slot, 'endsAt'>, self?: number, minutes?: number): Promise<Date> {
     await lock(tx, 'users', input.doctorId);
     await this.lockPatient(tx, input.patientId);
     await this.schedule.checkDoctor(tx, input.doctorId);
-    const endsAt = await this.schedule.endOf(tx, input.doctorId, input.startsAt);
+    const endsAt = await this.schedule.endOf(tx, input.doctorId, input.startsAt, minutes);
     await this.refuseClash(tx, { ...input, endsAt }, self);
     return endsAt;
+  }
+
+  /** A service sets the price, the length and the department. Without one, the doctor's department counts. */
+  private async planOf({
+    serviceId,
+    departmentId,
+    doctorId,
+  }: Pick<Booking, 'serviceId' | 'departmentId' | 'doctorId'>) {
+    const [service, doctor, { visit_fee }] = await Promise.all([
+      serviceId ? this.database.service.findUnique({ where: { id: serviceId } }) : null,
+      this.database.user.findUnique({ where: { id: doctorId }, select: { departmentId: true } }),
+      this.settings.read(),
+    ]);
+    const isElsewhere = service?.departmentId && doctor?.departmentId && service.departmentId !== doctor.departmentId;
+    if (serviceId && (!service?.isActive || isElsewhere))
+      throw new Problem('check_fields', 422, { serviceId: 'not_offered' });
+    const place = departmentId ?? service?.departmentId ?? doctor?.departmentId ?? null;
+    if (departmentId && !(await this.database.department.count({ where: { id: departmentId, isActive: true } })))
+      throw new Problem('check_fields', 422, { departmentId: 'wrong_department' });
+    return {
+      fee: service ? Number(service.price) : visit_fee,
+      minutes: service?.minutes,
+      place: { serviceId: service?.id ?? null, departmentId: place },
+    };
   }
 
   /** An extra patient shares the doctor's time with a booked one, but never with another extra. */
@@ -330,6 +369,8 @@ export class VisitsService {
       select: { patientId: true, doctorId: true },
     });
     const isOwn = isWalkIn && clash?.patientId === patientId;
+    if (!clash && (await this.schedule.operations(tx, doctorId, startsAt, endsAt)).length)
+      throw new Problem('time_taken', 409);
     if (clash) throw new Problem(clash.doctorId === doctorId && !isOwn ? 'time_taken' : 'patient_has_visit', 409);
   }
 

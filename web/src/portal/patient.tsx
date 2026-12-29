@@ -11,7 +11,7 @@ import { DialogButton, Field, Form } from '../ui/form.tsx';
 
 interface Family extends PatientLine {
   visits: { id: number; startsAt: string; status: VisitStatus; doctor: Person }[];
-  vaccines: { given: { id: number; vaccine: string; doseNumber: number; givenOn: string }[]; due: DueDose[] };
+  vaccines: { given: { id: number; vaccine: string; doseNumber: number; givenOn: string }[]; due: DueDose[] } | null;
   reminders: {
     consent: { id: number; givenAt: string } | null;
     canConsent: boolean;
@@ -94,35 +94,39 @@ export function ParentPatientPage() {
               ]}
             />
           </Card>
-          <Card title={t('vaccine.next')}>
-            <Table
-              label={t('vaccine.next')}
-              rows={vaccines.due.map((dose) => ({ ...dose, id: dose.scheduleId }))}
-              empty={t('vaccine.complete')}
-              columns={[
-                { title: t('vaccine'), show: (dose) => dose.vaccine },
-                { title: t('dose'), show: (dose) => dose.doseNumber },
-                { title: t('vaccine.due'), show: (dose) => day(dose.dueOn) },
-                {
-                  title: t('state'),
-                  phone: 'corner',
-                  show: (dose) => <Badge tone={doseTone[dose.state]}>{code('dose', dose.state)}</Badge>,
-                },
-              ]}
-            />
-          </Card>
-          <Card title={t('vaccine.given')}>
-            <Table
-              label={t('vaccine.given')}
-              rows={vaccines.given}
-              empty={t('none')}
-              columns={[
-                { title: t('vaccine'), show: (dose) => dose.vaccine },
-                { title: t('dose'), show: (dose) => dose.doseNumber },
-                { title: t('date'), show: (dose) => day(dose.givenOn) },
-              ]}
-            />
-          </Card>
+          {vaccines && (
+            <>
+              <Card title={t('vaccine.next')}>
+                <Table
+                  label={t('vaccine.next')}
+                  rows={vaccines.due.map((dose) => ({ ...dose, id: dose.scheduleId }))}
+                  empty={t('vaccine.complete')}
+                  columns={[
+                    { title: t('vaccine'), show: (dose) => dose.vaccine },
+                    { title: t('dose'), show: (dose) => dose.doseNumber },
+                    { title: t('vaccine.due'), show: (dose) => day(dose.dueOn) },
+                    {
+                      title: t('state'),
+                      phone: 'corner',
+                      show: (dose) => <Badge tone={doseTone[dose.state]}>{code('dose', dose.state)}</Badge>,
+                    },
+                  ]}
+                />
+              </Card>
+              <Card title={t('vaccine.given')}>
+                <Table
+                  label={t('vaccine.given')}
+                  rows={vaccines.given}
+                  empty={t('none')}
+                  columns={[
+                    { title: t('vaccine'), show: (dose) => dose.vaccine },
+                    { title: t('dose'), show: (dose) => dose.doseNumber },
+                    { title: t('date'), show: (dose) => day(dose.givenOn) },
+                  ]}
+                />
+              </Card>
+            </>
+          )}
           <Card
             title={t('reminders')}
             actions={<Badge tone={reminders.consent ? 'good' : 'calm'}>{t(reminders.consent ? 'on' : 'off')}</Badge>}

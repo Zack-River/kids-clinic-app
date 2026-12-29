@@ -24,6 +24,34 @@ erDiagram
   consents ||--o{ messages : allows
 ```
 
+## The hospital
+
+```mermaid
+erDiagram
+  departments ||--o{ rooms : has
+  rooms ||--o{ beds : holds
+  patients ||--o{ admissions : "stays in"
+  admissions ||--o{ bed_stays : "lies in turn in"
+  beds ||--o{ bed_stays : "taken by"
+  admissions ||--o{ vital_signs : "followed by"
+  admissions ||--o{ ward_medicines : gets
+  ward_medicines ||--o{ ward_doses : "given as"
+  procedures ||--o{ surgeries : "done as"
+  theatres |o--o{ surgeries : hosts
+  surgeries ||--o{ surgery_members : "done by"
+  surgeries ||--o{ safety_checks : "made safe by"
+  patients |o--o{ emergency_cases : "arrives as"
+  test_types ||--o{ test_orders : "asked as"
+  patients ||--o{ bills : owes
+  bills ||--|{ bill_lines : lists
+  insurers ||--o{ policies : covers
+  policies |o--o{ bills : "helps to pay"
+```
+
+- **A move between beds is a new row.** `bed_stays` keeps where a patient lay and when, so nights are billed from facts.
+- **An emergency case may have no patient.** Someone unknown is cared for first and linked to a file later.
+- **Answers to the clinic's own questions** are rows in `custom_answers`, not columns, so a new question needs no migration.
+
 ## Normal form
 
 Every table is in third normal form: a fact is written once, in the table of the thing it describes.
@@ -70,7 +98,7 @@ Each index serves a query that runs often. The full list is in [TABLES.md](TABLE
 - **`(batch_id, change_by)`** holds everything the stock sum needs, so the table itself is not read.
 - **Lists turn pages by the last id seen**, so page 500 costs the same as page 1.
 
-Measured times with 100,000 children are in [SPEED.md](SPEED.md). The first measurement found one slow search:
+Measured times with 120,000 patients and 1,000 beds are in [SPEED.md](SPEED.md). The first measurement found one slow search:
 a phone number read every family, because one condition covered two tables. It now asks each index on its own,
 and 95% of searches went from 1430 ms to under 100 ms.
 

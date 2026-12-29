@@ -6,6 +6,7 @@ import type { Patient, Guardian } from '../lib/types.ts';
 import { Badge, Button, Card, Loaded, Table } from '../ui/basics.tsx';
 import { Dialog, DialogButton, Field, Form, Pick, useOptions } from '../ui/form.tsx';
 import { usePatient } from './patient.tsx';
+import { Questions } from './questions.tsx';
 import { bloodTypes, PersonFields } from './patients.tsx';
 
 interface Consent {
@@ -71,6 +72,7 @@ export function PatientOverview() {
           ]}
         />
       </Card>
+      <Questions place="PATIENT" id={patient.id} />
       <Consents patient={patient} />
       {can && (
         <Card title={t('patient.details')}>

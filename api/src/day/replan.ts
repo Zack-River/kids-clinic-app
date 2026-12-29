@@ -48,12 +48,14 @@ function outcomeOf(days: Days, draws: Draws, day: DayToPlan, times: number[]): O
   return { waiting, overtime, cost: waiting + costs.idle * meanOf(days.idle) + costs.overtime * overtime + calls };
 }
 
+const lengthOf = (day: DayToPlan, index: number) => day.people[index].booked ?? day.slotMinutes;
+
 /** Moves one patient later and pushes the ones after, only as far as they must go. */
 function shifted(day: DayToPlan, order: number[], times: number[], place: number, by: number): number[] | undefined {
   const next = [...times];
   next[order[place]] += by;
   for (let after = place + 1; after < order.length; after++) {
-    const earliest = next[order[after - 1]] + day.slotMinutes;
+    const earliest = next[order[after - 1]] + lengthOf(day, order[after - 1]);
     if (next[order[after]] >= earliest) break;
     next[order[after]] =
       Math.ceil((earliest - day.people[order[after]].at) / grid) * grid + day.people[order[after]].at;
@@ -61,7 +63,7 @@ function shifted(day: DayToPlan, order: number[], times: number[], place: number
   const allowed = order.every((index) => {
     const { at } = day.people[index];
     if (next[index] === at) return true;
-    return at >= notice && next[index] - at <= furthest && next[index] + day.slotMinutes <= day.closes;
+    return at >= notice && next[index] - at <= furthest && next[index] + lengthOf(day, index) <= day.closes;
   });
   return allowed ? next : undefined;
 }
@@ -93,7 +95,7 @@ export function replan(day: DayToPlan, lengths: Lengths, arrivals: Arrivals, see
         // Never before the time the family has, and never into the patient before.
         const time = times[order[place]] + by;
         if (time < now[order[place]]) continue;
-        if (by < 0 && place && time < times[order[place - 1]] + day.slotMinutes) continue;
+        if (by < 0 && place && time < times[order[place - 1]] + lengthOf(day, order[place - 1])) continue;
         const next = by < 0 ? times.with(order[place], time) : shifted(day, order, times, place, by);
         if (!next) continue;
         const { cost } = quick(next);
@@ -133,20 +135,27 @@ export interface Fit {
 }
 
 /** What one more patient at each of these times would mean for everyone, best first. */
-export function fits(day: DayToPlan, times: number[], lengths: Lengths, arrivals: Arrivals, seed = 1): Fit[] {
-  const extra: Person = { id: -1, type: 'ROUTINE', state: 'coming', at: 0, miss: 0 };
+export function fits(
+  day: DayToPlan,
+  times: number[],
+  lengths: Lengths,
+  arrivals: Arrivals,
+  seed = 1,
+  booked?: number,
+): Fit[] {
+  const extra: Person = { id: -1, type: 'ROUTINE', state: 'coming', at: 0, miss: 0, booked };
   const people = [...day.people, extra];
   const last = people.length - 1;
   const draws = drawDays(people, day.doctorId, lengths, arrivals, 300, randomFrom(seed));
   // The same days, but the extra patient never comes.
   const without = { ...draws, arrival: draws.arrival.map((by, cell) => (cell % people.length === last ? NaN : by)) };
-  const booked = people.map(({ at }) => at);
-  const usual = playDays(people, without, day.opens, booked);
+  const planned = people.map(({ at }) => at);
+  const usual = playDays(people, without, day.opens, planned);
   const usualWait = usual.wait.reduce((sum, wait) => sum + wait, 0) / draws.runs;
 
   return times
     .map((at) => {
-      const days = playDays(people, draws, day.opens, booked.with(last, at));
+      const days = playDays(people, draws, day.opens, planned.with(last, at));
       let ownWait = 0;
       for (let run = 0; run < draws.runs; run++) ownWait += days.wait[run * people.length + last] / draws.runs;
       const all = days.wait.reduce((sum, wait) => sum + wait, 0) / draws.runs;

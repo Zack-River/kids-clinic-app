@@ -14,6 +14,15 @@ const areas = {
   'Vaccines and growth': ['Vaccine', 'VaccineSchedule', 'VaccineBatch', 'Vaccination', 'StockMove', 'GrowthReference'],
   Reminders: ['Message'],
   'The entrance': ['Gate', 'GateCall'],
+  'What each place sets up itself': [
+    'Department', 'Service', 'Position', 'PositionPermission', 'CustomField', 'CustomOption', 'CustomAnswer',
+  ],
+  'Beds and the ward': ['Room', 'Bed', 'Admission', 'BedStay', 'VitalSign', 'WardNote', 'WardMedicine', 'WardDose'],
+  Surgery: [
+    'Theatre', 'Equipment', 'Procedure', 'ProcedureEquipment', 'Surgery', 'SurgeryMember', 'SafetyCheck',
+  ],
+  'Emergency and tests': ['EmergencyCase', 'TestType', 'TestOrder'],
+  'Bills and insurance': ['Insurer', 'Policy', 'Bill', 'BillLine'],
 };
 
 const source = readFileSync('api/prisma/schema.prisma', 'utf8');

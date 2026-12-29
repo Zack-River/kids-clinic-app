@@ -3,6 +3,7 @@ import { addDays, dayBounds, localDay, momentAt } from '../common/clock.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { VaccinationsService } from '../vaccines/vaccinations.service.js';
 import type { Template } from './wording.js';
 
@@ -20,10 +21,12 @@ export class RemindersService {
     private readonly config: AppConfig,
     private readonly database: DatabaseService,
     private readonly vaccinations: VaccinationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async prepare(): Promise<number> {
-    return (await this.forVisits()) + (await this.forVaccines());
+    const open = await this.settings.open();
+    return (await this.forVisits()) + (open.has('vaccines') ? await this.forVaccines() : 0);
   }
 
   /** For every confirmed visit until the end of tomorrow. */
