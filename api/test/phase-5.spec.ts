@@ -188,8 +188,15 @@ describe('phase 5: vaccines, stock and growth', () => {
     await copy(second, 200);
     await copy(waiting, 10); // Its second dose is over age, but only 10 days have passed since the first.
     await clinic.database.child.update({ where: { id: archived }, data: { archivedAt: new Date() } });
-    const list = async (more = '') =>
-      (await desk.get(`/vaccines/late?vaccineId=${id}${more}`)).body.map((row: Record<string, unknown>) => row);
+    const list = async (more = '') => {
+      const all = [];
+      for (let page = 0; page < 20; page++) {
+        const rows = (await desk.get(`/vaccines/late?vaccineId=${id}&page=${page}${more}`)).body;
+        all.push(...rows);
+        if (rows.length < 50) break;
+      }
+      return all;
+    };
     const found = await list();
     const mine = found.filter(({ childId }: { childId: number }) =>
       [notYet, dueToday, late, second, waiting, archived, old].includes(childId),

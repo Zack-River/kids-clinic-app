@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-195 tests, 0 failed. Checked up to phase 5.
+210 tests, 0 failed. Checked up to phase 6.
 
 ## Phase 0
 
@@ -112,3 +112,18 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P5-11 | Percentiles match the published reference | 2 | Passed |
 | P5-12 | Growth points are placed by age and sex | 1 | Passed |
 | P5-13 | Low and expiring stock is listed | 1 | Passed |
+
+## Phase 6
+
+| Case | What must be true | Tests | Result |
+| --- | --- | --- | --- |
+| P6-01 | Part payments add up to the fee and never pass it | 3 | Passed |
+| P6-02 | The same payment sent twice is taken once | 1 | Passed |
+| P6-03 | A refund is a new row, once, and the first receipt stays | 1 | Passed |
+| P6-04 | A receipt has everything needed to print | 1 | Passed |
+| P6-05 | Other income and costs are added, and removed only with a reason | 1 | Passed |
+| P6-06 | Day and month totals match the rows | 2 | Passed |
+| P6-07 | The Excel file opens in Arabic and cannot run formulas | 1 | Passed |
+| P6-08 | Doctors and nurses see no money | 1 | Passed |
+| P6-09 | The dashboard counts visits, missed visits, waiting and income | 1 | Passed |
+| P6-10 | A paid visit cannot be cancelled before its refund | 2 | Passed |

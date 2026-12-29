@@ -6,6 +6,7 @@ import { forbidden, notFound, outdated, Problem } from '../common/problem.js';
 import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { Prisma, Visit } from '../generated/prisma/client.js';
+import { paidFor } from '../money/payments.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { QueueService } from './queue.service.js';
 import { active, ScheduleService } from './schedule.service.js';
@@ -141,6 +142,7 @@ export class VisitsService {
       const seen = await this.find(tx, id);
       await lock(tx, 'users', seen.doctorId);
       await this.lockChild(tx, seen.childId);
+      await lock(tx, 'visits', id);
       const visit = await this.find(tx, id);
       if (!steps[visit.status].includes(to))
         throw new Problem('wrong_step', 409, undefined, { from: visit.status, to });
@@ -187,6 +189,7 @@ export class VisitsService {
         return {};
       case 'CANCELLED':
         if (!reason) throw new Problem('check_fields', 422, { reason: 'needed' });
+        if ((await paidFor(tx, visit.id)).greaterThan(0)) throw new Problem('refund_first', 409);
         await tx.message.updateMany({ where: { visitId: visit.id, status: 'WAITING' }, data: { status: 'CANCELLED' } });
         return { cancelledAt: now, cancelledById: actor.id, cancelReason: reason };
     }

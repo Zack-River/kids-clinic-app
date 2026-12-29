@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Client, TestClinic } from './client.js';
 import { Make } from './make.js';
 
@@ -102,5 +103,21 @@ describe('the whole story', () => {
     expect((await find('/stock', 'MMR')).usable).toBe(mmr.usable - 1);
     const { charts } = (await doctor.get(`/children/${childId}/growth`)).body;
     expect(charts[0].points).toMatchObject([{ visitId, value: 12 }]);
+  });
+
+  it('phase 6: the family pays in two parts and the owner sees it', async () => {
+    const before = (await owner.get('/reports/dashboard')).body.incomeToday;
+    const pay = (amount: number) =>
+      reception.post(`/visits/${visitId}/payments`, { amount, method: 'CASH', requestKey: randomUUID() });
+    expect((await reception.get(`/visits/${visitId}/payments`)).body.fee).toBe(300); // Set by the owner in phase 1.
+    await pay(200);
+    expect((await pay(200)).body.code).toBe('more_than_left');
+    const last = await pay(100);
+    expect((await reception.get(`/payments/${last.body.id}/receipt`)).body).toMatchObject({
+      paidSoFar: 300,
+      clinic: { clinic_name: 'Story Clinic' },
+    });
+    expect((await owner.get('/reports/dashboard')).body.incomeToday).toBe(before + 300);
+    expect((await doctor.get(`/visits/${visitId}/payments`)).status).toBe(403);
   });
 });

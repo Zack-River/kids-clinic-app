@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 run="docker compose run --rm --no-deps -T"
 out=$(mktemp -d)
 $run api sh -c 'npx tsc --noEmit -p tsconfig.json && npx oxlint --type-aware src test prisma && npx prettier --check src test "prisma/*.ts" "!src/generated/**"' </dev/null >"$out/static" 2>&1 & static=$!
-$run -v "$out:/out" api npx vitest run --reporter=default --reporter=json --outputFile.json=/out/api.json </dev/null >"$out/tests" 2>&1 & tests=$!
+$run -v "$out:/out" -e NO_COLOR=1 api npx vitest run --reporter=default --reporter=json --outputFile.json=/out/api.json </dev/null >"$out/tests" 2>&1 & tests=$!
 failed=0
 wait $static || { failed=1; grep -v 'npm notice\|Container' "$out/static" | tail -40; }
 wait $tests || { failed=1; grep -E 'FAIL|Error:|❯ (src|test)|Expected|Received|^ +[-+] ' "$out/tests" | cut -c1-300 | head -${LINES_SHOWN:-70}; }
