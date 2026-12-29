@@ -18,3 +18,17 @@ export const HomeDrawing = () => (
     <path className="door" d="M26 57V42a6 6 0 0 1 12 0v15z" />
   </svg>
 );
+
+/** Why a bed needs someone, the most pressing first. */
+export const alarms = ['danger', 'signs', 'dose'] as const;
+export type Alarm = (typeof alarms)[number];
+const drawings: Record<Alarm, string> = {
+  danger: 'M12 5v8M12 18v.01',
+  signs: 'M3 12h4l3-7 4 14 3-7h4',
+  dose: 'M5.5 13.5l8-8a3.54 3.54 0 0 1 5 5l-8 8a3.54 3.54 0 0 1-5-5zM9.5 9.5l5 5',
+};
+export const Mark = ({ kind }: { kind: Alarm }) => (
+  <svg className={`alarm ${kind}`} viewBox="-6 -6 36 36" aria-hidden="true">
+    <path d={drawings[kind]} />
+  </svg>
+);

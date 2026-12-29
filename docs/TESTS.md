@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-524 tests, 0 failed. Checked up to phase 16.
+526 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -251,6 +251,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P13-10 | A ward medicine passes the same allergy and dose check as a prescription | 1 | Passed |
 | P13-11 | Reception sees the place and the dates of a stay, and nothing medical | 1 | Passed |
 | P13-12 | A bed under repair, broken or removed takes nobody, and a reserved one is not counted as free | 1 | Passed |
+| P13-13 | A bed is marked when its patient is at risk or has late signs or a late medicine, and only for those who give care | 1 | Passed |
 
 ## Phase 14
 
@@ -293,3 +294,4 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P16-08 | The owner adds a question, changes the colour, and switches off a part that is not used | 1 | Passed |
 | P16-09 | A hospital of a thousand beds stays quick | 2 | Passed |
 | P16-10 | The map shows rooms, a room shows its beds in the colour of their state, and a bed opens its patient | 1 | Passed |
+| P16-11 | A patient who gets worse is marked on the room and the bed, and reception sees no mark | 1 | Passed |

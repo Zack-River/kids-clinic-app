@@ -158,11 +158,48 @@ test.describe('a patient through the hospital', () => {
     expect(await colour(taken.label)).toBe('rgb(211, 38, 79)');
 
     // The bed itself opens the patient, not only the name under it.
-    await one(nurse, taken.label).locator('svg').click();
+    await one(nurse, taken.label).locator('.bed-drawing').click();
     await expect(nurse).toHaveURL(new RegExp(`/patients/${taken.now!.admission.patient.id}$`));
     await ready(doctor, `/beds/room/${room.id}`);
-    await one(doctor, taken.label).locator('svg').click();
+    await one(doctor, taken.label).locator('.bed-drawing').click();
     await expect(doctor).toHaveURL(/\/history$/);
+  });
+
+  test('P16-11 a patient who gets worse is marked on the room and the bed, and reception sees no mark', async () => {
+    const wards = await (await nurse.request.get('/api/beds')).json();
+    const marked: { bedId: number }[] = await (await nurse.request.get('/api/ward/alerts')).json();
+    type Bed = { id: number; label: string; now: { admission: { id: number } } | null };
+    const rooms: { id: number; beds: Bed[] }[] = wards.flatMap((one: { rooms: object[] }) => one.rooms);
+    const isMarked = ({ id }: Bed) => marked.some(({ bedId }) => bedId === id);
+    const isWell = (bed: Bed) => bed.now !== null && !isMarked(bed);
+    const room = rooms.find(({ beds }) => beds.some(isWell) && !beds.some(isMarked))!;
+    const bed = room.beds.find(isWell)!;
+    const home = (page: Page) => page.locator(`a[href="/beds/room/${room.id}"]`);
+    const place = (page: Page) =>
+      page.locator('.bed').filter({ has: page.getByText(`Bed ${bed.label}`, { exact: true }) });
+
+    await ready(nurse, '/beds');
+    await expect(home(nurse)).toBeVisible();
+    await expect(home(nurse).locator('.alarm')).toHaveCount(0);
+    const signs = (over: object) =>
+      nurse.request.post(`/api/admissions/${bed.now!.admission.id}/signs`, {
+        data: { respiration: 16, oxygen: 98, systolic: 120, pulse: 75, temperatureC: 37, ...over },
+      });
+    expect((await signs({ respiration: 27, oxygen: 90, consciousness: 'CONFUSED' })).status()).toBe(201);
+    await ready(nurse, '/beds');
+    await expect(home(nurse).locator('.alarm')).toHaveText('1');
+    await home(nurse).click();
+    await expect(place(nurse).locator('.alarm.danger')).toBeVisible();
+    await expect(place(nurse).getByText('In danger now')).toBeAttached();
+
+    await ready(desk, `/beds/room/${room.id}`);
+    await expect(place(desk)).toBeVisible();
+    await expect(desk.locator('.alarm')).toHaveCount(0);
+
+    expect((await signs({})).status()).toBe(201);
+    await ready(nurse, `/beds/room/${room.id}`);
+    await expect(place(nurse)).toBeVisible();
+    await expect(place(nurse).locator('.alarm')).toHaveCount(0);
   });
 
   test('P16-06 a surgery gets a time, and nobody passes the theatre door before the checklist is complete', async () => {

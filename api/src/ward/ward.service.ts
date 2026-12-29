@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import type { StaffActor } from '../auth/actor.js';
-import type { DoseInput, NoteText, OrderInput, SignsInput, StopOrder } from '../beds/beds.schemas.js';
+import type { DoseInput, MapFilter, NoteText, OrderInput, SignsInput, StopOrder } from '../beds/beds.schemas.js';
 import { yearsOld } from '../beds/beds.service.js';
 import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { Prisma, WardMedicine } from '../generated/prisma/client.js';
 import { PrescriptionsService } from '../prescriptions/prescriptions.service.js';
-import { dangerOf, nextAfter, scoredFrom, scoreOf } from './score.js';
+import { type Danger, dangerOf, nextAfter, scoredFrom, scoreOf } from './score.js';
 
 const hour = 3_600_000;
 /** A dose may be given this long before its time, and counts as late after this long. */
@@ -15,6 +15,8 @@ const early = hour;
 const late = hour / 2;
 /** Doses missed longer ago are history, not work. */
 const lookBack = 24 * hour;
+
+const isRisky = (danger: Danger) => danger === 'urgent' || danger === 'emergency';
 
 const author = { select: { name: true, title: true } } as const;
 const signsOf = (row: Prisma.VitalSignGetPayload<object>) => ({ ...row, temperatureC: Number(row.temperatureC) });
@@ -238,18 +240,18 @@ export class WardService {
     });
   }
 
-  /** What the nurses of a ward should do next: patients who get worse, late signs, and doses due. */
-  async work(departmentId?: number) {
+  /** Everyone in bed, with how they are, when their signs are due, and the doses that nobody has dealt with. */
+  private async inBed(where: Prisma.AdmissionWhereInput, take?: number) {
     const now = Date.now();
     const stays = await this.database.admission.findMany({
-      where: { status: 'ADMITTED', departmentId },
+      where: { ...where, status: 'ADMITTED' },
       select: {
         id: true,
         admittedAt: true,
         patient: { select: { id: true, fullName: true, birthDate: true } },
         stays: {
           where: { status: 'OCCUPIED' },
-          select: { bed: { select: { label: true, room: { select: { name: true } } } } },
+          select: { bed: { select: { id: true, label: true, room: { select: { name: true } } } } },
         },
         medicines: {
           where: {
@@ -264,7 +266,7 @@ export class WardService {
         },
       },
       orderBy: { id: 'asc' },
-      take: 1500,
+      take,
     });
     const ids = stays.map(({ id }) => id);
     const latest = ids.length
@@ -274,55 +276,68 @@ export class WardService {
         })
       : [];
     const signs = Map.groupBy(latest, ({ admissionId }) => admissionId!);
-    const about = ({ id, patient, stays: [stay] }: (typeof stays)[number]) => ({
-      admissionId: id,
-      patient,
-      place: stay ? `${stay.bed.room.name} / ${stay.bed.label}` : '',
-    });
-
-    const watch = stays.flatMap((stay) => {
+    return stays.map((stay) => {
       const [last, before] = signs.get(stay.id) ?? [];
       const isScored = yearsOld(stay.patient.birthDate) >= scoredFrom;
       const next = this.nextSigns(last, stay.admittedAt, isScored);
       const found = last && isScored ? scoreOf({ ...last, temperatureC: Number(last.temperatureC) }) : undefined;
       const danger = found ? dangerOf(found.score, found.highest) : 'low';
-      const isLate = next.getTime() < now;
-      const rose = Math.max(0, (last?.score ?? 0) - (before?.score ?? last?.score ?? 0));
-      if (!isLate && danger !== 'urgent' && danger !== 'emergency' && rose < 3) return [];
-      return [
-        {
-          ...about(stay),
+      const bed = stay.stays[0]?.bed;
+      return {
+        bedId: bed?.id,
+        about: { admissionId: stay.id, patient: stay.patient, place: bed ? `${bed.room.name} / ${bed.label}` : '' },
+        signs: {
           score: last?.score ?? null,
           danger,
-          rose,
+          rose: Math.max(0, (last?.score ?? 0) - (before?.score ?? last?.score ?? 0)),
           takenAt: last?.takenAt ?? null,
           nextAt: next,
-          isLate,
+          isLate: next.getTime() < now,
         },
-      ];
+        doses: stay.medicines.flatMap((order) =>
+          this.waiting(
+            order,
+            order.doses.map(({ dueAt }) => dueAt),
+          ).map((dueAt) => ({
+            orderId: order.id,
+            medicine: `${order.medicine.name} ${order.medicine.strengthLabel}`,
+            amount: Number(order.amountPerDose),
+            dueAt,
+            isLate: dueAt.getTime() < now - late,
+          })),
+        ),
+      };
     });
-    const doses = stays.flatMap((stay) =>
-      stay.medicines.flatMap((order) =>
-        this.waiting(
-          order,
-          order.doses.map(({ dueAt }) => dueAt),
-        ).map((dueAt) => ({
-          ...about(stay),
-          orderId: order.id,
-          medicine: `${order.medicine.name} ${order.medicine.strengthLabel}`,
-          amount: Number(order.amountPerDose),
-          dueAt,
-          isLate: dueAt.getTime() < now - late,
-        })),
-      ),
-    );
+  }
+
+  /** What the nurses of a ward should do next: patients who get worse, late signs, and doses due. */
+  async work(departmentId?: number) {
+    const all = await this.inBed({ departmentId }, 1500);
+    const watch = all
+      .filter(({ signs }) => signs.isLate || isRisky(signs.danger) || signs.rose >= 3)
+      .map(({ about, signs }) => ({ ...about, ...signs }));
+    const doses = all.flatMap(({ about, doses: due }) => due.map((dose) => ({ ...about, ...dose })));
     return {
-      patients: stays.length,
+      patients: all.length,
       watch: watch.sort(
         (one, two) => (two.score ?? 0) - (one.score ?? 0) || one.nextAt.getTime() - two.nextAt.getTime(),
       ),
       doses: doses.sort((one, two) => one.dueAt.getTime() - two.dueAt.getTime()).slice(0, 300),
     };
+  }
+
+  /** The marks on the map of beds. Only beds that need someone are in the answer. */
+  async alerts({ departmentId, roomId }: MapFilter) {
+    const bed = { roomId, room: { departmentId } };
+    const all = await this.inBed({ stays: { some: { status: 'OCCUPIED', bed } } });
+    return all
+      .map(({ bedId, signs, doses }) => ({
+        bedId,
+        danger: isRisky(signs.danger) ? signs.danger : null,
+        signsLate: signs.isLate,
+        doseLate: doses.some(({ isLate }) => isLate),
+      }))
+      .filter(({ danger, signsLate, doseLate }) => danger || signsLate || doseLate);
   }
 
   /** Due times of the last day, up to an hour ahead, that nobody has dealt with. */

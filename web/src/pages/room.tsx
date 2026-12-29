@@ -3,16 +3,17 @@ import { Link, useParams } from 'react-router';
 import { search, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import { useCan } from '../lib/session.tsx';
-import { Card, Loaded, Notice, Page } from '../ui/basics.tsx';
-import { BedDrawing } from '../ui/bed.tsx';
+import { Card, Failure, Loaded, Notice, Page } from '../ui/basics.tsx';
+import { alarms, BedDrawing, Mark } from '../ui/bed.tsx';
 import { Dialog, Form, Pick, useOptions } from '../ui/form.tsx';
-import { type Bed, bedStates, lookOf, StateKey, type Ward } from './beds.tsx';
+import { alarmsOf, type Alert, type Bed, bedStates, lookOf, StateKey, useAlerts, type Ward } from './beds.tsx';
 
 /** One room with its beds, each in the colour of its state. */
 export function RoomPage() {
   const { t, code, named } = useText();
   const { id } = useParams();
   const wards = useRead<Ward[]>(`/beds${search({ roomId: id })}`, 30_000);
+  const alerts = useAlerts({ roomId: id });
   return (
     <Loaded from={wards}>
       {([ward]) => {
@@ -34,18 +35,19 @@ export function RoomPage() {
             }
           >
             <Card>
+              {alerts.error && <Failure error={alerts.error} />}
               {room.beds.length ? (
                 <ul className="beds">
                   {room.beds.map((bed) => (
                     <li key={bed.id}>
-                      <OneBed bed={bed} />
+                      <OneBed bed={bed} alert={alerts.data?.find(({ bedId }) => bedId === bed.id)} />
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="muted">{t('rooms.empty')}</p>
               )}
-              <StateKey />
+              <StateKey marks={alerts.data ? alarms : []} />
             </Card>
           </Page>
         );
@@ -55,7 +57,7 @@ export function RoomPage() {
 }
 
 /** A bed with someone in it opens the patient. An empty one asks for its state. */
-function OneBed({ bed }: { bed: Bed }) {
+function OneBed({ bed, alert }: { bed: Bed; alert?: Alert }) {
   const { t, code, day } = useText();
   const can = useCan();
   const [open, setOpen] = useState(false);
@@ -64,9 +66,23 @@ function OneBed({ bed }: { bed: Bed }) {
   const stay = now ?? next[0];
   const face = (
     <>
-      <BedDrawing look={look} />
+      <span className="drawn">
+        <BedDrawing look={look} />
+        <span className="alarms">
+          {alarmsOf(alert).map((one) => (
+            <Mark key={one} kind={one} />
+          ))}
+        </span>
+      </span>
       <strong>{t('bed.number', { label })}</strong>
       <span className="bed-state">{code('bed', look)}</span>
+      {alert && (
+        <span className="unseen">
+          {alarmsOf(alert)
+            .map((one) => (one === 'danger' ? code('danger', alert.danger!) : t(`alarm.${one}`)))
+            .join('. ')}
+        </span>
+      )}
       {stay && <span className="bed-patient">{stay.admission.patient.fullName}</span>}
       {stay && (
         <small>{now ? t('bed.until', { day: day(now.endsAt) }) : t('bed.next', { day: day(stay.startsAt) })}</small>

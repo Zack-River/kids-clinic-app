@@ -7,7 +7,7 @@ import { doctorName } from '../lib/names.ts';
 import { useCan } from '../lib/session.tsx';
 import type { PatientLine, Person } from '../lib/types.ts';
 import { Badge, Button, Card, Failure, Loaded, Notice, Page, Table, Tabs } from '../ui/basics.tsx';
-import { HomeDrawing } from '../ui/bed.tsx';
+import { type Alarm, alarms, HomeDrawing, Mark } from '../ui/bed.tsx';
 import { Bars } from '../ui/chart.tsx';
 import { PersonLine } from '../ui/face.tsx';
 import { DialogButton, Field, Form, Pick, useOptions, When } from '../ui/form.tsx';
@@ -39,6 +39,22 @@ export interface Ward extends Named {
   free: number;
   rooms: { id: number; name: string; kind: string; guests: string; beds: Bed[] }[];
 }
+export interface Alert {
+  bedId: number;
+  danger: string | null;
+  signsLate: boolean;
+  doseLate: boolean;
+}
+export const alarmsOf = (alert?: Alert): Alarm[] =>
+  alert
+    ? alarms.filter((one) => ({ danger: alert.danger !== null, signs: alert.signsLate, dose: alert.doseLate })[one])
+    : [];
+
+/** The beds that need someone now, for those who care for the patients. */
+export function useAlerts(filter: { departmentId?: string; roomId?: string }) {
+  const can = useCan();
+  return useRead<Alert[]>(can('ward') ? `/ward/alerts${search(filter)}` : null, 30_000);
+}
 export const roomKinds = ['WARD', 'PRIVATE', 'INTENSIVE', 'ISOLATION'];
 
 export function BedsPage() {
@@ -62,14 +78,19 @@ export function BedsPage() {
   );
 }
 
-/** What the four colours of a bed mean. */
-export function StateKey() {
+/** What the four colours of a bed mean, and the marks for those who see them. */
+export function StateKey({ marks }: { marks: readonly Alarm[] }) {
   const { t } = useText();
   return (
     <p className="dots key">
       {(['occupied', 'ready', 'cleaning', 'broken'] as const).map((look) => (
         <span key={look}>
           <i className={look} /> {t(`beds.key.${look}`)}
+        </span>
+      ))}
+      {marks.map((one) => (
+        <span key={one}>
+          <Mark kind={one} /> {t(`alarm.${one}`)}
         </span>
       ))}
     </p>
@@ -102,10 +123,12 @@ function Map() {
   const { t, code, named, number } = useText();
   const [ward, setWard] = useState('');
   const wards = useRead<Ward[]>(`/beds${search({ departmentId: ward })}`, 30_000);
+  const alerts = useAlerts({ departmentId: ward });
   return (
     <>
       <Card>
         <WardPick value={ward} onChange={setWard} />
+        {alerts.error && <Failure error={alerts.error} />}
         <Loaded from={wards}>
           {(rows) => {
             const sum = (key: 'beds' | 'taken' | 'free') => rows.reduce((all, one) => all + one[key], 0);
@@ -118,7 +141,14 @@ function Map() {
                     { title: t('beds.free'), value: number(sum('free')) },
                   ]}
                 />
-                <StateKey />
+                <StateKey marks={[]} />
+                {alerts.data && (
+                  <p className="dots key">
+                    <span>
+                      <b className="alarm danger">{number(alerts.data.length)}</b> {t('alarm.rooms')}
+                    </span>
+                  </p>
+                )}
               </>
             );
           }}
@@ -135,29 +165,42 @@ function Map() {
         >
           {one.location && <p className="muted">{one.location}</p>}
           <ul className="rooms">
-            {one.rooms.map((room) => (
-              <li key={room.id}>
-                <Link className="room" to={`/beds/room/${room.id}`}>
-                  <HomeDrawing />
-                  <strong>{room.name}</strong>
-                  <small>
-                    {code('room', room.kind)}
-                    {room.guests !== 'ANY' && ` · ${code('guests', room.guests)}`}
-                  </small>
-                  <span className="unseen">
-                    {t('beds.free-of', {
-                      free: room.beds.filter((bed) => lookOf(bed) === 'READY').length,
-                      all: room.beds.filter(({ state }) => state !== 'REMOVED').length,
-                    })}
-                  </span>
-                  <span className="dots" aria-hidden="true">
-                    {room.beds.map((bed) => (
-                      <i key={bed.id} className={lookOf(bed).toLowerCase()} />
-                    ))}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {one.rooms.map((room) => {
+              const calls = alerts.data?.filter(({ bedId }) => room.beds.some(({ id }) => id === bedId)).length ?? 0;
+              return (
+                <li key={room.id}>
+                  <Link className="home" to={`/beds/room/${room.id}`}>
+                    <span className="drawn">
+                      <HomeDrawing />
+                      {calls > 0 && (
+                        <span className="alarms">
+                          <b className="alarm danger" aria-hidden="true">
+                            {number(calls)}
+                          </b>
+                        </span>
+                      )}
+                    </span>
+                    <strong>{room.name}</strong>
+                    <small>
+                      {code('room', room.kind)}
+                      {room.guests !== 'ANY' && ` · ${code('guests', room.guests)}`}
+                    </small>
+                    <span className="unseen">
+                      {t('beds.free-of', {
+                        free: room.beds.filter((bed) => lookOf(bed) === 'READY').length,
+                        all: room.beds.filter(({ state }) => state !== 'REMOVED').length,
+                      })}
+                    </span>
+                    {calls > 0 && <span className="unseen">{t('alarm.count', { count: calls })}</span>}
+                    <span className="dots" aria-hidden="true">
+                      {room.beds.map((bed) => (
+                        <i key={bed.id} className={lookOf(bed).toLowerCase()} />
+                      ))}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </Card>
       ))}

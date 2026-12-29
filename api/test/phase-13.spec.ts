@@ -222,6 +222,42 @@ describe('phase 13: beds', () => {
     expect((await give({ dueAt: next, state: 'REFUSED' })).body.fields).toEqual({ note: 'needed' });
   });
 
+  it('P13-13 a bed is marked for risk, late signs and a late medicine, and the mark goes when the work is done', async () => {
+    const [well, ill, slow] = await room(3);
+    const stays = [await inBed(well), await inBed(ill), await inBed(slow)];
+    const { roomId } = await clinic.database.bed.findUniqueOrThrow({ where: { id: well } });
+    const alerts = async () => (await nurse.get(`/ward/alerts?roomId=${roomId}`)).body;
+    expect(await alerts()).toEqual([]);
+
+    await nurse.post(`/admissions/${stays[1].id}/signs`, { ...signs, respiration: 26, oxygen: 90, pulse: 118 });
+    const medicine = await clinic.database.medicine.findFirstOrThrow({ where: { isActive: true } });
+    const ordered = (hoursAgo: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 - hoursAgo * 3_600_000);
+    const order = await clinic.database.wardMedicine.create({
+      data: {
+        admissionId: stays[2].id,
+        medicineId: medicine.id,
+        amountPerDose: 5,
+        everyHours: 6,
+        startsAt: ordered(1),
+        endsAt: ordered(-48),
+        orderedById: 3,
+      },
+    });
+    await clinic.database.admission.update({ where: { id: stays[2].id }, data: { admittedAt: ordered(3) } });
+    expect(await alerts()).toEqual([
+      { bedId: ill, danger: 'emergency', signsLate: false, doseLate: false },
+      { bedId: slow, danger: null, signsLate: true, doseLate: true },
+    ]);
+
+    await nurse.post(`/admissions/${stays[1].id}/signs`, signs);
+    await nurse.post(`/admissions/${stays[2].id}/signs`, signs);
+    expect((await nurse.post(`/ward-medicines/${order.id}/doses`, { dueAt: ordered(1).toISOString() })).status).toBe(
+      201,
+    );
+    expect(await alerts()).toEqual([]);
+    expect((await desk.get('/ward/alerts')).status).toBe(403);
+  });
+
   it('P13-11 reception sees the place and the dates, and nothing medical', async () => {
     const [bedId] = await room(1);
     const { id } = await inBed(bedId);

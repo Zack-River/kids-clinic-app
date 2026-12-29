@@ -1845,7 +1845,7 @@ table + .muted {
   display: grid;
   min-width: 0;
 }
-.room,
+.home,
 .bed {
   position: relative;
   display: grid;
@@ -1867,14 +1867,13 @@ table + .muted {
 button.bed {
   cursor: pointer;
 }
-.room strong,
+.home strong,
 .bed strong {
   margin-top: 0.4rem;
   font-size: 1.1rem;
 }
 .home-drawing {
   width: 4.75rem;
-  transition: transform 0.15s;
 }
 .home-drawing .walls {
   fill: var(--main-pale);
@@ -1931,7 +1930,45 @@ button.bed {
 }
 .bed-drawing {
   width: 5.5rem;
+}
+.drawn {
+  position: relative;
+  display: grid;
   transition: transform 0.15s;
+}
+.alarms {
+  position: absolute;
+  inset-block-start: -0.5rem;
+  inset-inline-end: -0.7rem;
+  display: grid;
+  gap: 0.2rem;
+}
+.alarm {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+.alarm path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.alarm.danger {
+  background: var(--coral);
+  color: var(--ink);
+}
+.alarm.danger path {
+  stroke-width: 4;
 }
 .bed-drawing .frame {
   fill: #b9c6c9;
@@ -1957,11 +1994,11 @@ button.bed {
 .bed.removed .bed-drawing {
   opacity: 0.45;
 }
-:is(a, button):is(.room, .bed):hover svg {
+:is(a, button):is(.home, .bed):hover .drawn {
   transform: translateY(-4px);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.home-drawing, .bed-drawing) {
+  .drawn {
     transition: none;
   }
 }

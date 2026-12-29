@@ -223,6 +223,7 @@ try {
     const [waiting] = await owner.ok('GET', '/admissions?status=WAITING');
     const [bill] = await owner.ok('GET', '/bills?status=ISSUED');
     await measure('The map of 1,000 beds', 1000, 3, repeat('/beds', 30));
+    await measure('The marks on 1,000 beds', 1500, 3, repeat('/ward/alerts', 15));
     await measure('Everyone who waits for a bed', 700, 3, repeat('/admissions?status=WAITING', 30));
     await measure('The best beds for all who wait', 5000, 1, repeat('/beds/suggestions', 5));
     await measure('How full each ward will be', 3000, 1, repeat('/beds/outlook', 5));

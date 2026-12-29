@@ -572,6 +572,23 @@ export async function fillHospital(
         })),
       ),
     );
+    // The dose of an hour ago was given too, except to one in four.
+    await add2(
+      db.wardDose,
+      orderIds.flatMap((wardMedicineId, index) =>
+        index % 4 === 0
+          ? []
+          : [
+              {
+                wardMedicineId,
+                dueAt: at(now - hour),
+                state: 'GIVEN' as const,
+                doneById: nurseIds[index % nurseIds.length],
+                doneAt: at(now - hour + 10 * 60_000),
+              },
+            ],
+      ),
+    );
   }
 
   // Patients who still wait for a bed.

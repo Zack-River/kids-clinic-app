@@ -129,6 +129,12 @@ export class BedsController {
     return this.ward.work(departmentId);
   }
 
+  @Can('ward', 'Beds whose patient is at risk, or has late signs or a late medicine')
+  @Get('ward/alerts')
+  alerts(@Filters(MapFilter) filter: MapFilter) {
+    return this.ward.alerts(filter);
+  }
+
   @Can('ward', 'Writes down the vital signs and answers with the early-warning score')
   @Post('admissions/:id/signs')
   addSigns(@Id() id: number, @Input(SignsInput) input: SignsInput, @Me() me: StaffActor) {
