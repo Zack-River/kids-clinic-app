@@ -193,7 +193,7 @@ Tests use their own database and never touch your data.
 
 ## Licence
 
-[MIT](LICENSE). The growth curves are the [CDC growth charts](https://www.cdc.gov/growthcharts/cdc-data-files.htm) (2000),
+All rights reserved. The code is here to read, not to use. See [LICENSE](LICENSE). The growth curves are the [CDC growth charts](https://www.cdc.gov/growthcharts/cdc-data-files.htm) (2000),
 free to use. Their use here does not imply endorsement by CDC, HHS or the U.S. Government.
 
 This is a full rebuild of an [earlier Laravel version](https://github.com/Zack-River/Kids-Clinic).
