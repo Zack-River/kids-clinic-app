@@ -223,6 +223,33 @@ describe('phase 13: beds', () => {
     expect((await give({ dueAt: next, state: 'REFUSED' })).body.fields).toEqual({ note: 'needed' });
   });
 
+  it('P13-21 a forbidden pair stops a ward order until the other medicine is stopped', async () => {
+    const [bedId] = await room(1);
+    const { id, patientId } = await inBed(bedId);
+    await clinic.database.patient.update({ where: { id: patientId }, data: { allergiesReviewedAt: new Date() } });
+    const find = async (name: string) =>
+      (await clinic.database.medicine.findFirstOrThrow({ where: { name: `Sample ${name}` } })).id;
+    const order = async (name: string, over: object = {}) =>
+      doctor.post(`/admissions/${id}/medicines`, {
+        medicineId: await find(name),
+        amountPerDose: 1,
+        everyHours: 24,
+        days: 3,
+        ...over,
+      });
+    const first = await order('simvastatin');
+    expect(first.status).toBe(201);
+    expect((await order('clarithromycin', { overrideReason: 'please' })).body).toMatchObject({
+      code: 'together_stop',
+      details: { findings: [{ code: 'never_together', other: 'Sample simvastatin 20 mg' }] },
+    });
+    expect((await doctor.post(`/ward-medicines/${first.body.id}/stop`, { reason: 'x' })).status).toBe(204);
+    // As the database keeps it when it rounds up.
+    const stoppedAt = new Date(Math.ceil(Date.now() / 1000) * 1000);
+    await clinic.database.wardMedicine.update({ where: { id: first.body.id }, data: { stoppedAt } });
+    expect((await order('clarithromycin')).status).toBe(201);
+  });
+
   it('P13-14 the beds offered to a patient are exactly those that a move accepts', async () => {
     const [from, dirty] = await room(2);
     const [women] = await room(1, { guests: 'FEMALE' });

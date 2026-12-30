@@ -2,7 +2,7 @@
 
 Written by `scripts/tables.mjs` from the schema file. Do not edit. The reasons are in [DATABASE.md](DATABASE.md).
 
-68 tables. PK is the key, FK a link, UK a value that cannot repeat.
+69 tables. PK is the key, FK a link, UK a value that cannot repeat.
 Most tables also name the staff member who wrote the row. Those links are drawn only where they matter.
 
 ## All tables on one page
@@ -41,6 +41,7 @@ erDiagram
   medicines:::area4
   medicine_ingredients:::area4
   dose_rules:::area4
+  medicine_pairs:::area4
   prescriptions:::area4
   prescription_items:::area4
   prescription_templates:::area4
@@ -128,6 +129,10 @@ erDiagram
   medicines ||--o{ medicine_ingredients : medicine
   ingredients ||--o{ medicine_ingredients : ingredient
   ingredients ||--o{ dose_rules : ingredient
+  ingredients |o--o{ medicine_pairs : ingredient
+  drug_families |o--o{ medicine_pairs : family
+  ingredients |o--o{ medicine_pairs : otherIngredient
+  drug_families |o--o{ medicine_pairs : otherFamily
   consultations ||--o{ prescriptions : consultation
   users ||--o{ prescriptions : doctor
   prescriptions ||--o{ prescription_items : prescription
@@ -509,6 +514,25 @@ erDiagram
     decimal min_mg_kg_day
     decimal max_mg_kg_day
     decimal max_mg_day
+    string source
+    int approved_by_id FK
+    datetime approved_at
+  }
+  ingredients |o--o{ medicine_pairs : ingredient
+  drug_families |o--o{ medicine_pairs : family
+  ingredients |o--o{ medicine_pairs : otherIngredient
+  drug_families |o--o{ medicine_pairs : otherFamily
+  medicine_pairs {
+    int id PK
+    string pair_key UK
+    int ingredient_id FK
+    int family_id FK
+    int other_ingredient_id FK
+    int other_family_id FK
+    boolean is_forbidden
+    int days_after
+    string risk_ar
+    string risk_en
     string source
     int approved_by_id FK
     datetime approved_at

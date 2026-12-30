@@ -8,6 +8,7 @@ import {
   MedicineInput,
   MedicineSearch,
   MedicineState,
+  PairInput,
   RuleInput,
 } from './catalogue.service.js';
 
@@ -20,6 +21,12 @@ export class CatalogueController {
   @Get('medicines')
   medicines(@Filters(MedicineSearch) { q }: MedicineSearch) {
     return this.catalogue.medicines(q);
+  }
+
+  @Can('catalogue.write', 'Lists the ingredients and their families')
+  @Get('ingredients')
+  ingredients() {
+    return this.catalogue.ingredients();
   }
 
   @Can('catalogue.write', 'Adds an ingredient')
@@ -65,5 +72,31 @@ export class CatalogueController {
   @HttpCode(204)
   approveRule(@Id() id: number, @Me() me: StaffActor) {
     return this.catalogue.approveRule(me, id);
+  }
+
+  @Can('catalogue.write', 'Lists the medicines that harm together')
+  @Get('medicine-pairs')
+  pairs() {
+    return this.catalogue.pairs();
+  }
+
+  @Can('rules.approve', 'Adds a pair that harms together, not yet approved')
+  @Post('medicine-pairs')
+  addPair(@Input(PairInput) input: PairInput, @Me() me: StaffActor) {
+    return this.catalogue.addPair(me, input);
+  }
+
+  @Can('rules.approve', 'Changes a pair, which removes its approval')
+  @Put('medicine-pairs/:id')
+  @HttpCode(204)
+  changePair(@Id() id: number, @Input(PairInput) input: PairInput, @Me() me: StaffActor) {
+    return this.catalogue.changePair(me, id, input);
+  }
+
+  @Can('rules.approve', 'Approves a pair, so checks use it')
+  @Post('medicine-pairs/:id/approve')
+  @HttpCode(204)
+  approvePair(@Id() id: number, @Me() me: StaffActor) {
+    return this.catalogue.approvePair(me, id);
   }
 }

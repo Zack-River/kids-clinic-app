@@ -273,7 +273,12 @@ flowchart TD
   reviewed -->|no| stop1[Refused]
   reviewed -->|yes| allergy{Same ingredient or drug family<br/>as an allergy?}
   allergy -->|yes| stop2[Refused, no way around]
-  allergy -->|no| rule{Approved dose rule?}
+  allergy -->|no| pair{Goes with the other medicines,<br/>also those already taken?}
+  pair -->|never| earlier{Is the other one<br/>an earlier prescription?}
+  earlier -->|no| stop4[Refused]
+  earlier -->|yes| reason
+  pair -->|with care| reason
+  pair -->|yes| rule{Approved dose rule?}
   rule -->|none| note[Note: could not be checked]
   rule -->|yes| dose{Dose fits weight, age<br/>and daily limit?}
   dose -->|yes| save[Saved with a code to scan]
@@ -283,7 +288,7 @@ flowchart TD
   note --> save
 ```
 
-The same ingredient in two medicines is added up. A weight older than 30 days is not used.
+The same ingredient in two medicines is added up, also when the other one is an earlier prescription or a ward order. A weight older than 30 days is not used.
 
 ## Reminders
 
@@ -320,7 +325,7 @@ flowchart TD
   dashboard --> results[Doctors, unpaid visits, team]
   dashboard --> money[Money, staff, settings,<br/>change log, messages]
   today --> vaccines[Vaccines and stock]
-  today --> medicines[Medicines and dose rules]
+  today --> medicines[Medicines, dose rules and pairs]
   psignin[Parent sign in] --> phome[My children] --> pchild[Visits, vaccines,<br/>ask for a time]
   queue[Waiting-room screen] -->|code to scan| play[Games and turn alert]
   phome --> play

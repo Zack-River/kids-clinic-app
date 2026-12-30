@@ -5,6 +5,7 @@ import type { StaffActor } from '../auth/actor.js';
 import { id, text } from '../common/input.js';
 import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService, type Tx } from '../database/database.service.js';
+import { pairKey } from '../prescriptions/pair-check.js';
 
 const route = z.enum(['ORAL', 'RECTAL', 'INJECTION', 'INHALED', 'TOPICAL']);
 
@@ -48,7 +49,22 @@ export const RuleInput = z
   .refine((rule) => rule.minMgKgDay <= rule.maxMgKgDay, { message: 'wrong_order', path: ['maxMgKgDay'] });
 export type RuleInput = z.infer<typeof RuleInput>;
 
-/** Medicines, what is in them, and the dose limits doctors have approved. */
+const Side = z
+  .object({ ingredientId: id.optional(), familyId: id.optional() })
+  .refine((side) => Boolean(side.ingredientId) !== Boolean(side.familyId), { message: 'choose_one' });
+export const PairInput = z.object({
+  one: Side,
+  two: Side,
+  isForbidden: z.boolean().default(false),
+  daysAfter: z.number().int().min(0).max(90).default(0),
+  riskAr: text(150),
+  riskEn: text(150),
+  source: text(255),
+});
+export type PairInput = z.infer<typeof PairInput>;
+const named = { select: { name: true } } as const;
+
+/** Medicines, what is in them, and the limits and pairs doctors have approved. */
 @Injectable()
 export class CatalogueService {
   constructor(
@@ -65,6 +81,10 @@ export class CatalogueService {
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       take: 50,
     });
+  }
+
+  ingredients() {
+    return this.database.ingredient.findMany({ include: { family: true }, orderBy: { name: 'asc' } });
   }
 
   addIngredient(actor: StaffActor, { family, ...input }: IngredientInput) {
@@ -142,6 +162,59 @@ export class CatalogueService {
       if (!saved.count) throw notFound();
       await this.audit.record(tx, actor, { action: 'approved', type: 'DoseRule', id: ruleId });
     });
+  }
+
+  pairs() {
+    return this.database.medicinePair.findMany({
+      include: { ingredient: named, family: named, otherIngredient: named, otherFamily: named, approvedBy: named },
+      orderBy: [{ isForbidden: 'desc' }, { id: 'asc' }],
+    });
+  }
+
+  addPair(actor: StaffActor, input: PairInput) {
+    return this.database.write(async (tx) => {
+      const data = await this.pairOf(tx, input);
+      const { id: pairId } = await tx.medicinePair.create({ data });
+      await this.audit.record(tx, actor, { action: 'created', type: 'MedicinePair', id: pairId, after: data });
+      return { id: pairId };
+    });
+  }
+
+  /** A changed pair must be approved again. */
+  changePair(actor: StaffActor, pairId: number, input: PairInput) {
+    return this.database.write(async (tx) => {
+      const before = await tx.medicinePair.findUnique({ where: { id: pairId } });
+      if (!before) throw notFound();
+      const data = { ...(await this.pairOf(tx, input, pairId)), approvedAt: null, approvedById: null };
+      await tx.medicinePair.update({ where: { id: pairId }, data });
+      await this.audit.record(tx, actor, { action: 'changed', type: 'MedicinePair', id: pairId, before, after: data });
+    });
+  }
+
+  approvePair(actor: StaffActor, pairId: number) {
+    return this.database.write(async (tx) => {
+      const saved = await tx.medicinePair.updateMany({
+        where: { id: pairId, approvedAt: null },
+        data: { approvedAt: new Date(), approvedById: actor.id },
+      });
+      if (!saved.count) throw notFound();
+      await this.audit.record(tx, actor, { action: 'approved', type: 'MedicinePair', id: pairId });
+    });
+  }
+
+  private async pairOf(tx: Tx, { one, two, ...rest }: PairInput, self?: number) {
+    const key = pairKey(one, two);
+    const isSame = one.ingredientId !== undefined && one.ingredientId === two.ingredientId;
+    if (isSame || (await tx.medicinePair.count({ where: { id: { not: self }, pairKey: key } })))
+      throw new Problem('check_fields', 422, { two: 'repeated' });
+    return {
+      ...rest,
+      pairKey: key,
+      ingredientId: one.ingredientId ?? null,
+      familyId: one.familyId ?? null,
+      otherIngredientId: two.ingredientId ?? null,
+      otherFamilyId: two.familyId ?? null,
+    };
   }
 
   private async refuseOverlap(tx: Tx, rule: RuleInput, self?: number): Promise<void> {

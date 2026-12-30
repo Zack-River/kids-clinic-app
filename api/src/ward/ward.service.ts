@@ -6,7 +6,7 @@ import { yearsOld } from '../beds/beds.service.js';
 import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { Prisma, WardMedicine } from '../generated/prisma/client.js';
-import { PrescriptionsService } from '../prescriptions/prescriptions.service.js';
+import { PrescriptionsService, refuseStopped } from '../prescriptions/prescriptions.service.js';
 import { type Danger, dangerOf, nextAfter, scoredFrom, scoreOf } from './score.js';
 
 const hour = 3_600_000;
@@ -173,27 +173,18 @@ export class WardService {
     });
   }
 
-  /** The same allergy and dose check as a prescription. An allergy stops it, a warning needs a reason. */
+  /** The same check as a prescription. An allergy or a forbidden pair stops it, a warning needs a reason. */
   order(actor: StaffActor, admissionId: number, { days, startsAt, ...input }: OrderInput) {
     return this.database.write(async (tx) => {
       const { patient, weightKg: own } = await this.inside(tx, admissionId);
       if (!patient.allergiesReviewedAt) throw new Problem('allergies_not_reviewed', 409);
       const now = new Date();
       const weightKg = own ? Number(own) : await this.prescriptions.lastWeight(tx, patient.id, now);
-      const running = await tx.wardMedicine.findMany({
-        where: { admissionId, stoppedAt: null, endsAt: { gt: now } },
-        select: { medicineId: true, amountPerDose: true, everyHours: true },
-      });
-      // What is already given counts too, so the same ingredient in two orders is one daily dose.
-      const items = [input, ...running].map(({ medicineId, amountPerDose, everyHours }) => ({
-        medicineId,
-        amountPerDose: Number(amountPerDose),
-        timesPerDay: 24 / everyHours,
-      }));
-      const all = await this.prescriptions.examinePatient(tx, { patient, weightKg, at: now, items });
-      const findings = all.findings.filter(({ item }) => item === 0);
-      if (findings.some(({ level }) => level === 'stop'))
-        throw new Problem('allergy_stop', 422, undefined, { findings });
+      const { medicineId, amountPerDose, everyHours } = input;
+      const wait = startsAt ? Math.max(0, startsAt.getTime() - now.getTime()) / (24 * hour) : 0;
+      const items = [{ medicineId, amountPerDose, timesPerDay: 24 / everyHours, days: days + wait }];
+      const { findings } = await this.prescriptions.examinePatient(tx, { patient, weightKg, at: now, items });
+      refuseStopped(findings);
       if (!input.overrideReason && findings.some(({ level }) => level === 'warn'))
         throw new Problem('check_fields', 422, { overrideReason: 'needed' }, { findings });
 

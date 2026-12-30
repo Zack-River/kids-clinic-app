@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, call, useRead, useSend } from '../lib/api.ts';
 import { useText } from '../lib/language.tsx';
 import type { Finding, Medicine, Prescription } from '../lib/types.ts';
-import { Badge, Button, ButtonLink, Card, Loaded, Notice } from '../ui/basics.tsx';
+import { Badge, Button, ButtonLink, Card, Loaded } from '../ui/basics.tsx';
 import { Check, Field, Form, Pick, ReasonButton } from '../ui/form.tsx';
+import { Findings } from './findings.tsx';
 import type { Allergies } from './patient-health.tsx';
 
 export interface Item {
@@ -235,7 +236,7 @@ function Line({
   findings: Finding[];
   onRemove?: () => void;
 }) {
-  const { t, code, number } = useText();
+  const { t, code } = useText();
   const [medicineId, setMedicineId] = useState(String(start.medicineId ?? ''));
   const medicine = medicines.find(({ id }) => String(id) === medicineId);
   const name = (field: string) => `items.${index}.${field}`;
@@ -289,34 +290,7 @@ function Line({
         {medicine?.ingredients.some(({ ingredient }) => ingredient.isAntibiotic) && (
           <Field label={t('antibiotic.reason')} name={name('antibioticReason')} />
         )}
-        {findings.length > 0 && (
-          <div className="wide" aria-live="polite">
-            {findings.map((one) => (
-              <Notice
-                key={`${one.code}${one.ingredient}`}
-                tone={one.level === 'stop' ? 'bad' : one.level === 'warn' ? 'warn' : 'info'}
-              >
-                <strong>{code('finding', one.code)}</strong> {one.ingredient}
-                {one.value !== undefined && one.limit !== undefined && (
-                  <>
-                    {' '}
-                    ·{' '}
-                    {t(one.code === 'over_daily_limit' ? 'finding.day' : 'finding.kg', {
-                      value: number(one.value),
-                      limit: number(one.limit),
-                    })}
-                  </>
-                )}
-                {one.source && (
-                  <span className="muted">
-                    {' '}
-                    · <bdi>{one.source}</bdi>
-                  </span>
-                )}
-              </Notice>
-            ))}
-          </div>
-        )}
+        <Findings rows={findings} />
         {findings.some(({ level }) => level === 'warn') && (
           <Field label={t('override.reason')} name={name('overrideReason')} wide />
         )}

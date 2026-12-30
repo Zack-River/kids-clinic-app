@@ -7,6 +7,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { fillClinic, inventedFooter } from './clinic.js';
 import { emptyDatabase } from './empty.js';
 import { fillHospital, largeHospital, smallHospital } from './hospital.js';
+import { fillPairs } from './medicines.js';
 import { fillMonth } from './month.js';
 
 interface Options {
@@ -19,21 +20,25 @@ interface Options {
   hospital?: boolean;
   /** A thousand beds in place of a few wards. */
   large?: boolean;
+  /** Adds the invented medicines that do not go together, and takes nothing away. */
+  pairs?: boolean;
 }
 
 /** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. */
 export async function loadDummyData(
   database: PrismaClient,
-  { password, timezone, replace, hospital, large }: Options,
+  { password, timezone, replace, hospital, large, pairs }: Options,
 ): Promise<void> {
   const isFull = (await database.user.count()) > 0 || (await database.patient.count()) > 0;
   const passwordHash = await hashPassword(password);
   const size = large ? largeHospital : smallHospital;
-  if (hospital && isFull && !replace) {
+  if ((hospital || pairs) && isFull && !replace) {
     const footer = await database.setting.findUnique({ where: { key: 'print_footer' } });
     if (footer?.value !== inventedFooter)
       throw new Error('This clinic holds real data. Invented patients are never added to it.');
-    return fillHospital(database, { timezone, passwordHash, size });
+    if (pairs) await database.$transaction(fillPairs);
+    if (hospital) await fillHospital(database, { timezone, passwordHash, size });
+    return;
   }
   if (!replace && isFull) {
     throw new Error('This clinic already holds data. Add --replace to DELETE all of it and load the dummy data.');
@@ -58,6 +63,7 @@ if (import.meta.main) {
       replace: process.argv.includes('--replace'),
       hospital: process.argv.includes('--hospital'),
       large: process.argv.includes('--large'),
+      pairs: process.argv.includes('--pairs'),
     });
     // The running server must not go on showing what was there before.
     if (process.env.REDIS_URL) {

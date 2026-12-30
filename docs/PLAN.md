@@ -114,6 +114,10 @@ How each phase runs:
 - P4-12 A prescription is given out or cancelled, and kept
 - P4-13 An antibiotic needs a reason, and each doctor sees only their own rate
 - P4-14 A dose rule counts only after a doctor approves it
+- P4-15 Two medicines that harm together are found, by ingredient and by family, and nothing is missed
+- P4-16 A pair counts only after a doctor approves it, and the closest rule wins
+- P4-17 What the patient already takes counts, from any doctor, also for days after it ends
+- P4-18 The same ingredient from two prescriptions is one daily dose
 
 ## Phase 5: vaccines and growth
 
@@ -266,6 +270,7 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P13-17 A room with more cases than chance explains is named, and chance alone names almost none
 - P13-18 Only a doctor records or takes back a major disease, and reception never sees one
 - P13-19 A bed that may still carry a disease is refused without a clear yes, and the yes is in the change log
+- P13-21 A forbidden pair stops an order on the ward until the other medicine is stopped
 - P13-20 The best beds avoid that risk, full disinfection ends it, and reception does not learn which disease it is
 
 ## Phase 14: surgery
@@ -315,3 +320,5 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-20 A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected
 - P16-21 The doctor asks what the symptoms may be and takes one answer, and nothing is written before that
 - P16-22 The same information stands at the same height on every bed of a line, on each screen size and in both languages
+- P16-23 A doctor sees which medicines harm together while writing, and may add a pair
+- P16-24 No page asks the server for something it does not have

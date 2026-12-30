@@ -35,6 +35,7 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 - **A warning before someone is placed.** A bed that may still carry a disease is marked, and taking it needs a clear yes. It is safe again once a nurse records full disinfection.
 - **A timeline of every bed** for the next two weeks: who is in, who comes next, and where the two clash.
 - **The ward.** Vital signs with an early-warning score, medicines with due times and dose checks, and notes.
+- **Medicines that do not go together.** A prescription or a ward order is compared with everything the patient already takes, from any doctor here, also for days after it ends. [How](docs/ENGINE.md#medicines-that-harm-together).
 - **Surgery.** A theatre, a person, a patient or a machine is never booked twice, and no patient enters or leaves before the safety checklist allows it.
 - **A planner for theatres** that learns how long surgeries really take and finds a better order for everyone who waits.
 - **Emergency.** Someone unknown is cared for at once and named later, the signs advise a level, and one step sends them to a ward.
@@ -96,9 +97,9 @@ order lets fewer patients of level 3 be seen within their hour (72% against 97%)
 
 ## How it was checked
 
-- 229 written test cases, covered by 570 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- 236 written test cases, covered by 584 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
 - With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 140 ms, bookings within 130 ms and the map of all beds within 70 ms, on one ordinary computer. [All times](docs/SPEED.md).
-- 68 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
+- 69 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
 ## Start it
@@ -144,7 +145,7 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 
 ## Before a real clinic uses it
 
-- A doctor must enter and approve the dose rules, the vaccine schedule and which vaccines are live.
+- A doctor must enter and approve the dose rules, the medicines that do not go together, the vaccine schedule and which vaccines are live.
 - Reminders are prepared, and reception sends each one from a WhatsApp link. No company sends them automatically yet.
 - A hospital must approve the early-warning score, the emergency levels, the surgery checklist and the laboratory limits.
 - Results and claims are entered by hand. No machine or insurer is connected.
@@ -157,10 +158,10 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 
 | File | What it answers |
 | --- | --- |
-| [SCREENS.md](docs/SCREENS.md) | A picture of every page, 100 in all, and who can open it |
+| [SCREENS.md](docs/SCREENS.md) | A picture of every page, 102 in all, and who can open it |
 | [DIAGRAMS.md](docs/DIAGRAMS.md) | The whole system in drawings: people, server, data flow, database, important steps |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts work together, with drawings |
-| [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds. [All 68 on one drawing](docs/database.svg) |
+| [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds. [All 69 on one drawing](docs/database.svg) |
 | [ENGINE.md](docs/ENGINE.md), [MEASURED.md](docs/MEASURED.md) | How the predictions work, where they are weak, and what they achieve |
 | [PLAN.md](docs/PLAN.md) | The seventeen phases and their test cases |
 | [PACKAGES.md](docs/PACKAGES.md) | Known faults in packages, and why none reaches a clinic |

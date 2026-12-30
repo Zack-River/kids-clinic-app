@@ -162,6 +162,9 @@ export interface Finding {
   ingredient?: string;
   value?: number;
   limit?: number;
+  other?: string;
+  until?: string;
+  risk?: { ar: string; en: string };
   source?: string;
 }
 export interface Prescription {

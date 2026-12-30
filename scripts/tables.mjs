@@ -8,7 +8,7 @@ const areas = {
   'Visits and money': ['Visit', 'QueueDay', 'Measurement', 'Payment', 'LedgerEntry'],
   'Medical notes': ['Consultation', 'ConsultationAddendum', 'Diagnosis', 'Allergy'],
   'Medicines and prescriptions': [
-    'DrugFamily', 'Ingredient', 'Medicine', 'MedicineIngredient', 'DoseRule',
+    'DrugFamily', 'Ingredient', 'Medicine', 'MedicineIngredient', 'DoseRule', 'MedicinePair',
     'Prescription', 'PrescriptionItem', 'PrescriptionTemplate', 'PrescriptionTemplateItem',
   ],
   'Vaccines and growth': ['Vaccine', 'VaccineSchedule', 'VaccineBatch', 'Vaccination', 'StockMove', 'GrowthReference'],

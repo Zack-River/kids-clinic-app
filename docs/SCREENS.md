@@ -2,12 +2,12 @@
 
 <!-- Written by scripts/gallery.mjs from web/e2e/gallery/pages.ts. Do not edit by hand. -->
 
-100 pictures of the running system. Every name, number and illness in them is invented. Press a picture to see it whole. The line under it says who has the page open.
+102 pictures of the running system. Every name, number and illness in them is invented. Press a picture to see it whole. The line under it says who has the page open.
 
 - [Coming in](#coming-in) (8)
 - [Today and the visit](#today-and-the-visit) (7)
 - [A patient’s file](#a-patients-file) (8)
-- [Vaccines and medicines](#vaccines-and-medicines) (6)
+- [Vaccines and medicines](#vaccines-and-medicines) (8)
 - [The owner](#the-owner) (13)
 - [Families at home](#families-at-home) (3)
 - [On paper](#on-paper) (4)
@@ -96,6 +96,10 @@
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="pages/medicines-rules.webp"><img src="pages/medicines-rules.webp" alt="Dose rules, approved by a doctor"></a><br>Dose rules, approved by a doctor<br><sub>Owner</sub></td>
+<td width="50%" valign="top"><a href="pages/medicines-pairs.webp"><img src="pages/medicines-pairs.webp" alt="Medicines that harm together"></a><br>Medicines that harm together<br><sub>Owner</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="pages/medicines-warning.webp"><img src="pages/medicines-warning.webp" alt="Two medicines that never go together, refused while they are written"></a><br>Two medicines that never go together, refused while they are written<br><sub>Doctor</sub></td>
 <td width="50%" valign="top"><a href="pages/medicines-mine.webp"><img src="pages/medicines-mine.webp" alt="A doctor’s own ready prescriptions"></a><br>A doctor’s own ready prescriptions<br><sub>Doctor</sub></td>
 </tr>
 </table>

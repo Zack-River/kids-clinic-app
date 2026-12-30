@@ -3,11 +3,15 @@ import { open, pages, ready, type Who, test } from './clinic.ts';
 import { looksRight, seriousFaults } from './looks.ts';
 
 for (const who of Object.keys(pages) as Who[]) {
-  test(`P8-08 P8-09 P8-10 each page of ${who} fits, is accessible and has one heading`, async ({ browser }) => {
+  test(`P8-08 P8-09 P8-10 P16-24 each page of ${who} fits, is accessible and has one heading`, async ({ browser }) => {
     test.setTimeout(180_000);
     const page = await open(browser, who, 'ar');
     const faults: string[] = [];
     page.on('pageerror', (error) => faults.push(`${page.url()}: ${error.message}`));
+    page.on('response', (answer) => {
+      if ([404, 405].includes(answer.status()) && answer.url().includes('/api/') && !answer.url().includes('/verify/'))
+        faults.push(`${page.url()}: ${answer.url()} is missing`);
+    });
 
     for (const path of pages[who]) {
       await looksRight(page, path);

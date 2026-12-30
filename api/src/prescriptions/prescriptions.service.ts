@@ -9,8 +9,10 @@ import { AppConfig } from '../config.js';
 import { DatabaseService, lock, type Tx } from '../database/database.service.js';
 import type { MedicineForm } from '../generated/prisma/enums.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { type CheckedMedicine, checkItems, type Finding, type KnownAllergy, measurable } from './dose-check.js';
+import { checkItems, type Finding, type KnownAllergy, measurable } from './dose-check.js';
+import { checkPairs, possibleKeys } from './pair-check.js';
 import type { Cancel, Dispense, ItemInput, PrescriptionInput } from './prescriptions.schemas.js';
+import { forCheck, takenBy, withIngredients } from './taken.js';
 
 const units: Record<MedicineForm, string> = {
   SYRUP: 'ml',
@@ -29,6 +31,14 @@ const withItems = {
   items: { include: { medicine: { select: { form: true, strengthLabel: true } } }, orderBy: { position: 'asc' } },
   doctor: { select: { id: true, name: true, title: true, licenseNumber: true } },
 } as const;
+
+/** Refuses what no reason can allow. */
+export function refuseStopped(findings: Finding[]): void {
+  const stopped = findings.filter(({ level }) => level === 'stop');
+  if (!stopped.length) return;
+  const isAllergy = stopped.some(({ code }) => code === 'allergy');
+  throw new Problem(isAllergy ? 'allergy_stop' : 'together_stop', 422, undefined, { findings: stopped });
+}
 
 @Injectable()
 export class PrescriptionsService {
@@ -216,8 +226,7 @@ export class PrescriptionsService {
     medicines: Map<number, { isAntibiotic: boolean }>,
     findings: Finding[],
   ): void {
-    const stopped = findings.filter(({ level }) => level === 'stop');
-    if (stopped.length) throw new Problem('allergy_stop', 422, undefined, { findings: stopped });
+    refuseStopped(findings);
 
     const fields: Record<string, string> = {};
     for (const [index, item] of items.entries()) {
@@ -244,39 +253,40 @@ export class PrescriptionsService {
     const weightKg = measurement?.weightKg
       ? Number(measurement.weightKg)
       : await this.lastWeight(tx, patient.id, startsAt);
-    return { note, patient, weightKg, ...(await this.examinePatient(tx, { patient, weightKg, at: startsAt, items })) };
+    return {
+      note,
+      patient,
+      weightKg,
+      ...(await this.examinePatient(tx, {
+        patient,
+        weightKg,
+        at: startsAt,
+        items: items.map((item) => ({ ...item, days: item.durationDays })),
+      })),
+    };
   }
 
   /** The same facts and the same check, for a visit at the clinic or an order on a ward. */
   async examinePatient(
     tx: Tx,
     facts: {
-      patient: { birthDate: Date; allergies: KnownAllergy[] };
+      patient: { id: number; birthDate: Date; allergies: KnownAllergy[] };
       weightKg: number | null;
       at: Date;
-      items: { medicineId?: number; amountPerDose?: number; timesPerDay: number }[];
+      items: { medicineId?: number; amountPerDose?: number; timesPerDay: number; days: number }[];
     },
   ) {
     const { patient, weightKg, at, items } = facts;
     const ids = [...new Set(items.flatMap(({ medicineId }) => medicineId ?? []))];
     const found = await tx.medicine.findMany({
       where: { id: { in: ids }, isActive: true },
-      include: { ingredients: { include: { ingredient: true } } },
+      include: withIngredients,
     });
     const medicines = new Map(
-      found.map(({ id, name, form, route, strengthLabel, perAmount, ingredients }) => {
-        const checked: CheckedMedicine = {
-          route,
-          perAmount: Number(perAmount),
-          ingredients: ingredients.map(({ ingredient, strengthMg }) => ({
-            id: ingredient.id,
-            name: ingredient.name,
-            familyId: ingredient.familyId,
-            strengthMg: Number(strengthMg),
-          })),
-        };
+      found.map((medicine) => {
+        const { id, name, form, strengthLabel, ingredients } = medicine;
         const isAntibiotic = ingredients.some(({ ingredient }) => ingredient.isAntibiotic);
-        return [id, { name, form, strengthLabel, isAntibiotic, checked }] as const;
+        return [id, { name, form, strengthLabel, isAntibiotic, checked: forCheck(medicine) }] as const;
       }),
     );
     const missing = items.findIndex(({ medicineId }) => medicineId && !medicines.has(medicineId));
@@ -286,11 +296,16 @@ export class PrescriptionsService {
     const rules = await tx.doseRule.findMany({
       where: { ingredientId: { in: ingredientIds }, approvedAt: { not: null } },
     });
-    const findings = checkItems({
-      items: items.map((item) => ({
-        ...item,
-        medicine: item.medicineId ? medicines.get(item.medicineId)!.checked : undefined,
-      })),
+    const lines = items.map((item) => ({
+      ...item,
+      medicine: item.medicineId ? medicines.get(item.medicineId)!.checked : undefined,
+    }));
+    const taken = ids.length ? await takenBy(tx, patient.id, this.config.timezone) : [];
+    // What is taken at the same time counts too, so one ingredient from two doctors is one daily dose.
+    const longest = Math.max(0, ...items.map(({ days }) => days));
+    const together = taken.filter(({ from, to }) => to > 0 && from < longest);
+    const doses = checkItems({
+      items: [...lines, ...together],
       weightKg,
       ageDays: daysBetween(patient.birthDate, new Date(localDay(at, this.config.timezone))),
       rules: rules.map((rule) => ({
@@ -300,8 +315,24 @@ export class PrescriptionsService {
         maxMgDay: Number(rule.maxMgDay),
       })),
       allergies: patient.allergies,
+    }).filter(({ item }) => item < items.length);
+
+    const keys = possibleKeys(
+      lines.flatMap(({ medicine }) => medicine ?? []),
+      taken.map(({ medicine }) => medicine),
+    );
+    const pairs = keys.length
+      ? await tx.medicinePair.findMany({ where: { pairKey: { in: keys }, approvedAt: { not: null } } })
+      : [];
+    const pairFindings = checkPairs({
+      items: lines,
+      taken,
+      rules: pairs.map(({ pairKey: key, isForbidden, daysAfter, riskAr, riskEn, source }) => ({
+        ...{ key, isForbidden, daysAfter, source },
+        risk: { ar: riskAr, en: riskEn },
+      })),
     });
-    return { medicines, findings };
+    return { medicines, findings: [...doses, ...pairFindings] };
   }
 
   async lastWeight(tx: Tx, patientId: number, at: Date): Promise<number | null> {

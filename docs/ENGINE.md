@@ -91,6 +91,30 @@ It then sets aside the batch that expires first and is still good on each day, a
 
 Code: [`catch-up.ts`](../api/src/vaccines/catch-up.ts).
 
+## Medicines that harm together
+
+**Question.** Does this medicine go with the others, and with what the patient already takes?
+
+1. **What is compared.** Each new medicine with every other line, with the prescriptions of every doctor here that are
+   still running or ended lately, and with the ward's orders. Medicines are compared by what is in them, not by name.
+2. **The rules.** A pair holds two sides. Each side is one ingredient or a whole family. It says what the harm is, whether
+   it is forbidden or needs care, and how many days the harm lasts after the last dose. It counts only once a doctor approves it.
+3. **Few questions, however many rules.** Both sides in a fixed order make one key. The app works out the keys these
+   medicines can form, at most four for two ingredients, and reads only those from a unique index.
+4. **The closest rule wins.** One for the two ingredients comes before one for a family. Between equals, the stricter one.
+5. **What happens.** A pair that needs care asks for a written reason. A forbidden pair in the same prescription, or with a
+   running ward order, is refused. With an earlier prescription it asks for a reason, because the patient may have
+   stopped already. A cream or an inhaler is only mentioned.
+
+The daily dose also counts what is already taken, so one ingredient from two doctors is one dose.
+
+The tests compare it with a program that tries every rule on every two medicines, on 500 random cases. The answers were the same.
+
+**It cannot know** what a family bought elsewhere, or a medicine typed by hand that is not in the list.
+**The pairs in the invented clinic are dummy content, not medical advice.**
+
+Code: [`pair-check.ts`](../api/src/prescriptions/pair-check.ts), [`taken.ts`](../api/src/prescriptions/taken.ts).
+
 ## Early warnings
 
 | Warning | Method | Limit |

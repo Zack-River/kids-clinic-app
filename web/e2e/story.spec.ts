@@ -167,6 +167,41 @@ test.describe('the story of a visit', () => {
     await doctor.getByRole('button', { name: 'Close' }).click();
   });
 
+  test('P16-23 two medicines that never go together are stopped, and the doctor adds a pair', async () => {
+    await doctor.getByRole('button', { name: 'New prescription' }).click();
+    await doctor.getByRole('button', { name: 'Add a medicine' }).click();
+    for (const [index, label] of ['Sample simvastatin 20 mg', 'Sample clarithromycin 125 mg / 5 ml'].entries()) {
+      const line = doctor.getByRole('group', { name: `Medicine ${index + 1}` });
+      await line.getByLabel('Medicine', { exact: true }).selectOption({ label });
+      await line.getByLabel('Amount each time').fill('1');
+      await line.getByLabel('Times a day').fill('1');
+      await line.getByLabel('Days').fill('3');
+    }
+    const second = doctor.getByRole('group', { name: 'Medicine 2' });
+    await expect(second.getByText('Never together:')).toBeVisible();
+    await expect(second.getByText('A risk of muscle damage')).toBeVisible();
+    await second.getByLabel('Reason for the antibiotic').fill('تجربة');
+    await doctor.getByLabel('I have read the child’s allergies').check();
+    await doctor.getByRole('button', { name: 'Save the prescription' }).click();
+    await expect(doctor.getByText('these two medicines are never given together')).toBeVisible();
+    await doctor.getByRole('button', { name: 'Close' }).click();
+
+    const page = await doctor.context().newPage();
+    await ready(page, '/medicines/pairs');
+    await page.getByRole('button', { name: 'New warning' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByLabel('First medicine').selectOption({ label: 'paracetamol' });
+    await form.getByLabel('Second medicine').selectOption({ label: 'warfarin' });
+    await form.getByLabel('Risk in Arabic').fill('تجربة');
+    await form.getByLabel('Risk in English').fill('Only a try');
+    await form.getByLabel('Source').fill('Test');
+    await form.getByRole('button', { name: 'Save' }).click();
+    const row = page.getByRole('row').filter({ hasText: 'Only a try' });
+    await row.getByRole('button', { name: 'Approve' }).click();
+    await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await page.close();
+  });
+
   test('P8-03 the note is signed, the fee is paid and the owner sees it', async () => {
     await doctor.getByRole('button', { name: 'Sign the note' }).click();
     await doctor.getByRole('dialog').getByRole('button', { name: 'Sign the note' }).click();

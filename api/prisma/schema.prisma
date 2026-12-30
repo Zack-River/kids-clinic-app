@@ -175,6 +175,7 @@ model User {
   prescriptions        Prescription[]
   templates            PrescriptionTemplate[]
   doseRulesApproved    DoseRule[]
+  medicinePairs        MedicinePair[]
   scheduleApproved     VaccineSchedule[]
   vaccinationsGiven    Vaccination[]          @relation("VaccinationGiver")
   vaccinationsRecorded Vaccination[]          @relation("VaccinationRecorder")
@@ -641,6 +642,8 @@ model DrugFamily {
 
   ingredients Ingredient[]
   allergies   Allergy[]
+  pairs       MedicinePair[] @relation("pairFamily")
+  otherPairs  MedicinePair[] @relation("pairOtherFamily")
 
   @@map("drug_families")
 }
@@ -651,10 +654,12 @@ model Ingredient {
   familyId     Int?    @map("family_id") @db.UnsignedInt
   isAntibiotic Boolean @default(false) @map("is_antibiotic")
 
-  family    DrugFamily?          @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  medicines MedicineIngredient[]
-  doseRules DoseRule[]
-  allergies Allergy[]
+  family     DrugFamily?          @relation(fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  medicines  MedicineIngredient[]
+  doseRules  DoseRule[]
+  allergies  Allergy[]
+  pairs      MedicinePair[]       @relation("pairIngredient")
+  otherPairs MedicinePair[]       @relation("pairOtherIngredient")
 
   @@map("ingredients")
 }
@@ -708,6 +713,32 @@ model DoseRule {
 
   @@unique([ingredientId, route, minAgeDays])
   @@map("dose_rules")
+}
+
+/// Medicines that harm together. Each side is one ingredient or a whole family. Ignored until a doctor approves it.
+model MedicinePair {
+  id                Int         @id @default(autoincrement()) @db.UnsignedInt
+  /// Both sides in a fixed order, so a pair exists once and is found in one step.
+  pairKey           String      @unique @map("pair_key") @db.VarChar(30)
+  ingredientId      Int?        @map("ingredient_id") @db.UnsignedInt
+  familyId          Int?        @map("family_id") @db.UnsignedInt
+  otherIngredientId Int?        @map("other_ingredient_id") @db.UnsignedInt
+  otherFamilyId     Int?        @map("other_family_id") @db.UnsignedInt
+  isForbidden       Boolean     @default(false) @map("is_forbidden")
+  /// The harm can go on this long after the last dose of either.
+  daysAfter         Int         @default(0) @map("days_after") @db.UnsignedTinyInt
+  riskAr            String      @map("risk_ar") @db.VarChar(150)
+  riskEn            String      @map("risk_en") @db.VarChar(150)
+  source            String      @db.VarChar(255)
+  approvedById      Int?        @map("approved_by_id") @db.UnsignedInt
+  approvedAt        DateTime?   @map("approved_at") @db.DateTime(0)
+  ingredient        Ingredient? @relation("pairIngredient", fields: [ingredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  family            DrugFamily? @relation("pairFamily", fields: [familyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  otherIngredient   Ingredient? @relation("pairOtherIngredient", fields: [otherIngredientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  otherFamily       DrugFamily? @relation("pairOtherFamily", fields: [otherFamilyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy        User?       @relation(fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("medicine_pairs")
 }
 
 model Prescription {

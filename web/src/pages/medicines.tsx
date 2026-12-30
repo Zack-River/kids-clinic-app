@@ -21,10 +21,19 @@ export function MedicinesPage() {
         items={[
           { to: '/medicines', title: t('nav.medicines') },
           { to: '/medicines/rules', title: t('rules') },
+          { to: '/medicines/pairs', title: t('pairs') },
           ...(can('medical') ? [{ to: '/medicines/mine', title: t('mine') }] : []),
         ]}
       />
-      {tab === 'rules' ? <Rules /> : tab === 'mine' && can('medical') ? <Mine /> : <List />}
+      {tab === 'rules' ? (
+        <Rules />
+      ) : tab === 'pairs' ? (
+        <Pairs />
+      ) : tab === 'mine' && can('medical') ? (
+        <Mine />
+      ) : (
+        <List />
+      )}
     </Page>
   );
 }
@@ -221,6 +230,124 @@ function Rules() {
                     <Badge tone="good">{row.approvedBy?.name}</Badge>
                   ) : can ? (
                     <Button look="main" onClick={() => send.mutate({ path: `/dose-rules/${row.id}/approve` })}>
+                      {t('approve')}
+                    </Button>
+                  ) : (
+                    <Badge tone="warn">{t('not-approved')}</Badge>
+                  ),
+              },
+            ]}
+          />
+        )}
+      </Loaded>
+    </Card>
+  );
+}
+
+interface Pair {
+  id: number;
+  isForbidden: boolean;
+  daysAfter: number;
+  riskAr: string;
+  riskEn: string;
+  source: string;
+  approvedAt: string | null;
+  approvedBy: { name: string } | null;
+  ingredient: { name: string } | null;
+  family: { name: string } | null;
+  otherIngredient: { name: string } | null;
+  otherFamily: { name: string } | null;
+}
+type PairForm = Record<'one' | 'two' | 'riskAr' | 'riskEn' | 'source', string> & {
+  isForbidden: boolean;
+  daysAfter: number;
+};
+
+/** The menu holds ingredients and families together: i12 is an ingredient, f3 a family. */
+const sideOf = (value: string) => {
+  const id = Number(value.slice(1));
+  return value.startsWith('f') ? { familyId: id } : { ingredientId: id };
+};
+
+/** Medicines that harm together. */
+function Pairs() {
+  const { t, named } = useText();
+  const can = useCan()('rules.approve');
+  const send = useSend();
+  const { data: known = [] } =
+    useRead<{ id: number; name: string; family: { id: number; name: string } | null }[]>('/ingredients');
+  const families = new Map(known.flatMap(({ family }) => (family ? [[family.id, family.name] as const] : [])));
+  const sides = [
+    ...known.map(({ id, name }) => ({ value: `i${id}`, title: name })),
+    ...[...families].map(([id, name]) => ({ value: `f${id}`, title: t('pair.whole-family', { name }) })),
+  ];
+  const pairs = useRead<Pair[]>('/medicine-pairs');
+  const nameOf = (one: { name: string } | null, family: { name: string } | null) =>
+    one ? one.name : t('pair.whole-family', { name: family?.name ?? '' });
+  const add = (
+    <DialogButton title={t('pair.add')} look="main">
+      {(close) => (
+        <Form<PairForm>
+          action={t('save')}
+          submit={async ({ one, two, ...rest }) => {
+            await send.mutateAsync({ path: '/medicine-pairs', body: { ...rest, one: sideOf(one), two: sideOf(two) } });
+            close();
+          }}
+        >
+          <Pick label={t('pair.one')} name="one" options={sides} />
+          <Pick label={t('pair.two')} name="two" options={sides} />
+          <Field label={t('pair.risk-ar')} name="riskAr" dir="rtl" />
+          <Field label={t('pair.risk-en')} name="riskEn" dir="ltr" />
+          <Field label={t('pair.days')} name="daysAfter" type="number" defaultValue={0} hint={t('pair.days-hint')} />
+          <Field label={t('source')} name="source" />
+          <Check label={t('pair.forbidden')} name="isForbidden" />
+        </Form>
+      )}
+    </DialogButton>
+  );
+  return (
+    <Card title={t('pairs')} actions={can && add}>
+      <Notice tone="warn">{t('pairs.note')}</Notice>
+      <Loaded from={pairs}>
+        {(rows) => (
+          <Table
+            label={t('pairs')}
+            rows={rows}
+            empty={t('none')}
+            columns={[
+              {
+                title: t('nav.medicines'),
+                show: (row) => (
+                  <strong>
+                    <bdi>{nameOf(row.ingredient, row.family)}</bdi>
+                    {' + '}
+                    <bdi>{nameOf(row.otherIngredient, row.otherFamily)}</bdi>
+                  </strong>
+                ),
+              },
+              {
+                title: t('state'),
+                phone: 'corner',
+                show: (row) => (
+                  <Badge tone={row.isForbidden ? 'bad' : 'warn'}>
+                    {t(row.isForbidden ? 'pair.never' : 'pair.careful')}
+                  </Badge>
+                ),
+              },
+              {
+                title: t('pair.risk'),
+                phone: 'whole',
+                show: (row) => named({ nameAr: row.riskAr, nameEn: row.riskEn }),
+              },
+              { title: t('pair.days'), show: (row) => row.daysAfter, isNumber: true },
+              { title: t('source'), phone: 'whole', show: (row) => <bdi className="muted">{row.source}</bdi> },
+              {
+                title: t('approved'),
+                show: (row) =>
+                  row.approvedAt ? (
+                    <Badge tone="good">{row.approvedBy?.name}</Badge>
+                  ) : can ? (
+                    <Button look="main" onClick={() => send.mutate({ path: `/medicine-pairs/${row.id}/approve` })}>
                       {t('approve')}
                     </Button>
                   ) : (

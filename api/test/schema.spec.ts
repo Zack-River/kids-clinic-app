@@ -44,6 +44,8 @@ const templateItem = (amounts: string) =>
   `INSERT INTO prescription_template_items (template_id, position, medicine_id, times_per_day, duration_days, amount_per_dose, amount_per_kg) VALUES (900, 1, 1, 3, 3, ${amounts})`;
 const rule = (values: string) =>
   `INSERT INTO dose_rules (ingredient_id, route, min_age_days, max_age_days, min_mg_kg_day, max_mg_kg_day, max_mg_day, source, approved_at, approved_by_id) VALUES (1, 'RECTAL', ${values})`;
+const pair = (values: string) =>
+  `INSERT INTO medicine_pairs (pair_key, risk_ar, risk_en, source, ingredient_id, family_id, other_ingredient_id, other_family_id, days_after, approved_at, approved_by_id) VALUES ('test', 'x', 'x', 's', ${values})`;
 const schedule = (values: string) =>
   `INSERT INTO vaccine_schedule (vaccine_id, dose_number, due_age_days, min_age_days, is_compulsory, source, valid_from, approved_at, approved_by_id) VALUES (${values})`;
 
@@ -310,6 +312,24 @@ const rules: [rule: string, takes: string | string[], refuses: string | string[]
     rule("0, 100, 10, 20, 500, 's', NOW(), 3"),
     rule("0, 100, 10, 20, 500, 's', NOW(), NULL"),
     /dose_rules_approval/,
+  ],
+  [
+    'each side of a pair is one ingredient or one family',
+    pair('1, NULL, NULL, 1, 0, NULL, NULL'),
+    pair('1, 1, NULL, 1, 0, NULL, NULL'),
+    /medicine_pairs_sides/,
+  ],
+  [
+    'an approved pair names its doctor',
+    pair('1, NULL, NULL, 1, 0, NOW(), 3'),
+    pair('1, NULL, NULL, 1, 0, NOW(), NULL'),
+    /medicine_pairs_approval/,
+  ],
+  [
+    'a pair reaches 90 days at most',
+    pair('1, NULL, NULL, 1, 90, NULL, NULL'),
+    pair('1, NULL, NULL, 1, 91, NULL, NULL'),
+    /medicine_pairs_days/,
   ],
   [
     'a cancelled prescription needs a reason',

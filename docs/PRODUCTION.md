@@ -18,7 +18,7 @@ You need a server with Docker, 2 GB of memory, and a domain that points to it.
    ```
 
 4. Sign in and choose your own password. Open **Set up**, pick the kind of place, and it switches the right parts on and adds a first set of departments, services and positions. Then add staff, doctor hours and settings.
-5. Enter the clinic's medicines, dose rules and vaccines. A doctor must approve the rules and the schedule before they are used.
+5. Enter the clinic's medicines, dose rules, the pairs that do not go together, and vaccines. A doctor must approve the rules and the schedule before they are used.
 
 The clinic starts empty. To look around first, set `DUMMY_PASSWORD` in `.env` and load the dummy data with the command in the [README](../README.md#start-it). It refuses a clinic that holds data, and `--hospital` refuses one that holds anything but invented data.
 

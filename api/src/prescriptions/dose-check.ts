@@ -51,8 +51,16 @@ export interface Finding {
     | 'no_weight'
     | 'no_rule'
     | 'not_in_list'
-    | 'no_amount';
+    | 'no_amount'
+    | 'together'
+    | 'never_together'
+    | 'already_taking';
   ingredient?: string;
+  /** The medicine it does not go with, or that already holds the same ingredient. */
+  other?: string;
+  /** The last day of a medicine the patient already has. */
+  until?: string;
+  risk?: { ar: string; en: string };
   /** What was asked and what is allowed, in mg/kg/day or mg/day. */
   value?: number;
   limit?: number;

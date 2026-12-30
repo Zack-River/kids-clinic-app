@@ -80,8 +80,8 @@ const addFiles: Before = async (page, as) => {
 };
 const addTemplate: Before = async (_page, as) => {
   const medicines = await reader(await as('DOCTOR'))('/medicines');
-  const [antibiotic, syrup] = medicines.toSorted((one: { name: string }, two: { name: string }) =>
-    one.name.localeCompare(two.name),
+  const [antibiotic, syrup] = ['amoxicillin', 'paracetamol'].map((name) =>
+    medicines.find((one: { name: string }) => one.name === `Sample ${name}`),
   );
   const times = { timesPerDay: 3, durationDays: 5 };
   const doctor = await as('DOCTOR');
@@ -115,6 +115,28 @@ const askWhatItIs = async (page: Page) => {
   const answer = page.getByRole('group', { name: 'What it may be' });
   await answer.getByRole('button', { name: 'What could it be?' }).click();
   await answer.getByRole('listitem').first().waitFor();
+};
+/** The patient inside has a note, so a prescription can be written. */
+const startNote: Before = async (_page, as) => {
+  const doctor = await as('DOCTOR');
+  const visits: { id: number; status: string }[] = await reader(doctor)('/visits');
+  const { id } = visits.find(({ status }) => status === 'WITH_DOCTOR')!;
+  await send(doctor, 'put', `/visits/${id}/consultation`, { symptoms: 'ألم في الحلق' });
+};
+const writeTwoThatHarm = async (page: Page) => {
+  await page.getByRole('row').filter({ hasText: 'With the doctor' }).getByRole('link').first().click();
+  await page.getByRole('button', { name: 'New prescription' }).click();
+  await page.getByRole('button', { name: 'Add a medicine' }).click();
+  for (const [index, label] of ['Sample simvastatin 20 mg', 'Sample clarithromycin 125 mg / 5 ml'].entries()) {
+    const line = page.getByRole('group', { name: `Medicine ${index + 1}` });
+    await line.getByLabel('Medicine', { exact: true }).selectOption({ label });
+    await line.getByLabel('Amount each time').fill('1');
+    await line.getByLabel('Times a day').fill('1');
+    await line.getByLabel('Days').fill('5');
+  }
+  const warning = page.getByText('Never together:');
+  await warning.waitFor();
+  await warning.evaluate((element) => element.scrollIntoView({ block: 'center' }));
 };
 
 export const clinic: Section[] = [
@@ -182,6 +204,15 @@ export const clinic: Section[] = [
       { file: 'vaccines-schedule', who: 'OWNER', path: '/vaccines/schedule', text: 'The schedule' },
       { file: 'medicines', who: 'OWNER', path: '/medicines', text: 'Medicines' },
       { file: 'medicines-rules', who: 'OWNER', path: '/medicines/rules', text: 'Dose rules, approved by a doctor' },
+      { file: 'medicines-pairs', who: 'OWNER', path: '/medicines/pairs', text: 'Medicines that harm together' },
+      {
+        file: 'medicines-warning',
+        who: 'DOCTOR',
+        path: '/today',
+        before: startNote,
+        then: writeTwoThatHarm,
+        text: 'Two medicines that never go together, refused while they are written',
+      },
       {
         file: 'medicines-mine',
         who: 'DOCTOR',

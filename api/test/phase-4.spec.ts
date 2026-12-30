@@ -297,4 +297,94 @@ describe('phase 4: medical notes and prescribing', () => {
     await manager.patch(`/medicines/${medicine.body.id}`, { isActive: false });
     expect((await prescribe(noteId, items)).body.fields).toEqual({ 'items.0.medicineId': 'not_available' });
   });
+
+  /** A tablet of one new ingredient, and one line of it. */
+  async function tablet(name: string, family?: string, over: object = {}) {
+    const ingredient = (await doctor.post('/ingredients', { name, family })).body.id as number;
+    const medicine = await doctor.post('/medicines', {
+      name,
+      form: 'TABLET',
+      route: 'ORAL',
+      strengthLabel: '10 mg',
+      perAmount: 1,
+      ingredients: [{ ingredientId: ingredient, strengthMg: 10 }],
+    });
+    const line = { medicineId: medicine.body.id as number, amountPerDose: 1, timesPerDay: 1, durationDays: 5, ...over };
+    return { ingredient, line };
+  }
+  const risk = { riskAr: 'خطر', riskEn: 'A risk', source: 'Test' };
+  const found = async (noteId: number, items: object[]) =>
+    (await doctor.post(`/consultations/${noteId}/prescriptions/check`, { items })).body.findings
+      .filter(({ code }: { code: string }) => !code.startsWith('no_'))
+      .map(({ item, level, code, other }: Record<string, unknown>) => [item, level, code, other]);
+
+  it('P4-15 P4-16 two medicines that harm together are found once a doctor approves the pair', async () => {
+    const { noteId } = await seen();
+    const [thinner, painkiller] = [await tablet('Thinnol'), await tablet('Painol', 'Test painkillers')];
+    const items = [thinner.line, painkiller.line];
+    const list = (await doctor.get('/ingredients')).body as { id: number; family: { id: number } | null }[];
+    const familyId = list.find(({ id }) => id === painkiller.ingredient)!.family!.id;
+    const pair = { one: { familyId }, two: { ingredientId: thinner.ingredient }, ...risk };
+    const { id } = (await doctor.post('/medicine-pairs', pair)).body;
+    expect(await found(noteId, items)).toEqual([]);
+    const manager = await clinic.as('MANAGER');
+    expect((await manager.post(`/medicine-pairs/${id}/approve`)).status).toBe(403);
+    expect((await nurse.get('/medicine-pairs')).status).toBe(403);
+    expect((await doctor.post(`/medicine-pairs/${id}/approve`)).status).toBe(204);
+    expect(await found(noteId, items)).toEqual([[1, 'warn', 'together', 'thinnol']]);
+    expect((await prescribe(noteId, items)).body.fields).toEqual({ 'items.1.overrideReason': 'needed' });
+
+    const turned = { ...pair, one: pair.two, two: pair.one };
+    expect((await doctor.post('/medicine-pairs', turned)).body.fields).toEqual({ two: 'repeated' });
+    expect((await doctor.post('/medicine-pairs', { ...pair, one: pair.two })).body.fields).toEqual({ two: 'repeated' });
+    expect((await doctor.post('/medicine-pairs', { ...pair, one: {} })).body.fields).toEqual({ one: 'choose_one' });
+
+    expect((await doctor.put(`/medicine-pairs/${id}`, { ...pair, isForbidden: true })).status).toBe(204);
+    expect(await found(noteId, items)).toEqual([]);
+    await doctor.post(`/medicine-pairs/${id}/approve`);
+    const forced = [thinner.line, { ...painkiller.line, overrideReason: 'please' }];
+    expect((await prescribe(noteId, forced)).body.code).toBe('together_stop');
+  });
+
+  it('P4-17 what another doctor gave counts, until it is cancelled or long over', async () => {
+    const { noteId, patientId } = await seen();
+    const [first, second] = [await tablet('Lastol', undefined, { durationDays: 2 }), await tablet('Nextol')];
+    const sides = { one: { ingredientId: first.ingredient }, two: { ingredientId: second.ingredient } };
+    const { id } = (await doctor.post('/medicine-pairs', { ...sides, ...risk, isForbidden: true, daysAfter: 14 })).body;
+    await doctor.post(`/medicine-pairs/${id}/approve`);
+    const earlier = (await prescribe(noteId, [first.line])).body.id as number;
+
+    await make.emptyRoom();
+    const visit = await clinic.database.visit.findFirstOrThrow({ where: { patientId } });
+    await make.step(doctor, visit.id, 'COMPLETED');
+    const again = (await desk.post('/visits/walk-in', { patientId, doctorId: make.doctorId })).body.id;
+    await make.step(doctor, again, 'WITH_DOCTOR');
+    const note = (await doctor.put(`/visits/${again}/consultation`, { symptoms: 'x' })).body.id as number;
+    const warned = [[0, 'warn', 'never_together', 'Lastol 10 mg']];
+    expect(await found(note, [second.line])).toEqual(warned);
+
+    const written = (daysAgo: number) =>
+      clinic.database.prescription.update({
+        where: { id: earlier },
+        data: { createdAt: new Date(Date.now() - daysAgo * 86_400_000) },
+      });
+    await written(15);
+    expect(await found(note, [second.line])).toEqual(warned);
+    await written(17);
+    expect(await found(note, [second.line])).toEqual([]);
+    await written(0);
+    expect((await prescribe(note, [{ ...second.line, overrideReason: 'They stopped it' }])).status).toBe(201);
+    await doctor.post(`/prescriptions/${earlier}/cancel`, { reason: 'x', version: 0 });
+    expect(await found(note, [second.line])).toEqual([[0, 'note', 'already_taking', 'Nextol 10 mg']]);
+  });
+
+  it('P4-18 one ingredient from two prescriptions is one daily dose', async () => {
+    const { noteId } = await seen();
+    expect((await prescribe(noteId, [usual()])).status).toBe(201);
+    const { findings } = (await doctor.post(`/consultations/${noteId}/prescriptions/check`, { items: [usual()] })).body;
+    expect(findings).toMatchObject([
+      { item: 0, level: 'warn', code: 'over_dose', value: 120, limit: 75 },
+      { item: 0, level: 'note', code: 'already_taking', other: 'Sample paracetamol 120 mg / 5 ml' },
+    ]);
+  });
 });

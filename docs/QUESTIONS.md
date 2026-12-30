@@ -23,6 +23,7 @@ Collected while building. Nothing here stopped the work: each line says what was
 - **Vaccine schedule.** The dummy schedule comes from a published paper, and must be confirmed by a doctor against the current Ministry of Health one. It has no upper age, so the late list leaves out children over six unless asked.
 - **Live vaccines.** The planner keeps two live vaccines on one day or 28 days apart, and the dummy data marks BCG and MMR as live. A doctor must confirm the rule and the list, and whether oral polio counts.
 - **Early warnings.** Is a change of one growth curve within 400 days the right moment to ask a doctor to look?
+- **Medicines that do not go together.** The dummy pairs only show how it works. Which reference will the clinic's doctor use for the real list?
 - **Dose rules.** The dummy limits are round numbers, not medical advice. Which reference will the clinic's doctor use to enter and approve the real ones?
 - **A voided vaccine dose goes back to stock.** If the vial was opened, the nurse records it as wasted. Is that the clinic's habit too?
 - **Consent wording.** A lawyer should read it before real families sign.

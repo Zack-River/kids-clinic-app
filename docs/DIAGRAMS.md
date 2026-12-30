@@ -111,7 +111,7 @@ flowchart TB
   doctor([Doctor]) -->|note, diagnosis| p3
   p3 --> d3[(Medical notes<br/>measurements, consultations, diagnoses)]
   d3 --> p4((Check and<br/>prescribe))
-  d4[(Medicines<br/>dose rules, ingredients)] --> p4
+  d4[(Medicines<br/>dose rules, pairs, ingredients)] --> p4
   d1 -->|allergies| p4
   p4 --> d5[(Prescriptions)]
   p3 --> p5((Look after<br/>in a bed))

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { searchable } from '../common/arabic.js';
 import { localDay } from '../common/clock.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
+import { fillPairs } from './medicines.js';
 
 const day = 86_400_000;
 
@@ -115,6 +116,8 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!', timezone 
           },
         ],
       });
+
+      await fillPairs(tx);
 
       // As described in PMC12831249. Approved here only so the app can show due dates.
       const source =
@@ -286,6 +289,7 @@ export async function fillClinic(db: PrismaClient, passwordHash = '!', timezone 
           prescriptions: {
             create: {
               doctorId: doctor.id,
+              createdAt: daysFromNow(-20, 9, 20),
               weightKg: 22.4,
               verifyCode: randomUUID(),
               allergiesCheckedAt: daysFromNow(-20, 9, 20),

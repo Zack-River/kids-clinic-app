@@ -35,6 +35,7 @@ export const pages: Record<Who, string[]> = {
     '/warnings',
     '/medicines',
     '/medicines/rules',
+    '/medicines/pairs',
     '/medicines/mine',
     '/money',
     '/money/report',

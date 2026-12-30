@@ -63,6 +63,10 @@ for (const role of ['OWNER', 'RECEPTION', 'NURSE', 'DOCTOR'] as const) {
     const page = await open(browser, role, 'ar');
     const faults: string[] = [];
     page.on('pageerror', (error) => faults.push(`${page.url()}: ${error.message}`));
+    page.on('response', (answer) => {
+      if ([404, 405].includes(answer.status()) && answer.url().includes('/api/') && !answer.url().includes('/verify/'))
+        faults.push(`${page.url()}: ${answer.url()} is missing`);
+    });
     for (const path of await pagesOf(role, page.request)) await looksRight(page, path);
     expect(faults).toEqual([]);
   });

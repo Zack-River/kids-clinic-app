@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-570 tests, 0 failed. Checked up to phase 16.
+584 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -10,7 +10,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | --- | --- | --- | --- |
 | P0-01 | The API runs on Fastify | 1 | Passed |
 | P0-02 | The health page reports the database and Redis, and fails when one is away | 2 | Passed |
-| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 91 | Passed |
+| P0-03 | Every rule in the database accepts a good row and refuses a bad one | 94 | Passed |
 | P0-04 | Wrong input is answered with the name of each wrong field | 2 | Passed |
 | P0-05 | An unknown address gets the same error shape as every other error | 1 | Passed |
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
@@ -96,6 +96,10 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P4-12 | A prescription is given out or cancelled, and kept | 1 | Passed |
 | P4-13 | An antibiotic needs a reason, and each doctor sees only their own rate | 1 | Passed |
 | P4-14 | A dose rule counts only after a doctor approves it | 1 | Passed |
+| P4-15 | Two medicines that harm together are found, by ingredient and by family, and nothing is missed | 4 | Passed |
+| P4-16 | A pair counts only after a doctor approves it, and the closest rule wins | 2 | Passed |
+| P4-17 | What the patient already takes counts, from any doctor, also for days after it ends | 3 | Passed |
+| P4-18 | The same ingredient from two prescriptions is one daily dose | 1 | Passed |
 
 ## Phase 5
 
@@ -262,6 +266,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P13-17 | A room with more cases than chance explains is named, and chance alone names almost none | 3 | Passed |
 | P13-18 | Only a doctor records or takes back a major disease, and reception never sees one | 1 | Passed |
 | P13-19 | A bed that may still carry a disease is refused without a clear yes, and the yes is in the change log | 1 | Passed |
+| P13-21 | A forbidden pair stops an order on the ward until the other medicine is stopped | 1 | Passed |
 | P13-20 | The best beds avoid that risk, full disinfection ends it, and reception does not learn which disease it is | 1 | Passed |
 
 ## Phase 14
@@ -317,3 +322,5 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P16-20 | A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected | 1 | Passed |
 | P16-21 | The doctor asks what the symptoms may be and takes one answer, and nothing is written before that | 1 | Passed |
 | P16-22 | The same information stands at the same height on every bed of a line, on each screen size and in both languages | 1 | Passed |
+| P16-23 | A doctor sees which medicines harm together while writing, and may add a pair | 1 | Passed |
+| P16-24 | No page asks the server for something it does not have | 16 | Passed |

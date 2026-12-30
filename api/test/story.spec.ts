@@ -42,7 +42,10 @@ describe('the whole story', () => {
     }
     nurse = await clinic.as('NURSE');
     const { families } = (await nurse.get('/allergy-choices')).body;
-    await nurse.post(`/patients/${patientId}/allergies`, { substance: 'Penicillin', familyId: families[0].id });
+    await nurse.post(`/patients/${patientId}/allergies`, {
+      substance: 'Penicillin',
+      familyId: families.find(({ name }: { name: string }) => name === 'penicillins').id,
+    });
     expect((await owner.get(`/audit?type=Patient&id=${patientId}`)).body.length).toBeGreaterThan(4);
   });
 
