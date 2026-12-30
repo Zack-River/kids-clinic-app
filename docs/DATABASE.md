@@ -102,7 +102,7 @@ Each index serves a query that runs often. The full list is in [TABLES.md](TABLE
 
 Measured times with 120,000 patients and 1,000 beds are in [SPEED.md](SPEED.md). The first measurement found one slow search:
 a phone number read every family, because one condition covered two tables. It now asks each index on its own,
-and 95% of searches went from 1430 ms to under 100 ms.
+and 95% of searches went from 1430 ms to under 100 ms in the next measurement. Later runs were slower, up to 243 ms: SPEED.md has the last one.
 
 ## The view `bed_risks`
 
