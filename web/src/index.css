@@ -1907,6 +1907,34 @@ button.bed {
   gap: 0.3rem 1.25rem;
   margin-top: 1rem;
 }
+/*
+ * All beds of a line share their rows: drawing, number, state, patient, from, until, button, history.
+ * So a long name or a missing date never moves what stands under it.
+ */
+.beds {
+  row-gap: 0.15rem;
+}
+.beds li {
+  grid-row: span 8;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  padding-block-end: 1.5rem;
+}
+.beds .bed {
+  grid-row: 1 / 7;
+  grid-template-rows: subgrid;
+  align-items: start;
+  justify-self: stretch;
+}
+.beds .button {
+  grid-row: 7;
+}
+.beds .bed-past {
+  grid-row: 8;
+}
+.bed small {
+  white-space: nowrap;
+}
 /* Red is taken or reserved, green is free, yellow waits, and grey is broken or gone. */
 .bed,
 .dots i {

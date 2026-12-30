@@ -331,7 +331,7 @@ export const hospital = {
   'bed.other-kind': ['نوع آخر', 'Another kind of room'],
   'bed.since': ['منذ {day}', 'Since {day}'],
   'bed.until': ['حتى {day}', 'Until {day}'],
-  'bed.next': ['محجوز من {day}', 'Reserved from {day}'],
+  'bed.from': ['من {day}', 'From {day}'],
   'bed.ready': ['السرير جاهز', 'Bed is ready'],
   'bed.change': ['تغيير الحالة', 'Change the state'],
   'bed.state': ['حالة السرير', 'State of the bed'],

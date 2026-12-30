@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-569 tests, 0 failed. Checked up to phase 16.
+570 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -316,3 +316,4 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P16-19 | The thermometer counts before the words, and a sign of danger or a hot young baby stops the list | 1 | Passed |
 | P16-20 | A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected | 1 | Passed |
 | P16-21 | The doctor asks what the symptoms may be and takes one answer, and nothing is written before that | 1 | Passed |
+| P16-22 | The same information stands at the same height on every bed of a line, on each screen size and in both languages | 1 | Passed |

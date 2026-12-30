@@ -380,6 +380,46 @@ test.describe('a patient through the hospital', () => {
     await expect(doctor.getByText('No major disease recorded')).toBeVisible();
   });
 
+  test('P16-22 the same information stands at the same height on every bed of a line', async () => {
+    const wards: { rooms: { id: number; beds: { now: object | null }[] }[] }[] = await (
+      await nurse.request.get('/api/beds')
+    ).json();
+    const mixed = wards
+      .flatMap(({ rooms }) => rooms)
+      .find(({ beds }) => beds.length > 2 && beds.some(({ now }) => now) && beds.some(({ now }) => !now))!;
+    const wide = nurse.viewportSize()!;
+    for (const language of ['English', 'العربية']) {
+      for (const width of [360, 768, 1280]) {
+        await nurse.setViewportSize({ width, height: 900 });
+        await ready(nurse, `/beds/room/${mixed.id}`);
+        await expect(nurse.locator('.beds li').first()).toBeVisible();
+        const uneven = await nurse.locator('.beds li').evaluateAll((beds) => {
+          const parts = [
+            '.drawn',
+            'strong',
+            '.bed-state',
+            '.bed-patient',
+            'small',
+            'small + small',
+            '.button',
+            '.bed-past',
+          ];
+          const top = (bed: Element, part: string) => bed.querySelector(part)?.getBoundingClientRect().top;
+          return parts.filter((part) => {
+            const lines = Map.groupBy(beds, (bed) => Math.round(bed.getBoundingClientRect().top));
+            return [...lines.values()].some((line) => {
+              const tops = line.map((bed) => top(bed, part)).filter((one) => one !== undefined);
+              return Math.max(...tops) - Math.min(...tops) > 1;
+            });
+          });
+        });
+        expect(uneven, `${language} at ${width}`).toEqual([]);
+      }
+      await nurse.getByRole('button', { name: language === 'English' ? 'العربية' : 'English' }).click();
+    }
+    await nurse.setViewportSize(wide);
+  });
+
   test('P16-20 a bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected', async () => {
     type Bed = {
       id: number;

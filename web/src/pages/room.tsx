@@ -248,20 +248,27 @@ function OneBed({
         </span>
       </span>
       <strong>{t('bed.number', { label })}</strong>
-      <span className="bed-state">{code('bed', look)}</span>
+      <span className="bed-state">
+        {code('bed', look)}
+        {!now && stay && look !== 'RESERVED' && ` · ${code('bed', 'RESERVED')}`}
+      </span>
       {marks.length > 0 && (
         <span className="unseen">
           {marks.map((one) => (one === 'danger' ? code('danger', alert!.danger!) : t(`alarm.${one}`))).join('. ')}
         </span>
       )}
-      {stay && <span className="bed-patient">{stay.admission.patient.fullName}</span>}
-      {now && <small>{t('bed.since', { day: day(now.startsAt) })}</small>}
-      {stay && (
-        <small>{now ? t('bed.until', { day: day(now.endsAt) }) : t('bed.next', { day: day(stay.startsAt) })}</small>
-      )}
+      {/* Always there, also when empty, so the same thing stands at the same height on every bed. */}
+      <span className="bed-patient">{stay?.admission.patient.fullName}</span>
+      <small>{stay && t(now ? 'bed.since' : 'bed.from', { day: day(stay.startsAt) })}</small>
+      <small>{stay && t('bed.until', { day: day(stay.endsAt) })}</small>
     </>
   );
   const className = `bed ${look.toLowerCase()}`;
+  const change = (
+    <Button look="quiet" onClick={() => setOpen(true)}>
+      {t('bed.change')}
+    </Button>
+  );
   const stateWindow = open && (
     <ChangeState
       bed={bed}
@@ -281,11 +288,7 @@ function OneBed({
           {face}
         </Link>
         {/* The bed is kept for someone, and still has to be cleaned before they come. */}
-        {!now && can('admit') && (
-          <Button look="quiet" onClick={() => setOpen(true)}>
-            {t('bed.change')}
-          </Button>
-        )}
+        {!now && can('admit') && change}
         {stateWindow}
       </>
     );
@@ -295,6 +298,7 @@ function OneBed({
       <button type="button" className={className} title={t('bed.change')} onClick={() => setOpen(true)}>
         {face}
       </button>
+      {change}
       {stateWindow}
     </>
   );

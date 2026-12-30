@@ -314,3 +314,4 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-19 The thermometer counts before the words, and a sign of danger or a hot young baby stops the list
 - P16-20 A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected
 - P16-21 The doctor asks what the symptoms may be and takes one answer, and nothing is written before that
+- P16-22 The same information stands at the same height on every bed of a line, on each screen size and in both languages
