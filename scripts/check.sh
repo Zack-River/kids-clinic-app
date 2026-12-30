@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.."
 run="docker compose run --rm --no-deps -T"
 out=$(mktemp -d)
+chmod 777 "$out" # The containers write here as user 1000, who may be someone else on this machine
 $run api sh -c 'npx tsc --noEmit -p tsconfig.json && npx oxlint --type-aware src test prisma && npx prettier --check src test "prisma/*.ts" "!src/generated/**"' </dev/null >"$out/static" 2>&1 & static=$!
 $run -v "$out:/out" -e NO_COLOR=1 api npx vitest run --reporter=default --reporter=json --outputFile.json=/out/api.json </dev/null >"$out/tests" 2>&1 & tests=$!
 failed=0
