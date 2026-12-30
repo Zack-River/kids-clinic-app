@@ -21,6 +21,8 @@ export interface FreeBed {
   guests: RoomGuests;
   /** Who already lies in the same room. */
   present: Sex[];
+  /** It may still carry a disease. */
+  isRisky?: boolean;
 }
 export interface Placement {
   needId: number;
@@ -41,6 +43,8 @@ const standIn: Record<RoomKind, Partial<Record<RoomKind, number>>> = {
 };
 const otherWardCost = 12;
 const splitsRoom = 0.5;
+/** Another ward or a better room is preferred to a bed that may carry a disease, but not to no bed. */
+const riskCost = 40;
 
 /** Why a patient may not lie in this room, if so. */
 export function whyNot(
@@ -123,7 +127,7 @@ export function assignBeds(needs: Need[], beds: FreeBed[], tries = 64): { placed
         const other = need.departmentId === bed.departmentId ? 0 : otherWardCost;
         // An empty shared room is worth keeping whole.
         const opens = bed.kind === 'WARD' && !bed.present.length ? splitsRoom : 0;
-        return standIn[need.roomKind][bed.kind]! + other + opens;
+        return standIn[need.roomKind][bed.kind]! + other + opens + (bed.isRisky ? riskCost : 0);
       }),
       ...needs.map(() => waitingCost(need)),
     ]);

@@ -96,11 +96,18 @@ Each index serves a query that runs often. The full list is in [TABLES.md](TABLE
 - **Names** use a full-text index over the cleaned name, so any word may be typed first.
 - **Phones** are stored in one international form, so the beginning of a number can use a normal index.
 - **`(batch_id, change_by)`** holds everything the stock sum needs, so the table itself is not read.
+- **Reports read only the index.** `visits(starts_at, status, checked_in_at, called_at)` and `payments(paid_at, amount)` hold all that a month's figures need. With 330,000 visits, the busy hours went from 49 to 25 ms and the income from 21 to 6 ms. Each replaced a shorter index, so writing costs little more.
+- **Who is in bed now** has `(status, starts_at)`. It reads the 564 open stays, not all 13,576.
 - **Lists turn pages by the last id seen**, so page 500 costs the same as page 1.
 
 Measured times with 120,000 patients and 1,000 beds are in [SPEED.md](SPEED.md). The first measurement found one slow search:
 a phone number read every family, because one condition covered two tables. It now asks each index on its own,
 and 95% of searches went from 1430 ms to under 100 ms.
+
+## The view `bed_risks`
+
+Four parts of the app ask the same question: may this bed still carry a disease? The view answers it once, from the stays, the cases
+and the days each disease survives. It stores nothing. [How it is used](ENGINE.md#a-warning-before-someone-is-placed).
 
 ## Changing it
 

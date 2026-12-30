@@ -103,12 +103,13 @@ async function test(name, work) {
 const owner = new Browser();
 const speeds = [];
 /** Runs many requests, a few at a time, and keeps the time each one took. */
-async function measure(name, limit, atOnce, requests) {
+async function measure(name, limit, atOnce, requests, before = () => {}) {
   const times = [];
   const line = requests.entries();
   await Promise.all(
     Array.from({ length: atOnce }, async () => {
       for (const [, request] of line) {
+        before();
         const start = performance.now();
         await request();
         times.push(performance.now() - start);
@@ -119,6 +120,14 @@ async function measure(name, limit, atOnce, requests) {
   const at = (share) => Math.round(times[Math.min(times.length - 1, Math.floor(times.length * share))]);
   speeds.push({ name, count: times.length, atOnce, middle: at(0.5), slow: at(0.95), limit });
   must(at(0.95) <= limit, `${name}: 95% within ${at(0.95)} ms, more than ${limit}`);
+}
+
+/** Once worked out from the database, with every kept answer ended first, and once as most people get it. */
+async function measureKept(name, limit, path, count) {
+  const forget = () => compose('exec', '-T', 'redis', 'redis-cli', 'hincrby', 'table-versions', '*', '1');
+  const ask = Array.from({ length: count }, () => () => owner.ok('GET', path));
+  await measure(name, limit, 1, ask, forget);
+  await measure(`${name}, kept`, 150, 3, ask.concat(ask, ask));
 }
 
 try {
@@ -206,31 +215,32 @@ try {
     const repeat = (path, count = 30) => Array.from({ length: count }, (_, index) => () => owner.ok('GET', path.replace('#', String(1000 + index))));
     await measure('Open a patient’s file', 300, 5, repeat('/patients/#', 100));
     await measure('A day of 600 visits', 700, 3, repeat('/visits?day=2026-03-02'));
-    await measure('The owner’s dashboard', 1500, 2, repeat('/reports/dashboard?from=2026-03-01&to=2026-03-31', 20));
-    await measure('Late vaccines', 3000, 1, repeat('/vaccines/late', 5));
+    await measureKept('The owner’s dashboard', 1500, '/reports/dashboard?from=2026-03-01&to=2026-03-31', 5);
+    await measureKept('Late vaccines', 3000, '/vaccines/late', 5);
     await measure('The turns of today', 700, 2, repeat('/day', 20));
     await measure('The best times for one more patient', 1500, 1, repeat(`/day/fits?doctorId=3&day=${day(4)}`, 5));
     await measure('A better plan for the day', 1500, 1, repeat('/day/plans', 5));
     await measure('A catch-up plan', 500, 2, repeat('/patients/#/vaccines/plan'));
     await measure('How good the predictions were', 5000, 1, repeat('/day/quality', 3));
-    await measure('Warnings about growth', 3000, 1, repeat('/warnings/growth', 5));
-    await measure('Warnings about illness', 1000, 1, repeat('/warnings/illness', 5));
-    await measure('The coming need for vaccines', 5000, 1, repeat('/warnings/vaccines', 5));
+    await measureKept('Warnings about growth', 3000, '/warnings/growth', 5);
+    await measureKept('Warnings about illness', 1000, '/warnings/illness', 5);
+    await measureKept('The coming need for vaccines', 5000, '/warnings/vaccines', 5);
   });
 
   await test('P16-09 a hospital of a thousand beds stays quick', async () => {
     const repeat = (path, count) => Array.from({ length: count }, () => () => owner.ok('GET', path));
     const [waiting] = await owner.ok('GET', '/admissions?status=WAITING');
     const [bill] = await owner.ok('GET', '/bills?status=ISSUED');
-    await measure('The map of 1,000 beds', 1000, 3, repeat('/beds', 30));
-    await measure('The marks on 1,000 beds', 1500, 3, repeat('/ward/alerts', 15));
+    await measureKept('The map of 1,000 beds', 1000, '/beds', 5);
+    await measureKept('The marks on 1,000 beds', 1500, '/ward/alerts', 5);
     await measure('Everyone who waits for a bed', 700, 3, repeat('/admissions?status=WAITING', 30));
     await measure('The best beds for all who wait', 5000, 1, repeat('/beds/suggestions', 5));
-    await measure('How full each ward will be', 3000, 1, repeat('/beds/outlook', 5));
+    await measureKept('Major diseases of the last months', 1000, '/ward/diseases', 5);
+    await measureKept('How full each ward will be', 3000, '/beds/outlook', 5);
     await measure('One stay', 300, 5, repeat(`/admissions/${waiting.id}`, 50));
     await measure('A day in 50 theatres', 700, 3, repeat(`/surgeries?day=${new Date().toISOString().slice(0, 10)}`, 30));
     await measure('A plan for all surgeries that wait', 10000, 1, repeat('/surgeries/plan?days=5', 3));
-    await measure('How the theatres were used', 2000, 1, repeat(`/surgeries/use?from=2026-01-01&to=${new Date().toISOString().slice(0, 10)}`, 5));
+    await measureKept('How the theatres were used', 2000, `/surgeries/use?from=2026-01-01&to=${new Date().toISOString().slice(0, 10)}`, 5);
     await measure('The emergency board', 700, 3, repeat('/emergency', 30));
     await measure('The work of the laboratory', 700, 3, repeat('/tests?kind=LAB', 30));
     await measure('One bill', 300, 5, repeat(`/bills/${bill.id}`, 50));

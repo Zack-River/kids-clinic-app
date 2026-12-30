@@ -155,6 +155,34 @@ full disinfection ends them early.
 
 Code: [`outbreak.ts`](../api/src/ward/outbreak.ts), [`disease.service.ts`](../api/src/ward/disease.service.ts).
 
+### A warning before someone is placed
+
+A bed carries a warning for two reasons: an earlier patient had a major disease that may still be on it, or someone in
+another bed of the room has one now. The first ends by itself after the days that the disease survives, or when a nurse
+records full disinfection. Ordinary cleaning does not end it.
+
+- The database view `bed_risks` answers this in one place, for the map, the choice of a bed, the plan and the history.
+- Placing someone there needs a clear yes, and the change log keeps who said it and for which disease.
+- The plan for all who wait counts such a bed as a cost of 40, so it is used only when nothing better is free. "Keep all" never takes one.
+- Reception reads that the bed needs special cleaning, not which disease it was.
+
+Code: [`risk.ts`](../api/src/ward/risk.ts).
+
+## What the symptoms may be
+
+**Question.** Which common, minor illness fits what the doctor wrote? It answers only when asked, and writes nothing by itself.
+
+1. **Symptoms are read from the note,** in Arabic, Egyptian and English, and "no fever" counts against a fever. A measured temperature counts before the words. It knows 39 symptoms and 21 minor illnesses with their ICD-10 codes.
+2. **Danger comes first.** With one of 9 signs of danger, or a fever in a baby of a few months, no minor illness is offered at all. The signs follow the [NHS page on seriously ill children](https://www.nhs.uk/conditions/baby/health/is-your-baby-or-toddler-seriously-ill).
+3. **The place's own signed notes teach it** (naive Bayes). The starting list counts as 12 notes for each illness, so real notes soon weigh more. A note loses half its weight in 90 days, which follows the seasons. An illness outside the list joins after 8 notes.
+4. **"Something else" is always one of the answers,** so an unclear note gives low chances or none.
+
+Before it shows how good it is, it hides the newest notes from itself and tries to name them. On invented patients the right illness came
+first in 80% and among the first three in 92%, against 8% for always naming the most usual one. Invented patients follow the list closely, so real
+notes will do worse, and the page shows the result on the place's own notes. The starting chances are our choice, not published rates.
+
+Code: [`api/src/illness`](../api/src/illness).
+
 ## The plan of the theatres
 
 **Question.** Which surgery goes where and when, so that the fewest wait past their day?
@@ -186,6 +214,8 @@ Code: `rank` in [`emergency.service.ts`](../api/src/emergency/emergency.service.
 - **One plan looks at 80 patients who wait for a bed, or 200 surgeries, at once,** the most urgent first. The rest come in the next plan.
 - **A room that is a little worse is not named.** The list of rooms needs several cases before it speaks. It says where to look, not why.
 - **Exposure is only what beds can show.** Staff, corridors, visitors and shared equipment are not followed.
+- **The symptoms are read by words.** An unusual spelling or a long sentence can be missed, so the page lists what it understood. It treats symptoms as independent, which they are not.
+- **A bed warning is only as good as the records.** A disease that nobody recorded gives no warning.
 - **The surgery planner knows only what is entered.** It cannot see a missing instrument or a patient who has eaten. A person confirms every plan.
 - **A new clinic has no past,** so for the first weeks it mostly uses the booked lengths.
 - Illnesses are matched by their ICD code, or else by the written name. Without a code, two names for one illness count apart.

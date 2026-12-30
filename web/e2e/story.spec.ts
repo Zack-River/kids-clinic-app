@@ -60,6 +60,26 @@ test.describe('the story of a visit', () => {
     await expect(wall.locator('.now b')).toHaveText(turn);
   });
 
+  test('P16-21 the doctor asks what the symptoms may be, takes one answer, and a sign of danger stops the list', async () => {
+    await ready(doctor, visit);
+    const symptoms = doctor.getByLabel('Symptoms');
+    const answer = doctor.getByRole('group', { name: 'What it may be' });
+    await symptoms.fill('إسهال وترجيع ومغص، لا يوجد سخونية');
+    await answer.getByRole('button', { name: 'What could it be?' }).click();
+    await expect(answer.getByText(/^Symptoms understood: .*Not present: Fever/)).toBeVisible();
+    await expect(answer.getByText(/Only a suggestion, the doctor decides/)).toBeVisible();
+    await expect(answer.getByRole('listitem').first()).toContainText('%');
+    // Nothing is written until the doctor chooses.
+    await expect(doctor.getByLabel('Main diagnosis')).toHaveValue('');
+    await answer.getByRole('button', { name: /^Use / }).first().click();
+    await expect(doctor.getByLabel('Main diagnosis')).toHaveValue('Stomach bug');
+
+    await symptoms.fill('سخونية مع تشنجات');
+    await answer.getByRole('button', { name: 'What could it be?' }).click();
+    await expect(answer.getByText(/A sign of danger, see the patient at once/)).toBeVisible();
+    await expect(answer.getByRole('listitem')).toHaveCount(0);
+  });
+
   test('P8-03 the nurse measures and the doctor writes the note', async () => {
     await ready(nurse, visit);
     await nurse.getByLabel('Weight (kg)').fill('22');

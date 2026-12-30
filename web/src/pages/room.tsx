@@ -7,7 +7,8 @@ import { useCan } from '../lib/session.tsx';
 import { Button, Card, Failure, Loaded, Notice, Page } from '../ui/basics.tsx';
 import { alarms, BedDrawing, HomeDrawing, Mark } from '../ui/bed.tsx';
 import { useCarry } from '../ui/carry.ts';
-import { Dialog, Form, Pick, useOptions } from '../ui/form.tsx';
+import { Check, Dialog, Form, Pick, useOptions } from '../ui/form.tsx';
+import { BedPicker, type BedRisk, useRisks } from './bed-risk.tsx';
 import {
   alarmsOf,
   type Alert,
@@ -62,16 +63,23 @@ export function RoomPage() {
   );
 }
 
+/** Marks a home in the tray, where the number is a room and not a bed. */
+const home = 'room-';
+
 /** The beds of a room. A patient is moved by dragging their bed, or with the button under it. */
 function Beds({ roomId, beds }: { roomId: number; beds: Bed[] }) {
   const { t } = useText();
   const can = useCan();
   const alerts = useAlerts({ roomId: String(roomId) });
-  const [moving, setMoving] = useState<{ stay: InBed; bedId?: number } | null>(null);
+  const { data: risks = [] } = useRisks({ roomId });
+  const [moving, setMoving] = useState<{ stay: InBed; bedId?: number; roomId?: number } | null>(null);
   const stayIn = (bedId: number) => beds.find(({ id }) => id === bedId)?.now;
   const { carried, lift } = useCarry((from, place) => {
     const stay = stayIn(from);
-    if (stay) setMoving({ stay, bedId: Number(place) });
+    if (!stay) return;
+    // Dropped on a home, the best bed inside is chosen for them.
+    const room = place.startsWith(home) && Number(place.slice(home.length));
+    setMoving(room ? { stay, roomId: room } : { stay, bedId: Number(place) });
   });
   const stay = carried && stayIn(carried.id);
   const choices = useRead<Choices>(stay ? choicesFor(stay.admission.id) : null);
@@ -101,6 +109,7 @@ function Beds({ roomId, beds }: { roomId: number; beds: Bed[] }) {
               <OneBed
                 bed={bed}
                 alert={alerts.data?.find(({ bedId }) => bedId === bed.id)}
+                risks={bed.now ? [] : risks.filter(({ bedId }) => bedId === bed.id)}
                 onLift={bed.now && can('admit') ? lift(bed.id) : undefined}
               />
               {bed.now && can('admit') && (
@@ -124,17 +133,22 @@ function Beds({ roomId, beds }: { roomId: number; beds: Bed[] }) {
       ) : (
         <p className="muted">{t('rooms.empty')}</p>
       )}
-      <StateKey marks={alerts.data ? alarms : []} />
+      <StateKey
+        marks={[
+          ...(alerts.data ? alarms : []),
+          ...(beds.some(({ id, now }) => !now && risks.some(({ bedId }) => bedId === id)) ? (['germ'] as const) : []),
+        ]}
+      />
       {stay && (
         <>
           <div className="tray">
             <p>{!choices.data ? t('loading') : fitting.length ? t('bed.drop') : t('bed.no-fit')}</p>
             <ul>
-              {offered.map(({ id, room }) => (
+              {offered.map(({ room }) => (
                 <li
-                  key={id}
-                  data-drop={id}
-                  className={`${room.id === roomId ? 'here ' : ''}fits${carried.over === String(id) ? ' over' : ''}`}
+                  key={room.id}
+                  data-drop={home + room.id}
+                  className={`${room.id === roomId ? 'here ' : ''}fits${carried.over === home + room.id ? ' over' : ''}`}
                 >
                   <HomeDrawing />
                   <strong>{room.name}</strong>
@@ -147,13 +161,23 @@ function Beds({ roomId, beds }: { roomId: number; beds: Bed[] }) {
           </div>
         </>
       )}
-      {moving && <MoveTo stay={moving.stay} bedId={moving.bedId} onClose={() => setMoving(null)} />}
+      {moving && <MoveTo {...moving} onClose={() => setMoving(null)} />}
     </Card>
   );
 }
 
 /** Asks before anyone is moved, and lets the bed be changed. */
-function MoveTo({ stay: { admission }, bedId, onClose }: { stay: InBed; bedId?: number; onClose: () => void }) {
+function MoveTo({
+  stay: { admission },
+  bedId,
+  roomId,
+  onClose,
+}: {
+  stay: InBed;
+  bedId?: number;
+  roomId?: number;
+  onClose: () => void;
+}) {
   const { t, named } = useText();
   const send = useSend();
   const choices = useRead<Choices>(choicesFor(admission.id));
@@ -172,13 +196,14 @@ function MoveTo({ stay: { admission }, bedId, onClose }: { stay: InBed; bedId?: 
                 onClose();
               }}
             >
-              <Pick
+              <BedPicker
                 label={t('bed.to')}
-                name="bedId"
-                isNumber
-                defaultValue={bedId}
+                admissionId={admission.id}
+                first={bedId}
+                within={roomId}
                 options={beds.map(({ id, label, room }) => ({
                   value: id,
+                  roomId: room.id,
                   title: `${t('rooms.one', { name: room.name })} · ${t('bed.number', { label })} · ${named(room.department)}`,
                 }))}
               />
@@ -194,30 +219,39 @@ function MoveTo({ stay: { admission }, bedId, onClose }: { stay: InBed; bedId?: 
 }
 
 /** A bed with someone in it opens the patient. An empty one asks for its state. */
-function OneBed({ bed, alert, onLift }: { bed: Bed; alert?: Alert; onLift?: (down: PointerEvent) => void }) {
+function OneBed({
+  bed,
+  alert,
+  risks,
+  onLift,
+}: {
+  bed: Bed;
+  alert?: Alert;
+  risks: BedRisk[];
+  onLift?: (down: PointerEvent) => void;
+}) {
   const { t, code, day } = useText();
   const can = useCan();
   const [open, setOpen] = useState(false);
   const { label, now, next } = bed;
   const look = lookOf(bed);
   const stay = now ?? next[0];
+  const marks = [...alarmsOf(alert), ...(risks.length ? (['germ'] as const) : [])];
   const face = (
     <>
       <span className="drawn">
         <BedDrawing look={look} />
         <span className="alarms">
-          {alarmsOf(alert).map((one) => (
+          {marks.map((one) => (
             <Mark key={one} kind={one} />
           ))}
         </span>
       </span>
       <strong>{t('bed.number', { label })}</strong>
       <span className="bed-state">{code('bed', look)}</span>
-      {alert && (
+      {marks.length > 0 && (
         <span className="unseen">
-          {alarmsOf(alert)
-            .map((one) => (one === 'danger' ? code('danger', alert.danger!) : t(`alarm.${one}`)))
-            .join('. ')}
+          {marks.map((one) => (one === 'danger' ? code('danger', alert!.danger!) : t(`alarm.${one}`))).join('. ')}
         </span>
       )}
       {stay && <span className="bed-patient">{stay.admission.patient.fullName}</span>}
@@ -228,16 +262,32 @@ function OneBed({ bed, alert, onLift }: { bed: Bed; alert?: Alert; onLift?: (dow
     </>
   );
   const className = `bed ${look.toLowerCase()}`;
+  const stateWindow = open && (
+    <ChangeState
+      bed={bed}
+      canDisinfect={can('ward') && risks.some(({ kind }) => kind === 'BED')}
+      onClose={() => setOpen(false)}
+    />
+  );
   if (stay)
     return (
-      <Link
-        className={onLift ? `${className} movable` : className}
-        to={`/patients/${stay.admission.patient.id}${can('medical') ? '/history' : ''}`}
-        draggable={false}
-        onPointerDown={onLift}
-      >
-        {face}
-      </Link>
+      <>
+        <Link
+          className={onLift ? `${className} movable` : className}
+          to={`/patients/${stay.admission.patient.id}${can('medical') ? '/history' : ''}`}
+          draggable={false}
+          onPointerDown={onLift}
+        >
+          {face}
+        </Link>
+        {/* The bed is kept for someone, and still has to be cleaned before they come. */}
+        {!now && can('admit') && (
+          <Button look="quiet" onClick={() => setOpen(true)}>
+            {t('bed.change')}
+          </Button>
+        )}
+        {stateWindow}
+      </>
     );
   if (!can('admit')) return <div className={className}>{face}</div>;
   return (
@@ -245,12 +295,20 @@ function OneBed({ bed, alert, onLift }: { bed: Bed; alert?: Alert; onLift?: (dow
       <button type="button" className={className} title={t('bed.change')} onClick={() => setOpen(true)}>
         {face}
       </button>
-      {open && <ChangeState bed={bed} onClose={() => setOpen(false)} />}
+      {stateWindow}
     </>
   );
 }
 
-function ChangeState({ bed: { id, label, state }, onClose }: { bed: Bed; onClose: () => void }) {
+function ChangeState({
+  bed: { id, label, state },
+  canDisinfect,
+  onClose,
+}: {
+  bed: Bed;
+  canDisinfect: boolean;
+  onClose: () => void;
+}) {
   const { t } = useText();
   const send = useSend();
   const options = useOptions();
@@ -270,6 +328,7 @@ function ChangeState({ bed: { id, label, state }, onClose }: { bed: Bed; onClose
           defaultValue={state === 'READY' ? 'CLEANING' : 'READY'}
           options={options('bed', bedStates)}
         />
+        {canDisinfect && <Check label={t('risk.disinfected')} name="disinfected" />}
       </Form>
     </Dialog>
   );

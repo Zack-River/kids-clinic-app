@@ -1,3 +1,4 @@
+import { assignBeds } from '../src/beds/assign.js';
 import { type Client, TestClinic } from './client.js';
 import { refill } from './database.setup.js';
 import { Make } from './make.js';
@@ -48,9 +49,9 @@ describe('phase 13: beds', () => {
   const version = async (id: number) => (await clinic.database.admission.findUniqueOrThrow({ where: { id } })).version;
   const act = async (client: Client, id: number, what: string, body: object = {}) =>
     client.post(`/admissions/${id}/${what}`, { ...body, version: await version(id) });
-  const inBed = async (bedId: number, sex: 'MALE' | 'FEMALE' = 'MALE') => {
+  const inBed = async (bedId: number, sex: 'MALE' | 'FEMALE' = 'MALE', over: object = {}) => {
     const stay = await ask(sex);
-    expect((await act(desk, stay.id, 'admit', { bedId })).status).toBe(204);
+    expect((await act(desk, stay.id, 'admit', { bedId, ...over })).status).toBe(204);
     return stay;
   };
 
@@ -339,7 +340,7 @@ describe('phase 13: beds', () => {
     const { id } = (await doctor.post(`/admissions/${source.id}/diseases`, { diseaseId, ...times })).body;
     await act(desk, source.id, 'move', { bedId: three });
     await desk.put(`/beds/${one}/state`, { state: 'READY' });
-    const next = await inBed(one);
+    const next = await inBed(one, 'MALE', { despiteRisk: true });
     await inBed((await room(1))[0]);
 
     const { exposed } = (await nurse.get(`/disease-cases/${id}`)).body;
@@ -351,6 +352,68 @@ describe('phase 13: beds', () => {
     expect((await doctor.post(`/admissions/${beside.id}/diseases`, early)).status).toBe(422);
   });
 
+  it('P13-19 nobody is put in a bed that may carry a disease without being warned, and disinfecting ends it', async () => {
+    const [bedId, other] = await room(2);
+    const [away] = await room(1);
+    const ill = await inBed(bedId);
+    const { id: diseaseId } = await clinic.database.disease.findFirstOrThrow({ where: { nameEn: 'MRSA' } });
+    const made = await doctor.post(`/admissions/${ill.id}/diseases`, { diseaseId });
+    const { roomId } = await clinic.database.bed.findUniqueOrThrow({ where: { id: bedId } });
+    const risks = async (client: Client, more = '') => (await client.get(`/beds/risks?roomId=${roomId}${more}`)).body;
+
+    // While they lie there, the risk is to whoever comes into the same room.
+    expect(await risks(nurse)).toMatchObject([
+      { bedId: other, kind: 'ROOM', disease: { nameEn: 'MRSA' }, until: null },
+    ]);
+    const next = await ask();
+    const refused = await act(nurse, next.id, 'admit', { bedId: other });
+    expect(refused.body).toMatchObject({ code: 'bed_risk', details: { risks: [{ kind: 'ROOM' }] } });
+    // The one who has it is no risk to themself.
+    expect(await risks(nurse, `&admissionId=${ill.id}`)).toEqual([]);
+
+    expect((await act(nurse, ill.id, 'move', { bedId: away })).status).toBe(204);
+    expect((await nurse.put(`/beds/${bedId}/state`, { state: 'READY' })).status).toBe(204);
+    expect(await risks(nurse)).toMatchObject([{ bedId, kind: 'BED' }]);
+    for (const what of ['reserve', 'admit'])
+      expect((await act(nurse, next.id, what, { bedId })).body.code).toBe('bed_risk');
+    expect(await clinic.database.bedStay.count({ where: { admissionId: next.id } })).toBe(0);
+    const plan = { choices: [{ admissionId: next.id, bedId, version: await version(next.id) }] };
+    expect((await desk.post('/beds/plan', plan)).body).toMatchObject({ details: { admissionId: next.id } });
+
+    // Reception learns that care is needed, and neither the disease nor who had it.
+    const seen = await desk.get(`/beds/risks?roomId=${roomId}`);
+    expect(seen.body).toEqual([{ bedId, kind: 'BED', disease: null, until: null }]);
+    expect(JSON.stringify((await act(desk, next.id, 'reserve', { bedId })).body)).not.toMatch(/MRSA|caseId/);
+
+    // It stays a decision of the staff, and the log keeps it.
+    expect((await act(nurse, next.id, 'reserve', { bedId, despiteRisk: true })).status).toBe(204);
+    const log = { subjectType: 'Admission', subjectId: next.id, action: 'bed_reserved' };
+    const { newValues } = await clinic.database.auditLog.findFirstOrThrow({ where: log });
+    expect(newValues).toMatchObject({ bedId, despiteRisk: [diseaseId] });
+
+    const clean = { state: 'READY', disinfected: true };
+    expect((await desk.put(`/beds/${bedId}/state`, clean)).status).toBe(403);
+    expect((await nurse.put(`/beds/${bedId}/state`, clean)).status).toBe(204);
+    expect(await risks(nurse)).toEqual([]);
+    expect((await act(desk, next.id, 'admit')).status).toBe(204);
+    expect((await nurse.get(`/beds/${bedId}/history`)).body.changes[0]).toMatchObject({ disinfected: true });
+    expect((await doctor.post(`/disease-cases/${made.body.id}/withdraw`, { reason: 'x' })).status).toBe(204);
+  });
+  it('P13-20 the best plan avoids a bed that may carry a disease, unless nothing else is free', () => {
+    const bed = { roomId: 1, departmentId: 1, kind: 'WARD' as const, guests: 'ANY' as const, present: [] };
+    const need = {
+      departmentId: 1,
+      roomKind: 'WARD' as const,
+      sex: 'MALE' as const,
+      ageYears: 40,
+      priority: 3,
+      late: 0,
+    };
+    const risky = { ...bed, id: 1, isRisky: true };
+    const farAway = { ...bed, id: 2, roomId: 2, departmentId: 2 };
+    expect(assignBeds([{ ...need, id: 7 }], [risky, farAway]).placed[0].bedId).toBe(2);
+    expect(assignBeds([{ ...need, id: 7 }], [risky]).placed[0].bedId).toBe(1);
+  });
   it('P13-18 only a doctor records a major disease, and reception never sees one', async () => {
     const [bedId] = await room(1);
     const { id } = await inBed(bedId);

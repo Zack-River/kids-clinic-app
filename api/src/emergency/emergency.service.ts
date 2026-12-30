@@ -90,7 +90,7 @@ export class EmergencyService {
   async board() {
     const now = Date.now();
     const rows = await this.database.emergencyCase.findMany({
-      where: { status: { not: 'CLOSED' } },
+      where: { status: { in: ['ARRIVED', 'WAITING', 'IN_CARE'] } },
       select: shown,
       orderBy: { arrivedAt: 'asc' },
       take: 500,

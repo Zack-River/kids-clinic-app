@@ -195,6 +195,10 @@ Each case runs in a real browser, on a desktop size and a phone size.
 - P9-06 A real clinic starts with one owner and no invented data
 - P9-07 The GitHub test file runs the same checks
 - P9-08 Known package faults are listed and none reaches production unexplained
+- P9-09 Every answer kept in Redis names all the tables it is read from, and is read once
+- P9-10 A saved change is seen by the next reader, and a change that was taken back is never kept
+- P9-11 Many who ask at once cause one piece of work, and what Redis holds cannot be read
+- P9-12 Without Redis every answer is still right
 
 ## Phase 10: a clinic that thinks ahead
 
@@ -261,6 +265,8 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P13-16 Everyone who shared a room with a contagious patient, or took the bed next, is found through every move
 - P13-17 A room with more cases than chance explains is named, and chance alone names almost none
 - P13-18 Only a doctor records or takes back a major disease, and reception never sees one
+- P13-19 A bed that may still carry a disease is refused without a clear yes, and the yes is in the change log
+- P13-20 The best beds avoid that risk, full disinfection ends it, and reception does not learn which disease it is
 
 ## Phase 14: surgery
 
@@ -301,3 +307,10 @@ The methods, and what they were measured against, are in [ENGINE.md](ENGINE.md).
 - P16-12 A patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident
 - P16-13 The timeline shows who is in each bed, who comes next, and where two stays clash
 - P16-14 A doctor records a major disease, and the bed's history leads to everyone who was exposed
+- P16-15 Symptoms are found in Arabic, Egyptian and English notes, and "no fever" is understood
+- P16-16 Usual illnesses are named before any note was seen, and the app says when it does not know
+- P16-17 Illnesses outside the list are learned from signed notes, and old seasons fade
+- P16-18 The right illness comes far more often than by naming the most usual one, and the chances are honest
+- P16-19 The thermometer counts before the words, and a sign of danger or a hot young baby stops the list
+- P16-20 A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected
+- P16-21 The doctor asks what the symptoms may be and takes one answer, and nothing is written before that

@@ -10,6 +10,7 @@ import { Area, DialogButton, Field, Form } from '../ui/form.tsx';
 import { Face } from '../ui/face.tsx';
 import { NoteText } from './patient-history.tsx';
 import { Payments } from './payments.tsx';
+import { Possible } from './possible.tsx';
 import { Questions } from './questions.tsx';
 import { OrderTests, PatientTests } from './tests.tsx';
 import type { Allergies } from './patient-health.tsx';
@@ -186,6 +187,7 @@ function Note({ visit }: { visit: Visit }) {
                   }
                 >
                   <Area label={t('note.symptoms')} name="symptoms" defaultValue={note?.symptoms ?? ''} />
+                  <Possible visitId={visit.id} line={known.length} />
                   <Area label={t('note.examination')} name="examination" defaultValue={note?.examination ?? ''} />
                   {[...known, {}].map((one: { label?: string; icdCode?: string | null }, index) => (
                     <Fragment key={index}>

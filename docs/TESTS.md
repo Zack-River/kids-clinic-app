@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-543 tests, 0 failed. Checked up to phase 16.
+569 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -16,7 +16,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P0-06 | An unexpected error hides its details from the caller | 1 | Passed |
 | P0-07 | Every answer carries security headers | 1 | Passed |
 | P0-08 | The documentation page lists every endpoint | 1 | Passed |
-| P0-09 | Each frequent query uses an index | 42 | Passed |
+| P0-09 | Each frequent query uses an index | 44 | Passed |
 | P0-10 | The schema file and the migrations agree | 1 | Passed |
 | P0-11 | Clinic hours are right in summer and winter time | 1 | Passed |
 | P0-12 | A write that meets a deadlock is tried again | 1 | Passed |
@@ -185,6 +185,10 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P9-06 | A real clinic starts with one owner and no invented data | 2 | Passed |
 | P9-07 | The GitHub test file runs the same checks | 1 | Passed |
 | P9-08 | Known package faults are listed and none reaches production unexplained | 1 | Passed |
+| P9-09 | Every answer kept in Redis names all the tables it is read from, and is read once | 10 | Passed |
+| P9-10 | A saved change is seen by the next reader, and a change that was taken back is never kept | 3 | Passed |
+| P9-11 | Many who ask at once cause one piece of work, and what Redis holds cannot be read | 1 | Passed |
+| P9-12 | Without Redis every answer is still right | 1 | Passed |
 
 ## Phase 10
 
@@ -257,6 +261,8 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P13-16 | Everyone who shared a room with a contagious patient, or took the bed next, is found through every move | 2 | Passed |
 | P13-17 | A room with more cases than chance explains is named, and chance alone names almost none | 3 | Passed |
 | P13-18 | Only a doctor records or takes back a major disease, and reception never sees one | 1 | Passed |
+| P13-19 | A bed that may still carry a disease is refused without a clear yes, and the yes is in the change log | 1 | Passed |
+| P13-20 | The best beds avoid that risk, full disinfection ends it, and reception does not learn which disease it is | 1 | Passed |
 
 ## Phase 14
 
@@ -303,3 +309,10 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P16-12 | A patient is dragged to another bed with a mouse, a finger or the button, and nobody moves by accident | 1 | Passed |
 | P16-13 | The timeline shows who is in each bed, who comes next, and where two stays clash | 1 | Passed |
 | P16-14 | A doctor records a major disease, and the bed's history leads to everyone who was exposed | 1 | Passed |
+| P16-15 | Symptoms are found in Arabic, Egyptian and English notes, and "no fever" is understood | 1 | Passed |
+| P16-16 | Usual illnesses are named before any note was seen, and the app says when it does not know | 1 | Passed |
+| P16-17 | Illnesses outside the list are learned from signed notes, and old seasons fade | 1 | Passed |
+| P16-18 | The right illness comes far more often than by naming the most usual one, and the chances are honest | 1 | Passed |
+| P16-19 | The thermometer counts before the words, and a sign of danger or a hot young baby stops the list | 1 | Passed |
+| P16-20 | A bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected | 1 | Passed |
+| P16-21 | The doctor asks what the symptoms may be and takes one answer, and nothing is written before that | 1 | Passed |

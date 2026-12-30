@@ -238,6 +238,7 @@ interface Suggestion {
   bed: { id: number; label: string; room: string; departmentId: number } | null;
   otherWard: boolean;
   otherKind: boolean;
+  isRisky: boolean;
 }
 
 /** Everyone who waits for a bed, beside the bed that suits all of them together. */
@@ -249,7 +250,8 @@ function Waiting() {
   const waiting = useRead<StayLine[]>('/admissions?status=WAITING');
   const { data: suggestions = [] } = useRead<Suggestion[]>(can ? '/beds/suggestions' : null);
   const about = new globalThis.Map(suggestions.map((one) => [one.admission.id, one]));
-  const found = suggestions.filter(({ bed }) => bed);
+  // A bed with a warning is only taken by someone who has read it.
+  const found = suggestions.filter(({ bed, isRisky }) => bed && !isRisky);
   return (
     <Card
       title={t('beds.waiting')}
@@ -319,7 +321,8 @@ function Waiting() {
                     <>
                       {t('bed.best')}: {best.bed.room} · {best.bed.label}{' '}
                       {best.otherWard && <Badge tone="warn">{t('bed.other-ward')}</Badge>}{' '}
-                      {best.otherKind && <Badge tone="warn">{t('bed.other-kind')}</Badge>}
+                      {best.otherKind && <Badge tone="warn">{t('bed.other-kind')}</Badge>}{' '}
+                      {best.isRisky && <Badge tone="bad">{t('risk.short')}</Badge>}
                     </>
                   );
                 },

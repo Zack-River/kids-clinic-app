@@ -18,7 +18,7 @@ export const frequent: { name: string; table: string; index: string; sql: string
   {
     name: "the clinic's day",
     table: 'visits',
-    index: 'visits_starts_at_idx',
+    index: 'visits_starts_at_status_checked_in_at_called_at_idx',
     sql: `SELECT * FROM visits WHERE starts_at >= '2026-03-02' AND starts_at < '2026-03-03' ORDER BY starts_at`,
   },
   {
@@ -90,7 +90,7 @@ export const frequent: { name: string; table: string; index: string; sql: string
   {
     name: "the day's payments",
     table: 'payments',
-    index: 'payments_paid_at_idx',
+    index: 'payments_paid_at_amount_idx',
     sql: `SELECT * FROM payments WHERE paid_at >= '2026-03-02' AND paid_at < '2026-03-03'`,
   },
   {
@@ -158,6 +158,18 @@ export const frequent: { name: string; table: string; index: string; sql: string
     table: 'bed_stays',
     index: 'bed_stays_bed_id_status_starts_at_idx',
     sql: `SELECT * FROM bed_stays WHERE bed_id = 1 AND status = 'RESERVED' ORDER BY starts_at`,
+  },
+  {
+    name: 'who is in bed now',
+    table: 'bed_stays',
+    index: 'bed_stays_status_starts_at_idx',
+    sql: `SELECT id, bed_id, status, starts_at, ends_at FROM bed_stays WHERE status IN ('RESERVED', 'OCCUPIED') ORDER BY starts_at`,
+  },
+  {
+    name: 'the visits of a month, for a report',
+    table: 'visits',
+    index: 'visits_starts_at_status_checked_in_at_called_at_idx',
+    sql: `SELECT status, COUNT(*) FROM visits WHERE starts_at >= '2026-03-01' AND starts_at < '2026-04-01' GROUP BY status`,
   },
   {
     name: 'everyone who lay in a bed',

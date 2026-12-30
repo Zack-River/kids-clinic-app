@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { AppConfig } from '../config.js';
 import { Prisma, PrismaClient } from '../generated/prisma/client.js';
 import { databaseAdapter } from './client.js';
+import { watched } from './watched.js';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -10,8 +11,22 @@ const isDeadlock = (error: unknown): boolean =>
 
 @Injectable()
 export class DatabaseService extends PrismaClient implements OnModuleDestroy {
+  /** Hears which tables were changed, after each commit. */
+  onChange: (tables: string[]) => Promise<void>;
+  /** Hears which tables are read. Only a test listens. */
+  onRead?: (tables: string[]) => void;
+
   constructor(config: AppConfig) {
-    super({ adapter: databaseAdapter(config.databaseUrl) });
+    const heard: { by?: DatabaseService } = {};
+    super({
+      adapter: watched(
+        databaseAdapter(config.databaseUrl),
+        async (tables) => heard.by?.onChange(tables),
+        (tables) => heard.by?.onRead?.(tables),
+      ),
+    });
+    this.onChange = () => Promise.resolve();
+    heard.by = this;
   }
 
   /**

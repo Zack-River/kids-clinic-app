@@ -439,7 +439,8 @@ model Visit {
   @@index([doctorId, startsAt])
   @@index([patientId, startsAt])
   @@index([status, startsAt])
-  @@index([startsAt])
+  /// Holds all that the reports read.
+  @@index([startsAt, status, checkedInAt, calledAt])
   @@map("visits")
 }
 
@@ -530,7 +531,7 @@ model Payment {
   @@unique([id, visitId])
   @@unique([id, billId])
   @@index([billId])
-  @@index([paidAt])
+  @@index([paidAt, amount])
   @@map("payments")
 }
 
@@ -1154,11 +1155,13 @@ model Room {
 }
 
 model Bed {
-  id     Int      @id @default(autoincrement()) @db.UnsignedInt
-  roomId Int      @map("room_id") @db.UnsignedInt
-  label  String   @db.VarChar(20)
-  state  BedState @default(READY)
-  room   Room     @relation(fields: [roomId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  id            Int       @id @default(autoincrement()) @db.UnsignedInt
+  roomId        Int       @map("room_id") @db.UnsignedInt
+  label         String    @db.VarChar(20)
+  state         BedState  @default(READY)
+  /// Ends the warnings that earlier patients left on it.
+  disinfectedAt DateTime? @map("disinfected_at") @db.DateTime(0)
+  room          Room      @relation(fields: [roomId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   stays BedStay[]
 
@@ -1234,6 +1237,7 @@ model BedStay {
   placedBy        User       @relation(fields: [placedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([bedId, status, startsAt])
+  @@index([status, startsAt])
   @@map("bed_stays")
 }
 

@@ -28,10 +28,11 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 | ![The map of rooms, with a dot for each bed](docs/screens/beds.png) | ![A room, with each bed in the colour of its state](docs/screens/room.png) |
 | ![The surgery plan beside first come, first served](docs/screens/surgery-plan.png) | ![The emergency board, in the order to be seen](docs/screens/emergency.png) |
 | ![A nurse's work: signs and medicines that are due, in Arabic](docs/screens/ward-work.png) | ![The next two weeks of every bed](docs/screens/timeline.png) |
-| ![Rooms where a major disease gathers](docs/screens/diseases.png) |  |
+| ![Rooms where a major disease gathers](docs/screens/diseases.png) | ![A warning before a patient is moved beside someone with COVID-19](docs/screens/bed-warning.png) |
 
 - **Beds.** A live map of rooms, and a drawn bed for each real one: red when taken or reserved, green when free, yellow in cleaning or maintenance, grey when broken or removed. A small mark shows nurses and doctors who is at risk, or has late signs or a late medicine. A patient is moved by dragging them to another bed, and only beds that suit them take them. Stays run from the request to the discharge, and the app finds the best bed for everyone who waits.
 - **Major diseases, from bed to bed.** Each bed remembers who lay in it and which major diseases they had. One case leads to everyone who shared a room or took the bed next, and rooms with more cases than chance explains are named. [How, and where it is weak](docs/ENGINE.md#major-diseases-from-bed-to-bed).
+- **A warning before someone is placed.** A bed that may still carry a disease is marked, and taking it needs a clear yes. It is safe again once a nurse records full disinfection.
 - **A timeline of every bed** for the next two weeks: who is in, who comes next, and where the two clash.
 - **The ward.** Vital signs with an early-warning score, medicines with due times and dose checks, and notes.
 - **Surgery.** A theatre, a person, a patient or a machine is never booked twice, and no patient enters or leaves before the safety checklist allows it.
@@ -47,6 +48,7 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 - **A private page that follows one turn live** on the family's phone, without a name, and says how long they may step out.
 - **It finds a better plan when a doctor runs late,** and tells reception which families to call.
 - **It plans vaccine catch-up** in the fewest useful visits, and gives the reason for each date.
+- **It suggests what minor symptoms may be,** when the doctor asks. It reads the note in Arabic, Egyptian or English, learns from the place's own signed notes, and offers nothing minor beside a sign of danger. [How, and where it is weak](docs/ENGINE.md#what-the-symptoms-may-be).
 - **It warns early** about a child leaving their own growth curve, an illness on the rise, and a vaccine that will run out or expire.
 - **Booking that cannot double.** Two people asking for the same time at once: one gets it.
 - **A waiting room that updates by itself**, with numbers only and no names.
@@ -55,6 +57,7 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 - **Control for the owner:** close the clinic for some days, stop online booking, stop refunds at the desk, show families a message, or sign someone out everywhere.
 - **Prescriptions checked while they are written** against the child's weight, age and allergies. A match with an allergy is refused, and an unusual dose needs a written reason.
 - **Vaccines by batch**, with stock, expiry dates and a list of late children.
+- **Quick at any size.** Slow answers are kept in Redis, encrypted, and end the moment their data changes. [Measured with 120,000 patients](docs/SPEED.md).
 - **A change log that cannot be edited.** The database itself refuses every change and delete.
 - **Reminders only with consent**, checked again right before sending.
 - **Encrypted daily backups**, restored and compared in the tests.
@@ -93,7 +96,7 @@ order lets fewer patients of level 3 be seen within their hour (72% against 97%)
 
 ## How it was checked
 
-- 215 written test cases, covered by 543 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- 228 written test cases, covered by 569 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
 - With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 170 ms, bookings within 162 ms and the map of all beds within a quarter of a second, on one ordinary computer. [All times](docs/SPEED.md).
 - 66 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.

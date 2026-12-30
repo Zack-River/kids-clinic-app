@@ -263,6 +263,9 @@ export class VaccinationsService {
         LEFT JOIN vaccinations p ON p.patient_id = c.id AND p.vaccine_id = s.vaccine_id AND p.dose_number = s.dose_number - 1
         WHERE s.id IN (${Prisma.join(plan.map(({ id }) => id))})
           AND v.id IS NULL AND (s.dose_number = 1 OR p.id IS NOT NULL)
+          -- The later of the two dates counts, so one of them must reach the period. This skips most rows early.
+          AND (c.birth_date >= DATE_SUB(${from}, INTERVAL s.due_age_days DAY)
+            OR p.given_on >= DATE_SUB(${from}, INTERVAL COALESCE(s.min_gap_days, ${usualGapDays}) DAY))
       ) AS waiting
       WHERE dueOn BETWEEN ${from} AND ${to}
       ORDER BY dueOn, patientId, vaccine

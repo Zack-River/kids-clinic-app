@@ -1,4 +1,5 @@
 import { Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { CacheService } from '../database/cache.service.js';
 import { z } from 'zod';
 import { Can, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
@@ -21,7 +22,10 @@ type UseRange = z.infer<typeof UseRange>;
 @Section('Surgery')
 @Controller('surgeries')
 export class SurgeryController {
-  constructor(private readonly surgery: SurgeryService) {}
+  constructor(
+    private readonly surgery: SurgeryService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Can('surgery.read', 'Surgeries of a day, of a patient, or in one state')
   @Get()
@@ -45,7 +49,7 @@ export class SurgeryController {
   @Can('surgery.plan', 'How much each theatre was used')
   @Get('use')
   use(@Filters(UseRange) { from, to }: UseRange) {
-    return this.surgery.use(from, to);
+    return this.cache.keep('theatreUse', [from, to], () => this.surgery.use(from, to));
   }
 
   @Can('surgery.read', 'One surgery, with its team and safety checklist')

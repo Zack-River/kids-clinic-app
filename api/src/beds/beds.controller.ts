@@ -1,4 +1,5 @@
 import { Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common';
+import { CacheService } from '../database/cache.service.js';
 import { Can, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Filters, Id, Input } from '../common/input.js';
@@ -17,6 +18,7 @@ import {
   MapFilter,
   NoteText,
   OrderInput,
+  RisksFilter,
   SignsInput,
   StopOrder,
   WardFilter,
@@ -29,12 +31,13 @@ export class BedsController {
   constructor(
     private readonly beds: BedsService,
     private readonly ward: WardService,
+    private readonly cache: CacheService,
   ) {}
 
   @Can('bed.read', 'Every ward, room and bed, with who lies there and who comes next')
   @Get('beds')
   map(@Filters(MapFilter) filter: MapFilter) {
-    return this.beds.map(filter);
+    return this.cache.keep('map', filter, () => this.beds.map(filter));
   }
 
   @Can('admit', 'The best bed for everyone who waits, chosen together')
@@ -50,10 +53,16 @@ export class BedsController {
     return this.beds.reserveAll(me, input);
   }
 
+  @Can('bed.read', 'Beds that may still carry a disease. Only those who care for patients see which one')
+  @Get('beds/risks')
+  risks(@Filters(RisksFilter) filter: RisksFilter, @Me() me: StaffActor) {
+    return this.beds.risks(me, filter);
+  }
+
   @Can('bed.read', 'How full each ward will be in the next two weeks')
   @Get('beds/outlook')
   outlook() {
-    return this.beds.outlook();
+    return this.cache.keep('outlook', null, () => this.beds.outlook());
   }
 
   @Can('admit', 'Marks a bed as ready, in cleaning, under repair, broken or removed')
@@ -138,7 +147,7 @@ export class BedsController {
   @Can('ward', 'Beds whose patient is at risk, or has late signs or a late medicine')
   @Get('ward/alerts')
   alerts(@Filters(MapFilter) filter: MapFilter) {
-    return this.ward.alerts(filter);
+    return this.cache.keep('alerts', filter, () => this.ward.alerts(filter));
   }
 
   @Can('ward', 'Writes down the vital signs and answers with the early-warning score')

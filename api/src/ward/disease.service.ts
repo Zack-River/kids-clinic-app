@@ -5,6 +5,7 @@ import { notFound, Problem } from '../common/problem.js';
 import { DatabaseService, lock } from '../database/database.service.js';
 import type { CaseInput, WithdrawCase } from './disease.schemas.js';
 import { exposedTo, hotSpots, type Lying } from './outbreak.js';
+import { bedRisks } from './risk.js';
 
 const hour = 3_600_000;
 const day = 24 * hour;
@@ -78,10 +79,13 @@ export class DiseaseService {
 
   async history(id: number) {
     const now = Date.now();
-    const bed = await this.database.bed.findUnique({ where: { id }, select: { ...place.select, state: true } });
+    const bed = await this.database.bed.findUnique({
+      where: { id },
+      select: { ...place.select, state: true, disinfectedAt: true },
+    });
     if (!bed) throw notFound();
     const yearAgo = now - 365 * day;
-    const [stays, changes, year] = await Promise.all([
+    const [stays, changes, year, risks] = await Promise.all([
       this.database.bedStay.findMany({
         where: { bedId: id, ...lain },
         select: {
@@ -114,6 +118,7 @@ export class DiseaseService {
         where: { bedId: id, ...lain, OR: [{ endsAt: { gt: new Date(yearAgo) } }, { status: 'OCCUPIED' }] },
         select: { status: true, startsAt: true, endsAt: true },
       }),
+      bedRisks(this.database, { bedId: id }),
     ]);
     // Someone counts for this bed only when they could already pass the disease on while they lay in it.
     const rows = stays.map(({ admission: { diseaseCases, ...admission }, ...stay }) => ({
@@ -124,7 +129,6 @@ export class DiseaseService {
         .filter(({ contagiousFrom }) => stay.status === 'OCCUPIED' || contagiousFrom <= stay.endsAt)
         .map(({ contagiousFrom: _, ...one }) => one),
     }));
-    const last = rows.find(({ endsAt }) => endsAt);
     const since = year.reduce((least, { startsAt }) => Math.min(least, startsAt.getTime()), now);
     const observed = Math.max(day, now - Math.max(since, yearAgo));
     const used = year.reduce(
@@ -140,16 +144,17 @@ export class DiseaseService {
         id: Number(changeId),
         by: actorName,
         state: (newValues as { state?: string } | null)?.state ?? null,
+        disinfected: Boolean((newValues as { disinfected?: boolean } | null)?.disinfected),
         at: createdAt,
       })),
       staysInYear: year.length,
       usedShare: Math.min(1, used / observed),
-      /** What the last patient may have left on the bed. */
+      /** What earlier patients may have left on the bed. */
       caution: isInUse
         ? []
-        : (last?.cases ?? [])
-            .filter(({ disease: { surfaceDays } }) => last!.endsAt!.getTime() + surfaceDays * day > now)
-            .map((one) => ({ ...one, until: new Date(last!.endsAt!.getTime() + one.disease.surfaceDays * day) })),
+        : risks.flatMap(({ kind, caseId, disease: carried, until }) =>
+            kind === 'BED' ? [{ id: caseId, disease: carried, until }] : [],
+          ),
     };
   }
 

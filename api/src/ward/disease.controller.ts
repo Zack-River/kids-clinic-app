@@ -1,4 +1,5 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { CacheService } from '../database/cache.service.js';
 import { Can, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Id, Input } from '../common/input.js';
@@ -8,7 +9,10 @@ import { DiseaseService } from './disease.service.js';
 @Section('Beds')
 @Controller()
 export class DiseaseController {
-  constructor(private readonly diseases: DiseaseService) {}
+  constructor(
+    private readonly diseases: DiseaseService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Can('ward', 'Everyone who lay in a bed, with the major diseases found then, and what was done to the bed')
   @Get('beds/:id/history')
@@ -19,7 +23,7 @@ export class DiseaseController {
   @Can('ward', 'Major diseases of the last half year, and rooms with more of them than chance explains')
   @Get('ward/diseases')
   overview() {
-    return this.diseases.overview();
+    return this.cache.keep('diseases', null, () => this.diseases.overview());
   }
 
   @Can('ward', 'Who shared a room with this patient, or lay in the bed next')

@@ -600,6 +600,7 @@ erDiagram
     int room_id FK
     string label
     bedstate state
+    datetime disinfected_at
   }
   patients ||--o{ admissions : patient
   departments ||--o{ admissions : department
@@ -927,7 +928,7 @@ Tested on every run in P0-09, and with 100,000 patients in P9-05.
 | --- | --- |
 | Families waiting at the entrance | `gate_calls_answered_at_created_at_idx` |
 | A doctor's day | `visits_doctor_id_starts_at_idx` |
-| The clinic's day | `visits_starts_at_idx` |
+| The clinic's day | `visits_starts_at_status_checked_in_at_called_at_idx` |
 | Requests waiting for reception | `visits_status_starts_at_idx` |
 | Today's waiting room | `visits_queue_date_queue_number_key` |
 | A patient's visits | `visits_patient_id_starts_at_idx` |
@@ -939,7 +940,7 @@ Tested on every run in P0-09, and with 100,000 patients in P9-05.
 | A patient's vaccines | `vaccinations_patient_id_vaccine_id_dose_number_key` |
 | Doses left in a batch | `stock_moves_batch_id_change_by_idx` |
 | Batches that expire soon | `vaccine_batches_expires_on_idx` |
-| The day's payments | `payments_paid_at_idx` |
+| The day's payments | `payments_paid_at_amount_idx` |
 | Payments of a visit | `payments_visit_id_fkey` |
 | A patient's active allergies | `allergies_patient_id_ended_at_idx` |
 | A doctor's month of prescriptions | `prescriptions_doctor_id_created_at_idx` |
@@ -951,6 +952,8 @@ Tested on every run in P0-09, and with 100,000 patients in P9-05.
 | Who waits for a bed | `admissions_status_priority_expected_from_idx` |
 | A patient's stays | `admissions_patient_id_created_at_idx` |
 | The plans of a bed | `bed_stays_bed_id_status_starts_at_idx` |
+| Who is in bed now | `bed_stays_status_starts_at_idx` |
+| The visits of a month, for a report | `visits_starts_at_status_checked_in_at_called_at_idx` |
 | Everyone who lay in a bed | `bed_stays_bed_id_status_starts_at_idx` |
 | The major diseases of a stay | `disease_cases_admission_id_idx` |
 | The major diseases of the last months | `disease_cases_found_at_idx` |

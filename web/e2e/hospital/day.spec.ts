@@ -194,7 +194,8 @@ test.describe('a patient through the hospital', () => {
 
     await ready(desk, `/beds/room/${room.id}`);
     await expect(place(desk)).toBeVisible();
-    await expect(desk.locator('.alarm')).toHaveCount(0);
+    // A bed that needs special cleaning is marked for everyone. What concerns a patient is not.
+    await expect(desk.locator('.alarm:not(.germ)')).toHaveCount(0);
 
     expect((await signs({})).status()).toBe(201);
     await ready(nurse, `/beds/room/${room.id}`);
@@ -215,12 +216,15 @@ test.describe('a patient through the hospital', () => {
       const room = (await wards()).find(({ beds }) => beds.some(({ now }) => now?.admission.id === admission))!;
       return room.beds.find(({ now }) => now?.admission.id === admission)!;
     };
+    // Beds with a warning ask one more question, which P16-20 tries.
+    const risks: { bedId: number }[] = await (await nurse.request.get('/api/beds/risks')).json();
+    const risky = new Set(risks.map(({ bedId }) => bedId));
     // Someone with a bed that suits them in the same room, and another one elsewhere.
     let found: { room: Room; bed: Bed; near: string; far: string } | undefined;
     for (const room of await wards())
       for (const bed of room.beds) {
-        if (found || !bed.now) continue;
-        const beds = await offered(bed.now.admission.id);
+        if (found || !bed.now || risky.has(bed.id)) continue;
+        const beds = (await offered(bed.now.admission.id)).filter(({ id }) => !risky.has(id));
         const [near, far] = [beds.find((one) => one.room.id === room.id), beds.find((one) => one.room.id !== room.id)];
         if (near && far) found = { room, bed, near: near.label, far: far.room.name };
       }
@@ -369,6 +373,84 @@ test.describe('a patient through the hospital', () => {
     await expect(desk.getByText('Bed history')).toHaveCount(0);
     await desk.goto('/beds/diseases');
     await expect(desk).toHaveURL(/\/beds$/);
+
+    await press(doctor, 'Recorded by mistake');
+    await box(doctor).getByLabel('Reason').fill('عينة خاطئة');
+    await press(box(doctor), 'Recorded by mistake');
+    await expect(doctor.getByText('No major disease recorded')).toBeVisible();
+  });
+
+  test('P16-20 a bed that may carry a disease is marked, needs a clear yes, and is safe again once disinfected', async () => {
+    type Bed = {
+      id: number;
+      label: string;
+      now: { admission: { id: number; patient: { fullName: string } } } | null;
+    };
+    type Room = { id: number; beds: Bed[] };
+    type Risk = { bedId: number; kind: 'BED' | 'ROOM'; disease: object | null };
+    const read = async (page: Page, path: string) => (await page.request.get(`/api${path}`)).json();
+    const wards = await read(nurse, '/beds');
+    const rooms: Room[] = wards.flatMap((one: { rooms: Room[] }) => one.rooms);
+    const risks: Risk[] = await read(nurse, '/beds/risks');
+    // Two patients in different rooms, where a bed beside the first one would suit the second.
+    let found: { ill: Bed; other: Bed; from: Room; to: Room; bed: number } | undefined;
+    for (const from of rooms)
+      for (const other of from.beds) {
+        if (found || !other.now || other.now.admission.patient.fullName === patient.fullName) continue;
+        const { beds } = await read(nurse, `/admissions/${other.now.admission.id}/beds`);
+        for (const one of beds as { id: number; room: { id: number } }[]) {
+          const to = rooms.find(({ id }) => id === one.room.id)!;
+          const ill = to.beds.find(({ now }) => now && now.admission.patient.fullName !== patient.fullName);
+          if (found || to.id === from.id || !ill || risks.some(({ bedId }) => bedId === one.id)) continue;
+          found = { ill, other, from, to, bed: one.id };
+        }
+      }
+    const { ill, other, from, to, bed } = found!;
+    const place = (label: string) =>
+      nurse.locator('.beds li').filter({ has: nurse.getByText(`Bed ${label}`, { exact: true }) });
+
+    await ready(doctor, `/stays/${ill.now!.admission.id}`);
+    await press(doctor, 'Record a major disease');
+    await box(doctor).getByLabel('Disease').selectOption({ label: 'COVID-19 (Through the air)' });
+    await press(box(doctor), 'Save');
+    await expect(box(doctor)).toHaveCount(0);
+
+    // Reception learns that care is needed, and not which disease it is.
+    const told: Risk[] = await read(desk, `/beds/risks?roomId=${to.id}`);
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.every(({ disease }) => disease === null)).toBe(true);
+
+    await ready(nurse, `/beds/room/${from.id}`);
+    await place(other.label)
+      .getByRole('button', { name: /^Move / })
+      .click();
+    await box(nurse).getByLabel('To').selectOption(String(bed));
+    await expect(box(nurse).getByLabel('To').locator('option:checked')).toContainText('May carry a disease');
+    await expect(box(nurse).getByText('Someone in this room has COVID-19 now.')).toBeVisible();
+    await press(box(nurse), 'Move');
+    await expect(box(nurse).getByText(/Read the warning, then confirm the choice/)).toBeVisible();
+    await box(nurse).getByLabel('I know this, and choose this bed').check();
+    await press(box(nurse), 'Move');
+    await expect(box(nurse)).toHaveCount(0);
+
+    // The ill patient leaves the room, and the disease may stay behind on the bed.
+    await ready(nurse, `/beds/room/${to.id}`);
+    await place(ill.label)
+      .getByRole('button', { name: /^Move / })
+      .click();
+    const yes = box(nurse).getByLabel('I know this, and choose this bed');
+    if (await yes.count()) await yes.check();
+    await press(box(nurse), 'Move');
+    await expect(box(nurse)).toHaveCount(0);
+    await expect(place(ill.label).getByText('May carry a disease')).toBeAttached();
+    await place(ill.label).getByRole('button').first().click();
+    await box(nurse).getByLabel('The bed was fully disinfected just now').check();
+    await press(box(nurse), 'Save');
+    await expect(box(nurse)).toHaveCount(0);
+    const left: Risk[] = await read(nurse, `/beds/risks?roomId=${to.id}`);
+    expect(left.filter(({ bedId, kind }) => bedId === ill.id && kind === 'BED')).toEqual([]);
+    await ready(nurse, `/beds/bed/${ill.id}`);
+    await expect(nurse.getByText('Fully disinfected')).toBeVisible();
 
     await press(doctor, 'Recorded by mistake');
     await box(doctor).getByLabel('Reason').fill('عينة خاطئة');

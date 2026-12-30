@@ -15,7 +15,7 @@ flowchart LR
   subgraph server [One server, Docker Compose]
     web[Caddy<br/>HTTPS and the React screens] -->|/api| api[NestJS on Fastify]
     api --> mysql[(MySQL)]
-    api --> redis[(Redis<br/>sessions, limits, jobs)]
+    api --> redis[(Redis<br/>sessions, limits, jobs, kept answers)]
     api --> files[(Private files)]
     backup[Backup<br/>once a day, encrypted] --> mysql
     backup --> files
@@ -105,6 +105,27 @@ flowchart LR
 
 - An endpoint that does not say who may use it stops the server from starting.
 - Errors always look the same: `{ code, fields?, details? }`. The screens turn codes into words, in both languages.
+
+## Answers kept in Redis
+
+Slow answers, and those that every screen asks for again, are worked out once and kept: the bed map and its marks, how full the wards
+will be, the dashboard, the use of theatres, major diseases, late vaccines, the need for vaccines and the early warnings.
+
+```mermaid
+flowchart LR
+  ask[Someone asks] --> same{Kept, and no table<br/>changed since?}
+  same -->|yes| give[Give it]
+  same -->|no| work[Work it out in MySQL] --> keep[Keep it, encrypted] --> give
+  save[A change is saved] --> number[Its table gets a new number] -.-> same
+```
+
+- **A change shows at once.** The connection itself notices which tables a transaction changed, so no service can forget to say so. A transaction that is taken back changes nothing.
+- **Each answer names its tables** in [`kept.ts`](../api/src/database/kept.ts). A test runs every one on a full hospital and fails when a table is missing.
+- **Many who ask at once cause one piece of work.**
+- **Permissions are checked before every answer,** kept or not. What Redis holds is encrypted, as it has names in it.
+- **Redis may be away.** Then each answer is worked out again.
+- What ages by the clock has a limit: 20 seconds for the marks on beds, a minute for the dashboard, 10 minutes for the rest.
+- A change made straight in the database, outside the app, is seen after that limit or a restart.
 
 ## One program, any place
 

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { Redis } from 'ioredis';
 import { databaseAdapter } from '../src/database/client.js';
+import { endAllKept } from '../src/database/cache.service.js';
 import { emptyDatabase } from '../src/dummy/empty.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
@@ -13,6 +14,9 @@ export async function refill(address: string): Promise<void> {
     env: { ...process.env, DATABASE_URL: address },
     stdio: 'pipe',
   });
+  const redis = new Redis(process.env.TEST_REDIS_URL!);
+  await endAllKept(redis);
+  redis.disconnect();
 }
 
 /** Empties the test database and loads the invented clinic through the real migrations. */

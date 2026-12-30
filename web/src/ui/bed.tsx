@@ -19,12 +19,13 @@ export const HomeDrawing = () => (
   </svg>
 );
 
-/** Why a bed needs someone, the most pressing first. */
+/** Why a bed needs someone, the most pressing first. A germ is marked on an empty bed. */
 export const alarms = ['danger', 'signs', 'dose'] as const;
-export type Alarm = (typeof alarms)[number];
+export type Alarm = (typeof alarms)[number] | 'germ';
 const drawings: Record<Alarm, string> = {
   danger: 'M12 5v8M12 18v.01',
   signs: 'M3 12h4l3-7 4 14 3-7h4',
+  germ: 'M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.500 3.500M15.500 15.500L19 19M19 5l-3.500 3.500M8.500 15.500L5 19',
   dose: 'M5.5 13.5l8-8a3.54 3.54 0 0 1 5 5l-8 8a3.54 3.54 0 0 1-5-5zM9.5 9.5l5 5',
 };
 export const Mark = ({ kind }: { kind: Alarm }) => (

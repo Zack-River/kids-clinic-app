@@ -1,4 +1,5 @@
 import { Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { CacheService } from '../database/cache.service.js';
 import { Can, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Filters, Id, Input } from '../common/input.js';
@@ -24,6 +25,7 @@ export class VaccinesController {
     private readonly vaccinations: VaccinationsService,
     private readonly schedule: VaccineScheduleService,
     private readonly stock: StockService,
+    private readonly cache: CacheService,
   ) {}
 
   @Can('vaccine.read', "A patient's vaccine card and next doses")
@@ -60,7 +62,7 @@ export class VaccinesController {
   @Can('vaccine.read', 'Patients who are late for a dose')
   @Get('vaccines/late')
   late(@Filters(LateFilter) filter: LateFilter) {
-    return this.vaccinations.late(filter);
+    return this.cache.keep('lateVaccines', filter, () => this.vaccinations.late(filter));
   }
 
   @Can('vaccine.read', 'Vaccines and every version of their schedule')

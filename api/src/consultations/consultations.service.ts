@@ -20,6 +20,9 @@ export const NoteInput = z.object({
   version: version.optional(),
 });
 export type NoteInput = z.infer<typeof NoteInput>;
+/** Sent in the body, because an address ends up in logs. */
+export const SymptomText = z.object({ symptoms: text(5000) });
+export type SymptomText = z.infer<typeof SymptomText>;
 export const Signing = z.object({ version });
 export type Signing = z.infer<typeof Signing>;
 export const Addendum = z.object({ note: text(5000) });

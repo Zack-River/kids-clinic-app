@@ -19,7 +19,9 @@ import type {
   CancelAdmission,
   Discharge,
   MapFilter,
+  RisksFilter,
 } from './beds.schemas.js';
+import { bedRisks, shownRisks } from '../ward/risk.js';
 import { forecast } from './occupancy.js';
 
 const hour = 3_600_000;
@@ -157,6 +159,12 @@ export class BedsService {
     });
   }
 
+  /** Beds that may still carry a disease, for one patient or for anyone. */
+  async risks(actor: StaffActor, { admissionId, ...place }: RisksFilter) {
+    const found = await bedRisks(this.database, { ...place, forAdmission: admissionId });
+    return shownRisks(found, actor.can.has('ward'));
+  }
+
   async create(actor: StaffActor, input: AdmissionInput) {
     return this.database.write((tx) => this.request(tx, actor, input));
   }
@@ -215,11 +223,12 @@ export class BedsService {
     });
   }
 
-  private async keep(tx: Tx, actor: StaffActor, id: number, { bedId, version }: BedChoice): Promise<void> {
+  private async keep(tx: Tx, actor: StaffActor, id: number, { bedId, version, despiteRisk }: BedChoice): Promise<void> {
     const admission = await this.hold(tx, id, version);
     if (admission.status !== 'WAITING') throw new Problem('wrong_step', 409);
     await this.releaseReservation(tx, id);
     const { nightPrice } = await this.fit(tx, admission, bedId);
+    const risk = await this.weigh(tx, actor, id, bedId, despiteRisk);
     const startsAt = new Date(Math.max(admission.expectedFrom.getTime(), Date.now()));
     const endsAt = new Date(Math.max(admission.expectedTo.getTime(), startsAt.getTime() + day));
     await this.refuseOverlap(tx, bedId, startsAt, endsAt, id);
@@ -236,11 +245,11 @@ export class BedsService {
       },
     });
     await this.save(tx, admission, {});
-    await this.audit.record(tx, actor, { action: 'bed_reserved', type: 'Admission', id, after: { bedId } });
+    await this.audit.record(tx, actor, { action: 'bed_reserved', type: 'Admission', id, after: { bedId, ...risk } });
   }
 
   /** The patient is here and goes to the bed that was kept, or to another free one. */
-  admit(actor: StaffActor, id: number, { bedId, version }: AdmitInput): Promise<void> {
+  admit(actor: StaffActor, id: number, { bedId, version, despiteRisk }: AdmitInput): Promise<void> {
     return this.database.write(async (tx) => {
       const admission = await this.hold(tx, id, version);
       if (admission.status !== 'WAITING') throw new Problem('wrong_step', 409);
@@ -249,14 +258,20 @@ export class BedsService {
       if (!wanted) throw new Problem('check_fields', 422, { bedId: 'needed' });
       await this.releaseReservation(tx, id);
       const now = new Date();
+      const risk = await this.weigh(tx, actor, id, wanted, despiteRisk);
       await this.occupy(tx, actor, admission, wanted, now);
       await this.save(tx, admission, { status: 'ADMITTED', admittedAt: now });
-      await this.audit.record(tx, actor, { action: 'admitted', type: 'Admission', id, after: { bedId: wanted } });
+      await this.audit.record(tx, actor, {
+        action: 'admitted',
+        type: 'Admission',
+        id,
+        after: { bedId: wanted, ...risk },
+      });
     });
   }
 
   /** The old bed goes to cleaning, and the nights in each bed keep their own price. */
-  move(actor: StaffActor, id: number, { bedId, version }: BedChoice): Promise<void> {
+  move(actor: StaffActor, id: number, { bedId, version, despiteRisk }: BedChoice): Promise<void> {
     return this.database.write(async (tx) => {
       const admission = await this.hold(tx, id, version);
       if (admission.status !== 'ADMITTED') throw new Problem('wrong_step', 409);
@@ -265,6 +280,8 @@ export class BedsService {
       if (from.bedId === bedId) throw new Problem('same_bed', 409);
       // Both beds are held in one order, so two patients who swap wards cannot block each other.
       for (const one of [from.bedId, bedId].toSorted((a, b) => a - b)) await lock(tx, 'beds', one);
+      // Weighed before leaving, because whoever shares the room already is not at new risk.
+      const risk = await this.weigh(tx, actor, id, bedId, despiteRisk);
       await this.leave(tx, id, now);
       await this.occupy(tx, actor, admission, bedId, now);
       await this.save(tx, admission, {});
@@ -273,7 +290,7 @@ export class BedsService {
         type: 'Admission',
         id,
         before: { bedId: from.bedId },
-        after: { bedId },
+        after: { bedId, ...risk },
       });
     });
   }
@@ -307,7 +324,8 @@ export class BedsService {
     });
   }
 
-  setState(actor: StaffActor, bedId: number, { state }: BedStateInput): Promise<void> {
+  setState(actor: StaffActor, bedId: number, { state, disinfected }: BedStateInput): Promise<void> {
+    if (disinfected && !actor.can.has('ward')) throw forbidden();
     return this.database.write(async (tx) => {
       if (!(await lock(tx, 'beds', bedId))) throw notFound();
       const bed = await tx.bed.findUniqueOrThrow({ where: { id: bedId } });
@@ -315,8 +333,9 @@ export class BedsService {
         where: { bedId, status: stopped.includes(state) ? { in: ['RESERVED', 'OCCUPIED'] } : 'OCCUPIED' },
       });
       if (open) throw new Problem('bed_taken', 409);
-      await tx.bed.update({ where: { id: bedId }, data: { state } });
-      const [before, after] = [{ state: bed.state }, { state }];
+      const disinfectedAt = disinfected ? new Date() : undefined;
+      await tx.bed.update({ where: { id: bedId }, data: { state, disinfectedAt } });
+      const [before, after] = [{ state: bed.state }, { state, ...(disinfected && { disinfected }) }];
       await this.audit.record(tx, actor, { action: 'bed_state', type: 'Bed', id: bedId, before, after });
     });
   }
@@ -324,7 +343,7 @@ export class BedsService {
   /** The best bed for everyone who should come in by tomorrow, chosen together. */
   async suggest() {
     const now = Date.now();
-    const [waiting, beds, occupied] = await Promise.all([
+    const [waiting, beds, occupied, risks] = await Promise.all([
       this.database.admission.findMany({
         where: {
           status: 'WAITING',
@@ -347,7 +366,9 @@ export class BedsService {
         orderBy: { id: 'asc' },
       }),
       this.presentIn(this.database),
+      bedRisks(this.database),
     ]);
+    const risky = new Set(risks.map(({ bedId }) => bedId));
     const { placed } = assignBeds(
       waiting.map((one) => ({
         id: one.id,
@@ -365,6 +386,7 @@ export class BedsService {
         kind: room.kind,
         guests: room.guests,
         present: occupied.get(roomId) ?? [],
+        isRisky: risky.has(id),
       })),
     );
     const bedOf = new Map(beds.map((bed) => [bed.id, bed]));
@@ -377,6 +399,7 @@ export class BedsService {
         bed: bed ? { id: bed.id, label: bed.label, room: bed.room.name, departmentId: bed.room.departmentId } : null,
         otherWard: place?.otherWard ?? false,
         otherKind: place?.otherKind ?? false,
+        isRisky: place ? risky.has(place.bedId) : false,
       };
     });
   }
@@ -467,6 +490,18 @@ export class BedsService {
       }));
       return { ...ward, beds, inside: inside.length, learnedFrom: pastDays.length, days };
     });
+  }
+
+  /** Stops until someone who knows the risk decides. What they decided against is kept in the log. */
+  private async weigh(tx: Tx, actor: StaffActor, admissionId: number, bedId: number, despiteRisk: boolean) {
+    const risks = await bedRisks(tx, { bedId, forAdmission: admissionId });
+    if (!risks.length) return {};
+    if (!despiteRisk)
+      throw new Problem('bed_risk', 409, undefined, {
+        admissionId,
+        risks: shownRisks(risks, actor.can.has('ward')),
+      });
+    return { despiteRisk: [...new Set(risks.map(({ disease }) => disease.id))] };
   }
 
   /** Refuses the bed when it is not free, not clean, or not right for this patient. */

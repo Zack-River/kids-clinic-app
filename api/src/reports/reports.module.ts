@@ -1,4 +1,5 @@
 import { Controller, Get, Module, Res } from '@nestjs/common';
+import { CacheService } from '../database/cache.service.js';
 import type { FastifyReply } from 'fastify';
 import { Can, Section } from '../auth/access.js';
 import { Filters } from '../common/input.js';
@@ -9,12 +10,15 @@ import { ReportsService } from './reports.service.js';
 @Section('Reports')
 @Controller()
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Can('report.read', 'Visits, missed visits, waiting time and income')
   @Get('reports/dashboard')
   dashboard(@Filters(Range) range: Range) {
-    return this.reports.dashboard(range);
+    return this.cache.keep('dashboard', range, () => this.reports.dashboard(range));
   }
 
   @Can('report.read', 'Visits, income and time of each doctor, and the busy hours')

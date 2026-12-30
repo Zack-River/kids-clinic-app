@@ -56,7 +56,7 @@ interface History extends Place {
     admission: { id: number; patient: PatientLine };
     cases: Found[];
   }[];
-  changes: { id: number; by: string; state: string | null; at: string }[];
+  changes: { id: number; by: string; state: string | null; disinfected: boolean; at: string }[];
   staysInYear: number;
   usedShare: number;
   caution: (Found & { until: string })[];
@@ -127,7 +127,14 @@ export function BedHistoryPage() {
               rows={bed.changes}
               empty={t('bed.no-changes')}
               columns={[
-                { title: t('bed.state'), show: ({ state }) => code('bed', state) },
+                {
+                  title: t('bed.state'),
+                  show: ({ state, disinfected }) => (
+                    <>
+                      {code('bed', state)} {disinfected && <Badge tone="good">{t('risk.was-disinfected')}</Badge>}
+                    </>
+                  ),
+                },
                 { title: t('date'), show: ({ at }) => `${day(at)} ${time(at)}` },
                 { title: t('disease.by'), show: ({ by }) => <bdi>{by}</bdi> },
               ]}

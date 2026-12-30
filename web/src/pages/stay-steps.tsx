@@ -5,6 +5,7 @@ import { useCan } from '../lib/session.tsx';
 import type { PatientLine, Person } from '../lib/types.ts';
 import { Badge, type Tone } from '../ui/basics.tsx';
 import { Area, DialogButton, Form, Pick, ReasonButton, useOptions } from '../ui/form.tsx';
+import { BedPicker, RiskCheck, useRisks } from './bed-risk.tsx';
 import type { Ward } from './beds.tsx';
 
 export interface StayLine {
@@ -42,7 +43,7 @@ export function StayBadge({ status }: { status: StayLine['status'] }) {
   return <Badge tone={tones[status]}>{code('stay', status)}</Badge>;
 }
 
-function BedPick({ first }: { first?: number }) {
+function BedPick({ admissionId, first }: { admissionId: number; first?: number }) {
   const { t, named } = useText();
   const { data: wards = [] } = useRead<Ward[]>('/beds');
   const free = wards.flatMap((ward) =>
@@ -53,7 +54,19 @@ function BedPick({ first }: { first?: number }) {
     ),
   );
   const options = free.toSorted((one, two) => Number(two.value === first) - Number(one.value === first));
-  return <Pick key={options[0]?.value ?? 0} label={t('bed')} name="bedId" isNumber options={options} />;
+  return <BedPicker label={t('bed')} admissionId={admissionId} first={first} options={options} />;
+}
+
+/** The bed that was kept may have got a warning since. */
+function KeptBed({ admissionId, bedId }: { admissionId: number; bedId: number }) {
+  const { t } = useText();
+  const { data: risks = [] } = useRisks({ admissionId });
+  return (
+    <>
+      <p className="wide">{t('bed.kept')}</p>
+      <RiskCheck risks={risks.filter((one) => one.bedId === bedId)} />
+    </>
+  );
 }
 
 /** The buttons for a stay in its present state. */
@@ -63,7 +76,7 @@ export function StaySteps({ stay, suggested }: { stay: StayLine; suggested?: num
   const options = useOptions();
   const send = useSend();
   const { status, version } = stay;
-  const kept = stay.stays.some((one) => one.status === 'RESERVED');
+  const kept = stay.stays.find((one) => one.status === 'RESERVED');
   const go = (step: string, body: object) =>
     send.mutateAsync({ path: `/admissions/${stay.id}/${step}`, body: { ...body, version } });
   const withBed = (word: 'bed.reserve' | 'bed.admit' | 'bed.move', step: string, look: 'main' | 'plain') => (
@@ -76,7 +89,11 @@ export function StaySteps({ stay, suggested }: { stay: StayLine; suggested?: num
             close();
           }}
         >
-          {step === 'admit' && kept ? <p className="wide">{t('bed.kept')}</p> : <BedPick first={suggested} />}
+          {step === 'admit' && kept ? (
+            <KeptBed admissionId={stay.id} bedId={kept.bed.id} />
+          ) : (
+            <BedPick admissionId={stay.id} first={suggested} />
+          )}
         </Form>
       )}
     </DialogButton>

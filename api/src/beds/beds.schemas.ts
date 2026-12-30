@@ -42,9 +42,11 @@ export const AdmissionFilter = z.object({
 });
 export type AdmissionFilter = z.infer<typeof AdmissionFilter>;
 
-export const BedChoice = z.object({ bedId: id, version });
+/** Said by someone who was warned that the bed may carry a disease. */
+const despiteRisk = z.boolean().default(false);
+export const BedChoice = z.object({ bedId: id, version, despiteRisk });
 export type BedChoice = z.infer<typeof BedChoice>;
-export const AdmitInput = z.object({ bedId: id.optional(), version });
+export const AdmitInput = z.object({ bedId: id.optional(), version, despiteRisk });
 export type AdmitInput = z.infer<typeof AdmitInput>;
 export const BedPlan = z.object({
   choices: z
@@ -62,12 +64,18 @@ export const Discharge = z.object({
 export type Discharge = z.infer<typeof Discharge>;
 export const CancelAdmission = z.object({ reason: text(255), version });
 export type CancelAdmission = z.infer<typeof CancelAdmission>;
-export const BedStateInput = z.object({ state: z.enum(['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED']) });
+export const BedStateInput = z.object({
+  state: z.enum(['READY', 'CLEANING', 'REPAIR', 'BROKEN', 'REMOVED']),
+  /** Fully disinfected just now, so nothing of an earlier patient is left. */
+  disinfected: z.boolean().default(false),
+});
 export type BedStateInput = z.infer<typeof BedStateInput>;
 export const WardFilter = z.object({ departmentId: queryId.optional() });
 export type WardFilter = z.infer<typeof WardFilter>;
 export const MapFilter = WardFilter.extend({ roomId: queryId.optional() });
 export type MapFilter = z.infer<typeof MapFilter>;
+export const RisksFilter = MapFilter.extend({ admissionId: queryId.optional() });
+export type RisksFilter = z.infer<typeof RisksFilter>;
 
 const whole = (min: number, max: number) => z.number().int().min(min).max(max);
 export const SignsInput = z.object({

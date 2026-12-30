@@ -2,12 +2,16 @@ import { Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import { Can, Section } from '../auth/access.js';
 import { Me, type StaffActor } from '../auth/actor.js';
 import { Id, Input } from '../common/input.js';
-import { Addendum, ConsultationsService, NoteInput, Signing } from './consultations.service.js';
+import { IllnessService } from '../illness/illness.service.js';
+import { Addendum, ConsultationsService, NoteInput, Signing, SymptomText } from './consultations.service.js';
 
 @Section('Medical notes')
 @Controller()
 export class ConsultationsController {
-  constructor(private readonly consultations: ConsultationsService) {}
+  constructor(
+    private readonly consultations: ConsultationsService,
+    private readonly illness: IllnessService,
+  ) {}
 
   @Can('medical', "A visit's note")
   @Get('visits/:id/consultation')
@@ -19,6 +23,13 @@ export class ConsultationsController {
   @Put('visits/:id/consultation')
   save(@Id() id: number, @Input(NoteInput) input: NoteInput, @Me() me: StaffActor) {
     return this.consultations.save(me, id, input);
+  }
+
+  @Can('medical', 'Common illnesses that fit the symptoms, learned from the signed notes. Signs of danger come first')
+  @Post('visits/:id/possible-illnesses')
+  @HttpCode(200)
+  possible(@Id() id: number, @Input(SymptomText) { symptoms }: SymptomText) {
+    return this.illness.possible(id, symptoms);
   }
 
   @Can('medical', "A patient's notes, newest first")

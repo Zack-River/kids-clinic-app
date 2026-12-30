@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { hashPassword } from '../common/secret.js';
+import { Redis } from 'ioredis';
+import { endAllKept } from '../database/cache.service.js';
 import { databaseAdapter } from '../database/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { fillClinic, inventedFooter } from './clinic.js';
@@ -57,6 +59,12 @@ if (import.meta.main) {
       hospital: process.argv.includes('--hospital'),
       large: process.argv.includes('--large'),
     });
+    // The running server must not go on showing what was there before.
+    if (process.env.REDIS_URL) {
+      const redis = new Redis(process.env.REDIS_URL);
+      await endAllKept(redis);
+      redis.disconnect();
+    }
     console.log(
       'The dummy data is ready. Sign in as owner, manager, doctor, nurse or reception, with DUMMY_PASSWORD from .env.',
     );
