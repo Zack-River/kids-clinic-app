@@ -97,8 +97,8 @@ order lets fewer patients of level 3 be seen within their hour (72% against 97%)
 ## How it was checked
 
 - 229 written test cases, covered by 570 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
-- With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 170 ms, bookings within 162 ms and the map of all beds within a quarter of a second, on one ordinary computer. [All times](docs/SPEED.md).
-- 66 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
+- With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 140 ms, bookings within 130 ms and the map of all beds within 70 ms, on one ordinary computer. [All times](docs/SPEED.md).
+- 68 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
 ## Start it
