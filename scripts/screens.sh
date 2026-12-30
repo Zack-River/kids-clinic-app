@@ -9,11 +9,11 @@ $all rm -sf api-test web-test </dev/null >/dev/null 2>&1
 $all up -d --wait --wait-timeout 90 web-test </dev/null || { $all logs --tail 40 api-test web-test; $all rm -sf api-test web-test; exit 1; }
 result=0
 if [ "$ONLY" != hospital ]; then
-  $all run --rm --no-deps -T screens npx playwright test "$@" </dev/null || result=1
+  $all run --rm --no-deps -T -e GALLERY screens npx playwright test "$@" </dev/null || result=1
 fi
 if [ "$ONLY" != clinic ]; then
   $all exec -T api-test npm run dummy -- --hospital </dev/null >/dev/null &&
-    $all run --rm --no-deps -T -e HOSPITAL=1 screens npx playwright test "$@" </dev/null || result=1
+    $all run --rm --no-deps -T -e HOSPITAL=1 -e GALLERY screens npx playwright test "$@" </dev/null || result=1
 fi
 [ $result = 0 ] || $all logs --no-color api-test | grep -v 'LOG' | tail -20
 [ -n "$KEEP" ] || $all rm -sf api-test web-test

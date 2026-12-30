@@ -22,9 +22,7 @@ export function PatientCare() {
     <>
       {can('bed.read') && (
         <Card title={t('stays')} actions={can('admit') && <AskBed patient={patient} />}>
-          {(['WAITING', 'ADMITTED', 'DISCHARGED'] as const).map((status) => (
-            <Stays key={status} patientId={patientId} status={status} />
-          ))}
+          <Stays patientId={patientId} />
         </Card>
       )}
       {can('surgery.read') && (
@@ -60,26 +58,30 @@ export function PatientCare() {
   );
 }
 
-function Stays({ patientId, status }: { patientId: number; status: StayLine['status'] }) {
+function Stays({ patientId }: { patientId: number }) {
   const { t, code, named, day } = useText();
-  const { data = [], isLoading } = useRead<StayLine[]>(`/admissions${search({ patientId, status })}`);
-  if (isLoading || (!data.length && status !== 'DISCHARGED')) return null;
+  // A patient's list holds every stay, the newest first, whatever its state.
+  const rows = useRead<StayLine[]>(`/admissions${search({ patientId })}`);
   return (
-    <Table
-      label={`${t('stays')}: ${code('stay', status)}`}
-      rows={data}
-      empty={t('stays.none')}
-      columns={[
-        {
-          title: t('date'),
-          show: (one) => <Link to={`/stays/${one.id}`}>{day(one.admittedAt ?? one.expectedFrom)}</Link>,
-        },
-        { title: t('department'), show: (one) => named(one.department) },
-        { title: t('stay.left'), show: (one) => (one.endedAt ? day(one.endedAt) : '–') },
-        { title: t('outcome'), show: (one) => (one.outcome ? code('outcome', one.outcome) : '–') },
-        { title: t('state'), phone: 'corner', show: (one) => <StayBadge status={one.status} /> },
-      ]}
-    />
+    <Loaded from={rows}>
+      {(list) => (
+        <Table
+          label={t('stays')}
+          rows={list}
+          empty={t('stays.none')}
+          columns={[
+            {
+              title: t('date'),
+              show: (one) => <Link to={`/stays/${one.id}`}>{day(one.admittedAt ?? one.expectedFrom)}</Link>,
+            },
+            { title: t('department'), show: (one) => named(one.department) },
+            { title: t('stay.left'), show: (one) => (one.endedAt ? day(one.endedAt) : '–') },
+            { title: t('outcome'), show: (one) => (one.outcome ? code('outcome', one.outcome) : '–') },
+            { title: t('state'), phone: 'corner', show: (one) => <StayBadge status={one.status} /> },
+          ]}
+        />
+      )}
+    </Loaded>
   );
 }
 

@@ -5,6 +5,195 @@ Written by `scripts/tables.mjs` from the schema file. Do not edit. The reasons a
 68 tables. PK is the key, FK a link, UK a value that cannot repeat.
 Most tables also name the staff member who wrote the row. Those links are drawn only where they matter.
 
+## All tables on one page
+
+Each colour is one part of the app. [A poster with every column](database.svg) is easier to zoom into, and each part is drawn below.
+
+```mermaid
+erDiagram
+  direction LR
+  classDef area0 fill:#d9eeea,stroke:#0d5c57,color:#12302f
+  users:::area0
+  doctor_hours:::area0
+  doctor_absences:::area0
+  settings:::area0
+  audit_logs:::area0
+  classDef area1 fill:#ffe4da,stroke:#0d5c57,color:#12302f
+  guardians:::area1
+  patients:::area1
+  patient_guardians:::area1
+  consents:::area1
+  attachments:::area1
+  classDef area2 fill:#ebe4ff,stroke:#0d5c57,color:#12302f
+  visits:::area2
+  queue_days:::area2
+  measurements:::area2
+  payments:::area2
+  ledger_entries:::area2
+  classDef area3 fill:#d8f3e2,stroke:#0d5c57,color:#12302f
+  consultations:::area3
+  consultation_addenda:::area3
+  diagnoses:::area3
+  allergies:::area3
+  classDef area4 fill:#ffe9dc,stroke:#0d5c57,color:#12302f
+  drug_families:::area4
+  ingredients:::area4
+  medicines:::area4
+  medicine_ingredients:::area4
+  dose_rules:::area4
+  prescriptions:::area4
+  prescription_items:::area4
+  prescription_templates:::area4
+  prescription_template_items:::area4
+  classDef area5 fill:#dbe9f8,stroke:#0d5c57,color:#12302f
+  vaccines:::area5
+  vaccine_schedule:::area5
+  vaccine_batches:::area5
+  vaccinations:::area5
+  stock_moves:::area5
+  growth_references:::area5
+  classDef area6 fill:#f8dfeb,stroke:#0d5c57,color:#12302f
+  messages:::area6
+  classDef area7 fill:#fff3c4,stroke:#0d5c57,color:#12302f
+  gates:::area7
+  gate_calls:::area7
+  classDef area8 fill:#dfefdd,stroke:#0d5c57,color:#12302f
+  departments:::area8
+  services:::area8
+  positions:::area8
+  position_permissions:::area8
+  custom_fields:::area8
+  custom_options:::area8
+  custom_answers:::area8
+  classDef area9 fill:#ffd6e2,stroke:#0d5c57,color:#12302f
+  rooms:::area9
+  beds:::area9
+  admissions:::area9
+  bed_stays:::area9
+  vital_signs:::area9
+  ward_notes:::area9
+  ward_medicines:::area9
+  ward_doses:::area9
+  diseases:::area9
+  disease_cases:::area9
+  classDef area10 fill:#d3e8ff,stroke:#0d5c57,color:#12302f
+  theatres:::area10
+  equipment:::area10
+  procedures:::area10
+  procedure_equipment:::area10
+  surgeries:::area10
+  surgery_members:::area10
+  safety_checks:::area10
+  classDef area11 fill:#e8e1f9,stroke:#0d5c57,color:#12302f
+  emergency_cases:::area11
+  test_types:::area11
+  test_orders:::area11
+  classDef area12 fill:#e0e7ee,stroke:#0d5c57,color:#12302f
+  insurers:::area12
+  policies:::area12
+  bills:::area12
+  bill_lines:::area12
+  positions |o--o{ users : position
+  departments |o--o{ users : department
+  users ||--o{ doctor_hours : doctor
+  users ||--o{ doctor_absences : doctor
+  guardians |o--o{ audit_logs : guardian
+  patient_guardians |o--o| patients : primaryGuardian
+  patients ||--o{ patient_guardians : patient
+  guardians ||--o{ patient_guardians : guardian
+  patient_guardians ||--o{ consents : link
+  attachments |o--o{ consents : attachment
+  patients ||--o{ attachments : patient
+  visits |o--o{ attachments : visit
+  patients ||--o{ visits : patient
+  users ||--o{ visits : doctor
+  users |o--o{ visits : createdBy
+  users |o--o{ visits : cancelledBy
+  patient_guardians |o--o{ visits : requestedBy
+  departments |o--o{ visits : department
+  services |o--o{ visits : service
+  gates ||--o{ gate_calls : gate
+  visits ||--o| measurements : visit
+  bills |o--o{ payments : bill
+  visits |o--o{ payments : visit
+  payments |o--o| payments : reverses
+  payments |o--o| payments : billReverses
+  visits ||--o| consultations : visit
+  consultations ||--o{ consultation_addenda : consultation
+  consultations ||--o{ diagnoses : consultation
+  patients ||--o{ allergies : patient
+  ingredients |o--o{ allergies : ingredient
+  drug_families |o--o{ allergies : family
+  drug_families |o--o{ ingredients : family
+  medicines ||--o{ medicine_ingredients : medicine
+  ingredients ||--o{ medicine_ingredients : ingredient
+  ingredients ||--o{ dose_rules : ingredient
+  consultations ||--o{ prescriptions : consultation
+  users ||--o{ prescriptions : doctor
+  prescriptions ||--o{ prescription_items : prescription
+  medicines |o--o{ prescription_items : medicine
+  prescription_templates ||--o{ prescription_template_items : template
+  medicines ||--o{ prescription_template_items : medicine
+  vaccines ||--o{ vaccine_schedule : vaccine
+  vaccines ||--o{ vaccine_batches : vaccine
+  patients ||--o{ vaccinations : patient
+  vaccines ||--o{ vaccinations : vaccine
+  vaccine_batches |o--o{ vaccinations : batch
+  visits |o--o{ vaccinations : visit
+  vaccine_batches ||--o{ stock_moves : batch
+  vaccinations |o--o{ stock_moves : vaccination
+  consents ||--o{ messages : consent
+  visits |o--o{ messages : visit
+  vaccine_schedule |o--o{ messages : schedule
+  positions ||--o{ position_permissions : position
+  departments |o--o{ services : department
+  departments |o--o{ custom_fields : department
+  custom_fields ||--o{ custom_options : field
+  custom_fields ||--o{ custom_answers : field
+  patients |o--o{ custom_answers : patient
+  visits |o--o{ custom_answers : visit
+  admissions |o--o{ custom_answers : admission
+  surgeries |o--o{ custom_answers : surgery
+  departments ||--o{ rooms : department
+  rooms ||--o{ beds : room
+  patients ||--o{ admissions : patient
+  departments ||--o{ admissions : department
+  admissions ||--o{ bed_stays : admission
+  beds ||--o{ bed_stays : bed
+  admissions |o--o{ vital_signs : admission
+  emergency_cases |o--o{ vital_signs : emergency
+  admissions ||--o{ ward_notes : admission
+  admissions ||--o{ ward_medicines : admission
+  medicines ||--o{ ward_medicines : medicine
+  ward_medicines ||--o{ ward_doses : wardMedicine
+  admissions ||--o{ disease_cases : admission
+  diseases ||--o{ disease_cases : disease
+  departments ||--o{ theatres : department
+  departments ||--o{ procedures : department
+  procedures ||--o{ procedure_equipment : procedure
+  equipment ||--o{ procedure_equipment : equipment
+  patients ||--o{ surgeries : patient
+  admissions |o--o{ surgeries : admission
+  procedures ||--o{ surgeries : procedure
+  theatres |o--o{ surgeries : theatre
+  surgeries ||--o{ surgery_members : surgery
+  users ||--o{ surgery_members : user
+  surgeries ||--o{ safety_checks : surgery
+  patients |o--o{ emergency_cases : patient
+  admissions |o--o| emergency_cases : admission
+  patients ||--o{ test_orders : patient
+  test_types ||--o{ test_orders : testType
+  visits |o--o{ test_orders : visit
+  admissions |o--o{ test_orders : admission
+  emergency_cases |o--o{ test_orders : emergency
+  patients ||--o{ policies : patient
+  insurers ||--o{ policies : insurer
+  patients ||--o{ bills : patient
+  admissions |o--o| bills : admission
+  policies |o--o{ bills : policy
+  bills ||--o{ bill_lines : bill
+```
+
 ## Staff, settings and the change log
 
 ```mermaid

@@ -122,6 +122,10 @@ test.describe('a patient through the hospital', () => {
     });
     await press(box(nurse), 'Save');
     await expect(nurse.getByRole('table', { name: 'Vital signs' }).getByText('97%')).toBeVisible();
+
+    // The patient's file lists this stay, and lists it once.
+    await ready(nurse, `/patients/${patient.id}/care`);
+    await expect(nurse.getByRole('table', { name: 'Stays' }).locator(`a[href="${stay}"]`)).toHaveCount(1);
   });
 
   test('P16-10 the map leads to a room, its beds have their colours, and a bed opens the patient', async () => {

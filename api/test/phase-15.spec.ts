@@ -80,6 +80,10 @@ describe('phase 15: emergency, tests and bills', () => {
       data: { arrivedAt: new Date(Date.now() - 3 * 3_600_000) },
     });
     expect(await board()).toEqual([serious, calm, fresh]);
+    const justCame = new Date(Math.ceil(Date.now() / 1000) * 1000 + 1000);
+    await clinic.database.emergencyCase.update({ where: { id: fresh }, data: { arrivedAt: justCame } });
+    const { waiting } = (await nurse.get('/emergency')).body;
+    expect(waiting.find(({ id }: { id: number }) => id === fresh).waited).toBe(0);
     expect((await urgent(nurse, fresh, 'triage', { level: 5, signs: bad, reason: 'قياس خاطئ' })).status).toBe(200);
     expect((await nurse.get('/emergency/quality')).status).toBe(200);
   });

@@ -99,7 +99,8 @@ export class EmergencyService {
       .filter(({ status }) => status !== 'IN_CARE')
       .toSorted((one, two) => rank(two, now) - rank(one, now) || one.arrivedAt.getTime() - two.arrivedAt.getTime())
       .map((row) => {
-        const waited = Math.floor((now - row.arrivedAt.getTime()) / minute);
+        // The database rounds to a whole second, so someone who just came may seem to come in a moment.
+        const waited = Math.max(0, Math.floor((now - row.arrivedAt.getTime()) / minute));
         const limit = waitLimit[row.level ?? 3];
         return { ...row, waited, limit, isLate: waited > limit };
       });

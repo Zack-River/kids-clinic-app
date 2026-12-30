@@ -157,8 +157,10 @@ To start with an empty clinic instead, skip step 3 and follow [PRODUCTION.md](do
 
 | File | What it answers |
 | --- | --- |
+| [SCREENS.md](docs/SCREENS.md) | A picture of every page, 100 in all, and who can open it |
+| [DIAGRAMS.md](docs/DIAGRAMS.md) | The whole system in drawings: people, server, data flow, database, important steps |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts work together, with drawings |
-| [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds |
+| [DATABASE.md](docs/DATABASE.md), [TABLES.md](docs/TABLES.md) | Why the tables look this way, and what each one holds. [All 68 on one drawing](docs/database.svg) |
 | [ENGINE.md](docs/ENGINE.md), [MEASURED.md](docs/MEASURED.md) | How the predictions work, where they are weak, and what they achieve |
 | [PLAN.md](docs/PLAN.md) | The seventeen phases and their test cases |
 | [PACKAGES.md](docs/PACKAGES.md) | Known faults in packages, and why none reaches a clinic |

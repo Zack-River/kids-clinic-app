@@ -1,16 +1,16 @@
 # Database
 
-MySQL 8.4 with InnoDB. The drawings of every table are in [TABLES.md](TABLES.md), and the source is
+MySQL 8.4 with InnoDB. [All tables on one page](TABLES.md#all-tables-on-one-page), then each part with its columns, are in [TABLES.md](TABLES.md), and the source is
 [schema.prisma](../api/prisma/schema.prisma).
 
 ## The main path
 
 ```mermaid
 erDiagram
-  children ||--o{ child_guardians : has
-  guardians ||--o{ child_guardians : "cares for"
-  child_guardians ||--o{ consents : gives
-  children ||--o{ visits : attends
+  patients ||--o{ patient_guardians : has
+  guardians ||--o{ patient_guardians : "cares for"
+  patient_guardians ||--o{ consents : gives
+  patients ||--o{ visits : attends
   users ||--o{ visits : sees
   visits ||--o| measurements : "measured in"
   visits ||--o| consultations : "written in"
@@ -18,7 +18,7 @@ erDiagram
   consultations ||--o{ diagnoses : names
   consultations ||--o{ prescriptions : orders
   prescriptions ||--|{ prescription_items : lists
-  children ||--o{ vaccinations : receives
+  patients ||--o{ vaccinations : receives
   vaccine_batches |o--o{ vaccinations : "comes from"
   vaccine_batches ||--o{ stock_moves : "counted by"
   consents ||--o{ messages : allows
@@ -57,7 +57,7 @@ erDiagram
 Every table is in third normal form: a fact is written once, in the table of the thing it describes.
 
 - **Lists are rows, not text.** Diagnoses, prescription items, ingredients and doctor hours each have a table.
-- **Links between two things have their own table.** `child_guardians` says who a child's guardians are, and `medicine_ingredients` what a medicine holds.
+- **Links between two things have their own table.** `patient_guardians` says who a child's guardians are, and `medicine_ingredients` what a medicine holds.
 - **Sums are not stored.** What a visit still owes is its fee minus its payments. The doses left in a batch are the sum of its stock moves.
 - **Age is not stored.** It comes from the birth date.
 - **A link never repeats what it can reach.** A prescription points to its note, the note to its visit, and the visit to the child.
@@ -70,10 +70,10 @@ Every table is in third normal form: a fact is written once, in the table of the
 | `prescriptions.weight_kg` | The weight the dose was checked with |
 | `visits.fee` | A new price must not change old visits |
 | `audit_logs.actor_name` | The log stays readable, and also keeps names that failed to sign in |
-| `children.search_name`, `guardians.search_name` | The same name without Arabic spelling differences, for the search index |
+| `patients.search_name`, `guardians.search_name` | The same name without Arabic spelling differences, for the search index |
 | `consultations.doctor_id`, `prescriptions.doctor_id` | The person who wrote it, who may not be the one it was booked with |
 | `queue_days.last_number` | One row to lock, so two patients never get the same number |
-| `child_id` beside a link, in `attachments`, `vaccinations`, `messages` and `consents` | Part of a double key: the database itself refuses a file or a consent of another child |
+| `patient_id` beside a link, in `attachments`, `vaccinations`, `messages` and `consents` | Part of a double key: the database itself refuses a file or a consent of another child |
 
 ## Rules the database keeps by itself
 
