@@ -3,7 +3,7 @@ import type { Queue } from 'bullmq';
 import { addDays, localDay, momentAt } from '../src/common/clock.js';
 import { fillClinic } from '../src/dummy/clinic.js';
 import { emptyDatabase } from '../src/dummy/empty.js';
-import { loadDummyData } from '../src/dummy/load.js';
+import { loadDummyData, renewDummyData } from '../src/dummy/load.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
 import { MessagesService } from '../src/messages/messages.service.js';
 import { RemindersService } from '../src/messages/reminders.service.js';
@@ -415,4 +415,36 @@ describe('phase 7: reminders and the parent portal', () => {
     }
     expect((await (await clinic.asParent()).get('/portal/me')).body.patients.length).toBeGreaterThan(0);
   }, 60_000);
+
+  it('P7-15 renews an old invented hospital for today, and refuses anyone who may be real', async () => {
+    const db = clinic.database;
+    const options = { password: 'a password for tests', timezone: clinic.config.timezone };
+    const visitsToday = () => db.visit.count({ where: { queueDate: new Date(today()) } });
+    const arrivals = () => db.emergencyCase.count({ where: { arrivedAt: { gt: new Date(Date.now() - 86_400_000) } } });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 3 * 86_400_000 });
+    try {
+      await loadDummyData(db, { ...options, replace: true, hospital: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect([await visitsToday(), await arrivals()]).toEqual([0, 0]);
+
+    const guardian = await db.guardian.findFirstOrThrow();
+    await db.guardian.update({ where: { id: guardian.id }, data: { phone: '+201000000000' } });
+    await expect(renewDummyData(db, options)).rejects.toThrow('may hold real people');
+    expect(await db.guardian.count({ where: { phone: '+201000000000' } })).toBe(1);
+    await db.guardian.update({ where: { id: guardian.id }, data: { phone: guardian.phone } });
+
+    const [patients, beds] = [await db.patient.count(), await db.bed.count()];
+    await renewDummyData(db, options);
+    expect([await db.patient.count(), await db.bed.count()]).toEqual([patients, beds]);
+    expect(await visitsToday()).toBeGreaterThan(0);
+    expect(await arrivals()).toBeGreaterThan(0);
+
+    await db.setting.update({ where: { key: 'print_footer' }, data: { value: 'عيادة حقيقية' } });
+    await expect(renewDummyData(db, options)).rejects.toThrow('may hold real people');
+    expect(await db.patient.count()).toBe(patients);
+    await emptyDatabase(db);
+    await expect(renewDummyData(db, options)).rejects.toThrow('is empty');
+  }, 120_000);
 });

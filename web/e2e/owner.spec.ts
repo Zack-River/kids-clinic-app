@@ -10,8 +10,12 @@ test('P8-15 the owner changes the period and reads doctors, debts and the team',
   await expect(page.getByText(/^Compared with /)).not.toHaveText(note);
 
   const tabs = page.getByRole('navigation', { name: 'Dashboard' });
+  // The clinic collects more than visits bring in, so only the doctors' page speaks of visits.
+  await expect(page.getByText('Collected from patients')).toBeVisible();
+  await expect(page.getByText('Income from visits')).toHaveCount(0);
   await tabs.getByRole('link', { name: 'Doctors' }).click();
   await expect(page.getByRole('row').filter({ hasText: 'د. ليلى منصور' })).toHaveCount(1);
+  await expect(page.getByRole('columnheader', { name: 'Income from visits' })).toBeVisible();
   await tabs.getByRole('link', { name: 'Unpaid' }).click();
   await expect(page.getByText('Still owed')).toBeVisible();
   await tabs.getByRole('link', { name: 'Team' }).click();

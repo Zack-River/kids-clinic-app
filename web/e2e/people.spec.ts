@@ -146,6 +146,26 @@ test('P8-12 the tour runs to its end, can be skipped, and does not come back', a
   await expect(tour).toHaveCount(0);
 });
 
+test('P8-16 the tour folds away when a page is opened, and goes on from the same step', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: stateOf('NURSE') });
+  const page = await context.newPage();
+  await page.goto('/today');
+  const tour = page.getByRole('region', { name: 'جولة سريعة' });
+  await tour.getByRole('button', { name: 'التالي' }).click();
+  await expect(tour).toContainText('خطوة 2 من 4');
+  await page.getByRole('link', { name: 'التطعيمات', exact: true }).click();
+  await expect(tour).not.toContainText('خطوة');
+  await expect(page.locator('a.spot')).toHaveCount(0);
+  expect((await tour.boundingBox())!.height).toBeLessThan(80);
+  await tour.getByRole('button', { name: 'أكمل الجولة' }).click();
+  await expect(tour).toContainText('خطوة 2 من 4');
+  await page.getByRole('link', { name: 'الأطفال', exact: true }).click();
+  await page.reload();
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(tour).toHaveCount(0);
+  await context.close();
+});
+
 test('P9-03 the owner sees a warning when the backups stop', async ({ browser }) => {
   const page = await open(browser, 'OWNER');
   await page.route('**/api/reports/system', (route) =>

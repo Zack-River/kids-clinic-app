@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { call, queryClient, useRead } from './lib/api.ts';
 import { LanguageSwitch, useText } from './lib/language.tsx';
@@ -60,11 +60,20 @@ export function Shell() {
   const [chosen, setStep] = useState<number | null>();
   // The first visit on a device starts the tour by itself.
   const step = chosen === undefined ? (localStorage.getItem(tourKey) ? null : 0) : chosen;
+  // Opening a page folds the card, so that it never hides the work.
+  const [folded, setFolded] = useState(false);
   const mine = items.filter(([, ...permissions]) => permissions.some(can));
 
   function endTour() {
     localStorage.setItem(tourKey, '1');
     setStep(null);
+  }
+  function foldTour({ target }: MouseEvent) {
+    const link = (target as Element).closest('a');
+    if (step === null || !link || link.hash) return;
+    localStorage.setItem(tourKey, '1');
+    setStep(step);
+    setFolded(true);
   }
   async function signOut() {
     await call('POST', '/auth/sign-out');
@@ -72,13 +81,14 @@ export function Shell() {
     void navigate('/sign-in');
   }
   const shown = step === null ? null : (mine[step]?.[0] ?? null);
+  const spot = folded ? null : shown;
 
   return (
-    <div className="shell">
+    <div className="shell" onClickCapture={foldTour}>
       <a className="skip" href="#content">
         {t('skip')}
       </a>
-      <aside className={open || shown ? 'side open' : 'side'}>
+      <aside className={open || spot ? 'side open' : 'side'}>
         <div className="brand">
           <Mark />
           <strong>{clinic?.name}</strong>
@@ -97,7 +107,7 @@ export function Shell() {
             <NavLink
               key={item}
               to={`/${item}`}
-              className={({ isActive }) => [isActive && 'active', shown === item && 'spot'].filter(Boolean).join(' ')}
+              className={({ isActive }) => [isActive && 'active', spot === item && 'spot'].filter(Boolean).join(' ')}
             >
               <Icon name={item} />
               {t(`nav.${item}`)}
@@ -117,7 +127,14 @@ export function Shell() {
               </span>
             </NavLink>
             <LanguageSwitch />
-            <button type="button" className="link" onClick={() => setStep(0)}>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setStep(0);
+                setFolded(false);
+              }}
+            >
               {t('tour.again')}
             </button>
             <button type="button" className="link" onClick={signOut}>
@@ -129,7 +146,17 @@ export function Shell() {
           <Outlet />
         </main>
       </div>
-      {step !== null && shown && (
+      {step !== null && shown && folded && (
+        <section className="tour folded" aria-label={t('tour')}>
+          <Button look="main" onClick={() => setFolded(false)}>
+            {t('tour.go-on')}
+          </Button>
+          <Button look="quiet" onClick={endTour}>
+            {t('tour.skip')}
+          </Button>
+        </section>
+      )}
+      {step !== null && shown && !folded && (
         <section className="tour" aria-label={t('tour')} aria-live="polite">
           <p className="muted">{t('tour.step', { n: step + 1, all: mine.length })}</p>
           <h2>{t(`nav.${shown}`)}</h2>

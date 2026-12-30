@@ -2,7 +2,7 @@
 
 Written by `scripts/phase.mjs`. Do not edit.
 
-584 tests, 0 failed. Checked up to phase 16.
+586 tests, 0 failed. Checked up to phase 16.
 
 ## Phase 0
 
@@ -156,6 +156,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P7-12 | The dummy data loads into an empty clinic, and replaces a full one only when told to | 1 | Passed |
 | P7-13 | A parent cannot use any staff endpoint | 2 | Passed |
 | P7-14 | No parent can ask for a visit while the clinic has booking closed | 1 | Passed |
+| P7-15 | Old dummy data is built again for today, and never where someone real may be | 1 | Passed |
 
 ## Phase 8
 
@@ -176,6 +177,7 @@ Written by `scripts/phase.mjs`. Do not edit.
 | P8-13 | Every page fits every size, from a small phone to a wide screen, in both languages | 20 | Passed |
 | P8-14 | A waiting family plays both games by touch or keyboard, and is told when their turn comes | 4 | Passed |
 | P8-15 | The owner compares periods, sees debts and staff, and closes booking or refunds | 3 | Passed |
+| P8-16 | The guided tour makes room when a page is opened, and goes on where it stopped | 1 | Passed |
 
 ## Phase 9
 

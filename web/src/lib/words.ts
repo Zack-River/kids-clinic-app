@@ -88,6 +88,7 @@ export const words = {
   tour: ['جولة سريعة', 'Quick tour'],
   'tour.again': ['الجولة', 'Tour'],
   'tour.skip': ['تخطي الجولة', 'Skip the tour'],
+  'tour.go-on': ['أكمل الجولة', 'Continue the tour'],
   'tour.done': ['ابدأ', 'Start'],
   'tour.step': ['خطوة {n} من {all}', 'Step {n} of {all}'],
   'tour.dashboard': [
@@ -530,6 +531,7 @@ export const words = {
   owed: ['المتأخرات', 'Unpaid'],
   team: ['الفريق', 'Team'],
   income: ['دخل الكشوفات', 'Income from visits'],
+  'income.all': ['المحصّل من المرضى', 'Collected from patients'],
   range: ['المدة', 'Period'],
   'range.own': ['مدة أخرى', 'Other dates'],
   'range.week': ['آخر 7 أيام', 'Last 7 days'],

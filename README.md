@@ -99,8 +99,8 @@ order lets fewer patients of level 3 be seen within their hour (72% against 97%)
 
 ## How it was checked
 
-- 236 written test cases, covered by 584 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
-- With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 250 ms, bookings within 200 ms and the map of all beds within 120 ms, on one ordinary computer. Times change with each run; the last full checks all met these. [All times](docs/SPEED.md).
+- 238 written test cases, covered by 586 automated tests in the API, a real browser and the production setup. [Every case and its result](docs/TESTS.md).
+- With 120,000 invented patients and 1,000 beds, 95% of searches were answered within 300 ms, bookings within 210 ms and the map of all beds within 160 ms, on one ordinary computer. Times change with each run; the last full checks all met these. [All times](docs/SPEED.md).
 - 69 tables. Each frequent query is tested to use an index. [Why the tables look this way](docs/DATABASE.md).
 - Every page is opened in both languages at 12 screen sizes, from a 320-pixel phone to a 2560-pixel screen, and nothing may stick out.
 
@@ -139,6 +139,14 @@ This is the whole app, with every feature on. You need Docker and about 2 GB of 
 
 Open http://localhost:8080 and sign in as `owner`, `manager`, `doctor`, `nurse` or `reception`.
 All five use the `DUMMY_PASSWORD` in your `.env`.
+
+The invented day is built around the moment you load it, so it looks old a day later. This builds it again for today:
+
+```sh
+docker compose -f compose.prod.yaml exec api node dist/dummy/load.js --renew
+```
+
+It removes whatever you changed or added while trying the app. It refuses a clinic that may hold real people.
 
 Parents sign in at http://localhost:8080/parent/sign-in with a phone number and a code. As `reception`, open a child's file and
 choose **Sign-in code** beside a guardian to get one.

@@ -903,6 +903,11 @@ summary {
   gap: 0.5rem;
   z-index: 4;
 }
+.tour.folded {
+  width: auto;
+  padding: 0.5rem;
+  display: flex;
+}
 
 /* Pages outside the frame */
 .poster-page {

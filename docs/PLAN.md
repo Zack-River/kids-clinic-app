@@ -168,6 +168,7 @@ How each phase runs:
 - P7-12 The dummy data loads into an empty clinic, and replaces a full one only when told to
 - P7-13 A parent cannot use any staff endpoint
 - P7-14 No parent can ask for a visit while the clinic has booking closed
+- P7-15 Old dummy data is built again for today, and never where someone real may be
 
 ## Phase 8: screens
 
@@ -188,6 +189,7 @@ Each case runs in a real browser, on a desktop size and a phone size.
 - P8-13 Every page fits every size, from a small phone to a wide screen, in both languages
 - P8-14 A waiting family plays both games by touch or keyboard, and is told when their turn comes
 - P8-15 The owner compares periods, sees debts and staff, and closes booking or refunds
+- P8-16 The guided tour makes room when a page is opened, and goes on where it stopped
 
 ## Phase 9: production
 

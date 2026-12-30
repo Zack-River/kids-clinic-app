@@ -105,7 +105,7 @@ function Overview() {
                   compare: { now: data.seen, before: data.before.seen },
                 },
                 {
-                  title: t('income'),
+                  title: t('income.all'),
                   value: number(data.income),
                   compare: { now: data.income, before: data.before.income },
                 },

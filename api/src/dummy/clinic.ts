@@ -8,6 +8,8 @@ const day = 86_400_000;
 
 /** Printed under every paper of an invented clinic. It is also how one is told from a real clinic. */
 export const inventedFooter = 'بيانات غير حقيقية، وليست نصيحة طبية';
+/** No phone company in Egypt uses these, so a number that starts otherwise belongs to a real person. */
+export const inventedPhones = ['+2018', '+2019'];
 export const clinicName = 'عيادة الزرافة للأطفال';
 
 /** An invented clinic for trying the app. No person here is real. */

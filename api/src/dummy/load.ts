@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { endAllKept } from '../database/cache.service.js';
 import { databaseAdapter } from '../database/client.js';
 import { PrismaClient } from '../generated/prisma/client.js';
-import { fillClinic, inventedFooter } from './clinic.js';
+import { fillClinic, inventedFooter, inventedPhones } from './clinic.js';
 import { emptyDatabase } from './empty.js';
 import { fillHospital, largeHospital, smallHospital } from './hospital.js';
 import { fillPairs } from './medicines.js';
@@ -22,6 +22,22 @@ interface Options {
   large?: boolean;
   /** Adds the invented medicines that do not go together, and takes nothing away. */
   pairs?: boolean;
+}
+
+/** Builds the invented data again around the present moment, with the same parts as before. Refused when anyone real may be here. */
+export async function renewDummyData(
+  database: PrismaClient,
+  { password, timezone }: Pick<Options, 'password' | 'timezone'>,
+): Promise<void> {
+  const footer = await database.setting.findUnique({ where: { key: 'print_footer' } });
+  const real = await database.guardian.count({
+    where: { NOT: { OR: inventedPhones.map((start) => ({ phone: { startsWith: start } })) } },
+  });
+  if (footer?.value !== inventedFooter || real > 0)
+    throw new Error('This clinic is empty or may hold real people. Only invented data can be renewed.');
+  const hospital = (await database.room.count()) > 0;
+  const large = (await database.theatre.count()) > smallHospital.theatres * 5;
+  await loadDummyData(database, { password, timezone, replace: true, hospital, large });
 }
 
 /** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. */
@@ -57,14 +73,16 @@ if (import.meta.main) {
   }
   const database = new PrismaClient({ adapter: databaseAdapter(process.env.DATABASE_URL!) });
   try {
-    await loadDummyData(database, {
-      password: password.data,
-      timezone: process.env.CLINIC_TIMEZONE ?? 'Africa/Cairo',
-      replace: process.argv.includes('--replace'),
-      hospital: process.argv.includes('--hospital'),
-      large: process.argv.includes('--large'),
-      pairs: process.argv.includes('--pairs'),
-    });
+    const options = { password: password.data, timezone: process.env.CLINIC_TIMEZONE ?? 'Africa/Cairo' };
+    if (process.argv.includes('--renew')) await renewDummyData(database, options);
+    else
+      await loadDummyData(database, {
+        ...options,
+        replace: process.argv.includes('--replace'),
+        hospital: process.argv.includes('--hospital'),
+        large: process.argv.includes('--large'),
+        pairs: process.argv.includes('--pairs'),
+      });
     // The running server must not go on showing what was there before.
     if (process.env.REDIS_URL) {
       const redis = new Redis(process.env.REDIS_URL);
