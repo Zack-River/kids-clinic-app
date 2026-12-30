@@ -11,6 +11,8 @@ NestJS on Fastify, React, MySQL and Redis, all in Docker.
 > A portfolio project. The clinic and every name in it are invented, no real clinic uses it, and its doses and
 > schedules are dummy values, not medical advice.
 
+First built in Laravel as [freelance work](https://github.com/Zack-River/Kids-Clinic), then rebuilt in NestJS and React in December 2026.
+
 ## One app, any place
 
 ![Set up: the kind of place, the parts that are on, and the colours](docs/screens/setup.png)
