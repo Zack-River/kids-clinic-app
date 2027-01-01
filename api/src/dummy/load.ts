@@ -22,7 +22,12 @@ interface Options {
   large?: boolean;
   /** Adds the invented medicines that do not go together, and takes nothing away. */
   pairs?: boolean;
+  /** For a start that repeats: a clinic that holds anybody stays as it is, unless its own first filling was cut off. */
+  first?: boolean;
 }
+
+/** This setting is there only while the invented data is being written. */
+const unfinished = 'dummy_data_unfinished';
 
 /** Builds the invented data again around the present moment, with the same parts as before. Refused when anyone real may be here. */
 export async function renewDummyData(
@@ -40,12 +45,15 @@ export async function renewDummyData(
   await loadDummyData(database, { password, timezone, replace: true, hospital, large });
 }
 
-/** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. */
+/** Fills the clinic with invented people and a month of work. Refused when there is data already, unless told to replace it. Says whether it wrote anything. */
 export async function loadDummyData(
   database: PrismaClient,
-  { password, timezone, replace, hospital, large, pairs }: Options,
-): Promise<void> {
+  { password, timezone, hospital, large, pairs, first, ...options }: Options,
+): Promise<boolean> {
   const isFull = (await database.user.count()) > 0 || (await database.patient.count()) > 0;
+  const isCutOff = first && (await database.setting.count({ where: { key: unfinished } })) > 0;
+  if (first && isFull && !isCutOff) return false;
+  const replace = options.replace || isCutOff;
   const passwordHash = await hashPassword(password);
   const size = large ? largeHospital : smallHospital;
   if ((hospital || pairs) && isFull && !replace) {
@@ -54,15 +62,18 @@ export async function loadDummyData(
       throw new Error('This clinic holds real data. Invented patients are never added to it.');
     if (pairs) await database.$transaction(fillPairs);
     if (hospital) await fillHospital(database, { timezone, passwordHash, size });
-    return;
+    return true;
   }
   if (!replace && isFull) {
     throw new Error('This clinic already holds data. Add --replace to DELETE all of it and load the dummy data.');
   }
   await emptyDatabase(database);
+  await database.setting.create({ data: { key: unfinished, value: 'yes' } });
   await fillClinic(database, passwordHash, timezone);
   await fillMonth(database, timezone);
   if (hospital) await fillHospital(database, { timezone, passwordHash, size });
+  await database.setting.delete({ where: { key: unfinished } });
+  return true;
 }
 
 if (import.meta.main) {
@@ -74,14 +85,16 @@ if (import.meta.main) {
   const database = new PrismaClient({ adapter: databaseAdapter(process.env.DATABASE_URL!) });
   try {
     const options = { password: password.data, timezone: process.env.CLINIC_TIMEZONE ?? 'Africa/Cairo' };
+    let wrote = true;
     if (process.argv.includes('--renew')) await renewDummyData(database, options);
     else
-      await loadDummyData(database, {
+      wrote = await loadDummyData(database, {
         ...options,
         replace: process.argv.includes('--replace'),
         hospital: process.argv.includes('--hospital'),
         large: process.argv.includes('--large'),
         pairs: process.argv.includes('--pairs'),
+        first: process.argv.includes('--first'),
       });
     // The running server must not go on showing what was there before.
     if (process.env.REDIS_URL) {
@@ -90,7 +103,9 @@ if (import.meta.main) {
       redis.disconnect();
     }
     console.log(
-      'The dummy data is ready. Sign in as owner, manager, doctor, nurse or reception, with DUMMY_PASSWORD from .env.',
+      wrote
+        ? 'The dummy data is ready. Sign in as owner, manager, doctor, nurse or reception, with DUMMY_PASSWORD from .env.'
+        : 'This clinic already holds data, so it stays as it is.',
     );
   } catch (error) {
     console.error((error as Error).message);

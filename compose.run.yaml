@@ -1,0 +1,159 @@
+# The whole app with an invented hospital in it, ready to run. Nothing to build and nothing to fill in:
+#
+#   docker compose -f compose.run.yaml up -d --wait
+#
+# Then open http://localhost:5300. The first start makes its own secrets, tables and invented people.
+# Sign in as owner, manager, doctor, nurse or reception. This shows the password of all five:
+#
+#   docker compose -p kids-clinic-app exec api cat /keys/password
+#
+#   docker compose -p kids-clinic-app down                 stops it and keeps the data
+#   docker compose -p kids-clinic-app down --volumes       stops it and deletes the data
+#
+# This is for trying it on one computer. A real clinic uses compose.prod.yaml and docs/PRODUCTION.md.
+name: kids-clinic-app
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+x-safe: &safe
+  <<: *common
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+
+services:
+  # Runs first and ends: the passwords of the database and the invented staff, and the keys that lock sign-in secrets and backups.
+  keys:
+    <<: *common
+    image: zackriver/kids-clinic-api:1.0.0
+    restart: "no"
+    user: root
+    entrypoint: ["keys.sh"]
+    command: []
+    healthcheck: { disable: true }
+    network_mode: none
+    volumes: [keys:/keys]
+
+  mysql:
+    <<: *common
+    image: mysql:8.4
+    command: >-
+      --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+      --performance-schema=OFF --innodb-buffer-pool-size=128M --table-open-cache=400 --table-definition-cache=500
+      --log-bin-trust-function-creators=ON --innodb-ft-min-token-size=2 --innodb-ft-enable-stopword=OFF --default-time-zone=+00:00
+    environment:
+      MYSQL_DATABASE: clinic
+      MYSQL_USER: clinic
+      MYSQL_PASSWORD_FILE: /keys/database
+      MYSQL_ROOT_PASSWORD_FILE: /keys/root
+    volumes: ["mysql:/var/lib/mysql", "keys:/keys:ro"]
+    networks: [data]
+    depends_on:
+      keys: { condition: service_completed_successfully }
+    healthcheck:
+      # Over TCP: the first start answers on the socket before it is ready.
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /keys/database) mysqladmin ping -h127.0.0.1 -uclinic --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+    mem_limit: 768m
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+    mem_limit: 128m
+
+  # Brings the tables up to date, then ends.
+  tables:
+    <<: *common
+    image: zackriver/kids-clinic-tables:1.0.0
+    restart: "no"
+    entrypoint: ["with-keys.sh"]
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    volumes: [keys:/keys:ro]
+    networks: [data]
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  # Fills an empty clinic with invented people, then ends. It never touches one that holds anybody.
+  people:
+    <<: *safe
+    image: zackriver/kids-clinic-api:1.0.0
+    restart: "no"
+    entrypoint: ["with-keys.sh"]
+    command: ["node", "dist/dummy/load.js", "--hospital", "--first"]
+    healthcheck: { disable: true }
+    environment: { REDIS_URL: "redis://redis:6379" }
+    volumes: [keys:/keys:ro]
+    networks: [data]
+    depends_on:
+      tables: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  api:
+    <<: *safe
+    image: zackriver/kids-clinic-api:1.0.0
+    entrypoint: ["with-keys.sh"]
+    command: ["node", "dist/main.js"]
+    environment:
+      REDIS_URL: redis://redis:6379
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5300}
+      # Passwords and cookies travel openly on http. Only this computer may do that.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CLINIC_TIMEZONE: ${CLINIC_TIMEZONE:-Africa/Cairo}
+      BACKUPS_PATH: /data/backups
+    volumes: ["files:/data/files", "backups:/data/backups:ro", "keys:/keys:ro"]
+    networks: [data, front]
+    depends_on:
+      people: { condition: service_completed_successfully }
+    mem_limit: 512m
+
+  # One encrypted copy of everything, each day.
+  backup:
+    <<: *safe
+    image: zackriver/kids-clinic-backup:1.0.0
+    entrypoint: ["with-keys.sh"]
+    command: ["/backup/run.sh"]
+    environment: { DB_HOST: mysql, DB_USER: clinic, DB_NAME: clinic, KEEP_BACKUPS: "14" }
+    volumes: ["files:/data/files", "backups:/data/backups", "keys:/keys:ro"]
+    networks: [data]
+    depends_on:
+      people: { condition: service_completed_successfully }
+    mem_limit: 256m
+
+  # The one door: the screens, and the way to the API.
+  web:
+    <<: *safe
+    image: zackriver/kids-clinic-web:1.0.0
+    tmpfs: [/tmp, "/data:mode=1777", "/config:mode=1777"]
+    ports: [{ host_ip: 127.0.0.1, published: "${PORT:-5300}", target: 8080 }]
+    networks: [front]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+    mem_limit: 128m
+
+networks:
+  # No way in or out: only the server and the backup reach the database.
+  data: { internal: true }
+  front:
+
+volumes:
+  keys:
+  mysql:
+  redis:
+  files:
+  backups:

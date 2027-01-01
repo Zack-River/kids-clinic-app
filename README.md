@@ -108,6 +108,26 @@ order lets fewer patients of level 3 be seen within their hour (72% against 97%)
 
 This is the whole app, with every feature on. You need Docker and about 2 GB of free memory.
 
+### In one command
+
+On an amd64 (x86) computer, the finished images start from any folder:
+
+```sh
+docker compose -f oci://docker.io/zackriver/kids-clinic up -d --wait -y
+```
+
+Open http://localhost:5300. The first start makes its own secrets and tables and an invented hospital, which takes a minute or two.
+Sign in as `owner`, `manager`, `doctor`, `nurse` or `reception`. All five have the password that this shows:
+
+```sh
+docker compose -p kids-clinic-app exec api cat /keys/password
+```
+
+`docker compose -p kids-clinic-app down` stops it and keeps the data. Add `--volumes` to delete the data too.
+The [Docker Hub page](https://hub.docker.com/r/zackriver/kids-clinic) says what each container does. `sh scripts/images.sh` builds the images from this code.
+
+### Built from this code
+
 1. Create the `.env` file with new random values.
 
    ```sh

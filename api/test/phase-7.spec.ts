@@ -446,5 +446,23 @@ describe('phase 7: reminders and the parent portal', () => {
     expect(await db.patient.count()).toBe(patients);
     await emptyDatabase(db);
     await expect(renewDummyData(db, options)).rejects.toThrow('is empty');
+
+    // A start that repeats fills an empty clinic once, begins again after a cut, and never replaces people.
+    const again = { ...options, first: true };
+    const mark = { key: 'dummy_data_unfinished', value: 'yes' };
+    await emptyDatabase(db);
+    expect(await loadDummyData(db, again)).toBe(true);
+    const people = await db.patient.count();
+    expect([people > 0, await db.setting.count({ where: { key: mark.key } })]).toEqual([true, 0]);
+
+    const { id } = await db.patient.findFirstOrThrow();
+    await db.patient.update({ where: { id }, data: { fullName: 'اسم كتبه شخص' } });
+    expect(await loadDummyData(db, again)).toBe(false);
+    expect((await db.patient.findUniqueOrThrow({ where: { id } })).fullName).toBe('اسم كتبه شخص');
+
+    await db.setting.create({ data: mark });
+    expect(await loadDummyData(db, again)).toBe(true);
+    expect((await db.patient.findUniqueOrThrow({ where: { id } })).fullName).not.toBe('اسم كتبه شخص');
+    expect(await db.patient.count()).toBe(people);
   }, 120_000);
 });
