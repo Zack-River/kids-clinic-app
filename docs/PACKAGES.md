@@ -13,4 +13,5 @@ None of these packages is inside the production images. The check looks for them
 
 | Package | Why |
 | --- | --- |
+| `glob` | [GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) and [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) are fixed in 15.0.14. The web server's file package asks for 14. Remove this line when it asks for a fixed one |
 | `minimatch` | [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) is fixed in 11.0.25. The Nest command line asks for exactly 11.0.10, and the web server would share that copy. Remove this line when Nest asks for a fixed one |

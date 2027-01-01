@@ -64,6 +64,7 @@
     "esbuild@0.28.2": true
   },
   "overrides": {
+    "glob": "^15.0.14",
     "minimatch": "^11.0.25",
     "mysql2": "^3.24.7"
   }
